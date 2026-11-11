@@ -73,7 +73,7 @@ DIST_KEEP_DETACHED_DAYS=30
 Removes archives that stopped being the head of their branch more than 30 days ago. The age is counted from the moment the branch moved on, not from when the archive was built.
 
 ::: warning
-A lock file that pins a commit older than this window fails to install with a 404. Run `composer update` for that package, or raise the window.
+A lock file that pins a commit older than this window, and not downloaded for `DIST_KEEP_DOWNLOADED_DAYS`, fails to install with a 404. Run `composer update` for that package, or raise the window.
 :::
 
 ### Old releases
@@ -81,6 +81,16 @@ A lock file that pins a commit older than this window fails to install with a 40
 Each package has a `dist_keep_last_releases` setting. When it is above `0`, only the archives of that many most recent stable releases are kept. Dev and pre-release versions aren't affected, and neither are uploaded packages, whose archive is the only copy.
 
 There is no setting for this in the interface yet. Set it in the `packages` table.
+
+### Archives still in use
+
+Both settings above skip archives downloaded within the last `DIST_KEEP_DOWNLOADED_DAYS` days, so lock files still installing them keep working:
+
+```bash
+DIST_KEEP_DOWNLOADED_DAYS=90
+```
+
+Downloads are recorded at most once a day per archive. Installs served from Composer's local cache never reach Pricore, so they do not count.
 
 Removing an archive doesn't remove the version. Composer falls back to cloning it from Git, which doesn't work for monorepo packages.
 
