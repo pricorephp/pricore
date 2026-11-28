@@ -44,6 +44,20 @@ class DistArchiveData extends Data
     }
 
     /**
+     * Versions come from Git refs and mirrored registries and become part of
+     * the storage path. Branch names may hold slashes, but no segment may step
+     * out of the package's own directory on the dist disk.
+     */
+    public static function isPathSafeVersion(string $version): bool
+    {
+        if ($version === '' || preg_match('/[\\\\[:cntrl:]]/', $version) === 1) {
+            return false;
+        }
+
+        return array_intersect(explode('/', $version), ['', '.', '..']) === [];
+    }
+
+    /**
      * Public download URL for an archive, as advertised in Composer metadata.
      * Unlike the storage path this carries the full reference.
      */
@@ -54,25 +68,6 @@ class DistArchiveData extends Data
         string $reference,
     ): string {
         return url("/{$organizationSlug}/dists/{$packageName}/{$version}/{$reference}.zip");
-    }
-
-    /**
-     * Versions may contain slashes (dev-feature/foo), so they are checked per
-     * segment rather than against a strict pattern.
-     */
-    public static function isPathSafeVersion(string $version): bool
-    {
-        if ($version === '' || preg_match('/[\\\\\x00-\x1F\x7F]/', $version) === 1) {
-            return false;
-        }
-
-        foreach (explode('/', $version) as $segment) {
-            if (in_array($segment, ['', '.', '..'], true)) {
-                return false;
-            }
-        }
-
-        return true;
     }
 
     /**
