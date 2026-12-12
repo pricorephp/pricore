@@ -13,6 +13,9 @@ use App\Domains\Repository\Contracts\Data\RefData;
 use App\Domains\Repository\Contracts\Enums\RepositorySyncStatus;
 use App\Domains\Repository\Contracts\Enums\SyncStatus;
 use App\Domains\Repository\Events\RepositorySyncStatusUpdated;
+use App\Domains\Repository\Exceptions\GitProviderRateLimitedException;
+use App\Domains\Repository\Exceptions\SyncException;
+use App\Domains\Repository\Jobs\Middleware\ReleaseWhenRateLimited;
 use App\Domains\Repository\Services\GitProviders\GitProviderFactory;
 use App\Models\Repository;
 use App\Models\RepositorySyncLog;
@@ -22,6 +25,11 @@ use Illuminate\Bus\BatchRepository;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
+use Illuminate\Queue\Jobs\SyncJob;
+use Illuminate\Queue\MaxAttemptsExceededException;
+use Illuminate\Queue\Middleware\WithoutOverlapping;
+use Illuminate\Queue\TimeoutExceededException;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -32,7 +40,13 @@ class SyncRepositoryJob implements ShouldBeUnique, ShouldQueue
 
     public int $timeout = 300;
 
-    public int $tries = 1;
+    /**
+     * Failures that count against the job. Waiting out a rate limit releases
+     * the job without one, bounded by retryUntil() instead of a number of tries.
+     */
+    public int $maxExceptions = 1;
+
+    public bool $failOnTimeout = true;
 
     public int $uniqueFor = 300;
 
@@ -58,6 +72,31 @@ class SyncRepositoryJob implements ShouldBeUnique, ShouldQueue
     public function uniqueId(): string
     {
         return "sync-repository-{$this->repository->uuid}";
+    }
+
+    /**
+     * A sync run inline, such as from the console, has no queue to wait on and
+     * fails on a rate limit instead. The unique lock expires long before a rate
+     * limit resets, so several syncs may be waiting for it: they run one at a
+     * time, and each sees the batch the one before it dispatched.
+     *
+     * @return array<int, object>
+     */
+    public function middleware(): array
+    {
+        if (! $this->isQueued()) {
+            return [];
+        }
+
+        return [
+            (new WithoutOverlapping($this->uniqueId()))->releaseAfter(30)->expireAfter($this->timeout + 30),
+            new ReleaseWhenRateLimited($this->repository->uuid),
+        ];
+    }
+
+    public function retryUntil(): Carbon
+    {
+        return now()->addHours(self::RUNNING_BATCH_HOURS);
     }
 
     public function handle(
@@ -169,10 +208,61 @@ class SyncRepositoryJob implements ShouldBeUnique, ShouldQueue
                 'total_jobs' => count($jobs),
             ]);
         } catch (Throwable $e) {
+            // Released by the middleware until the limit resets, not a failure
+            if ($this->isQueued() && GitProviderRateLimitedException::find($e) !== null) {
+                $syncLog->delete();
+
+                throw $e;
+            }
+
             $this->handleSyncFailure($syncLog, $e);
 
             throw $e;
         }
+    }
+
+    /**
+     * Failures inside handle() are recorded there. The worker giving up on the
+     * job, after a timeout or a rate limit that outlasted retryUntil(), is not.
+     */
+    public function failed(?Throwable $exception): void
+    {
+        if (! $exception instanceof MaxAttemptsExceededException) {
+            return;
+        }
+
+        if ($exception instanceof TimeoutExceededException) {
+            // Runs do not overlap, so a pending log without a batch is this run's
+            $syncLog = $this->repository->syncLogs()
+                ->where('status', SyncStatus::Pending)
+                ->whereNull('batch_id')
+                ->latest('started_at')
+                ->first();
+
+            if ($syncLog !== null) {
+                $this->handleSyncFailure($syncLog, new SyncException('The sync timed out.', previous: $exception));
+            }
+
+            return;
+        }
+
+        // A waiting job keeps no sync log, so one started since it was queued
+        // belongs to a newer sync that took over, whose outcome stands
+        $queuedAt = $this->job?->payload()['createdAt'] ?? null;
+
+        if (is_int($queuedAt) && $this->repository->syncLogs()->where('started_at', '>=', Carbon::createFromTimestamp($queuedAt))->exists()) {
+            return;
+        }
+
+        $this->handleSyncFailure(
+            app(CreateSyncLogAction::class)->handle($this->repository),
+            new SyncException('The sync could not start: the Git provider rate limit did not reset in time. Try again later.', previous: $exception),
+        );
+    }
+
+    protected function isQueued(): bool
+    {
+        return $this->job !== null && ! $this->job instanceof SyncJob;
     }
 
     /**

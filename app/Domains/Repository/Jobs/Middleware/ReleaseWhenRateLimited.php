@@ -4,6 +4,7 @@ namespace App\Domains\Repository\Jobs\Middleware;
 
 use App\Domains\Repository\Exceptions\GitProviderRateLimitedException;
 use App\Domains\Repository\Jobs\SyncRefJob;
+use App\Domains\Repository\Jobs\SyncRepositoryJob;
 use Closure;
 use Illuminate\Support\Facades\Cache;
 use Throwable;
@@ -19,7 +20,7 @@ class ReleaseWhenRateLimited
         protected string $repositoryUuid,
     ) {}
 
-    public function handle(SyncRefJob $job, Closure $next): void
+    public function handle(SyncRefJob|SyncRepositoryJob $job, Closure $next): void
     {
         $key = "git-provider-rate-limit:{$this->repositoryUuid}";
         $resetsAt = Cache::get($key);
