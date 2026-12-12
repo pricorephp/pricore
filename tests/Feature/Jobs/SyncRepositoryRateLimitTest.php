@@ -9,6 +9,8 @@ use App\Models\Repository;
 use App\Models\User;
 use App\Models\UserGitCredential;
 use Illuminate\Contracts\Queue\Job;
+use Illuminate\Queue\MaxAttemptsExceededException;
+use Illuminate\Queue\Middleware\WithoutOverlapping;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 
@@ -41,10 +43,11 @@ it('waits out a rate limit on the queue instead of failing the sync', function (
 
     $middleware = $syncRepositoryJob->middleware();
 
-    expect($middleware)->toHaveCount(1)
-        ->and($middleware[0])->toBeInstanceOf(ReleaseWhenRateLimited::class);
+    expect($middleware)->toHaveCount(2)
+        ->and($middleware[0])->toBeInstanceOf(WithoutOverlapping::class)
+        ->and($middleware[1])->toBeInstanceOf(ReleaseWhenRateLimited::class);
 
-    $middleware[0]->handle($syncRepositoryJob, fn (SyncRepositoryJob $job) => app()->call([$job, 'handle']));
+    $middleware[1]->handle($syncRepositoryJob, fn (SyncRepositoryJob $job) => app()->call([$job, 'handle']));
 
     expect($this->repository->refresh()->sync_status)->toBe(RepositorySyncStatus::Ok)
         ->and($this->repository->syncLogs()->count())->toBe(0)
@@ -57,4 +60,38 @@ it('fails a sync run inline when rate limited', function () {
 
     expect($this->repository->refresh()->sync_status)->toBe(RepositorySyncStatus::Failed)
         ->and($this->repository->syncLogs()->count())->toBe(1);
+});
+
+it('releases a sync while another one for the repository runs', function () {
+    $queueJob = Mockery::mock(Job::class);
+    $queueJob->shouldReceive('release')->once()->with(30);
+
+    $syncRepositoryJob = new SyncRepositoryJob($this->repository);
+    $syncRepositoryJob->setJob($queueJob);
+
+    $withoutOverlapping = $syncRepositoryJob->middleware()[0];
+    $ran = false;
+
+    Cache::lock($withoutOverlapping->getLockKey($syncRepositoryJob), 60)->get();
+
+    $withoutOverlapping->handle($syncRepositoryJob, function () use (&$ran) {
+        $ran = true;
+    });
+
+    expect($ran)->toBeFalse();
+});
+
+it('records the failure when the worker gives up on a waiting sync', function () {
+    $this->repository->update(['sync_status' => RepositorySyncStatus::Pending]);
+
+    (new SyncRepositoryJob($this->repository))->failed(new MaxAttemptsExceededException('attempted too many times'));
+
+    expect($this->repository->refresh()->sync_status)->toBe(RepositorySyncStatus::Failed)
+        ->and($this->repository->syncLogs()->sole()->error_message)->toContain('rate limit did not reset in time');
+});
+
+it('leaves a failure already recorded by the sync as it is', function () {
+    (new SyncRepositoryJob($this->repository))->failed(new RuntimeException('boom'));
+
+    expect($this->repository->syncLogs()->count())->toBe(0);
 });

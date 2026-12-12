@@ -14,6 +14,7 @@ use App\Domains\Repository\Contracts\Enums\RepositorySyncStatus;
 use App\Domains\Repository\Contracts\Enums\SyncStatus;
 use App\Domains\Repository\Events\RepositorySyncStatusUpdated;
 use App\Domains\Repository\Exceptions\GitProviderRateLimitedException;
+use App\Domains\Repository\Exceptions\SyncException;
 use App\Domains\Repository\Jobs\Middleware\ReleaseWhenRateLimited;
 use App\Domains\Repository\Services\GitProviders\GitProviderFactory;
 use App\Models\Repository;
@@ -25,6 +26,9 @@ use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Queue\Jobs\SyncJob;
+use Illuminate\Queue\MaxAttemptsExceededException;
+use Illuminate\Queue\Middleware\WithoutOverlapping;
+use Illuminate\Queue\TimeoutExceededException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Log;
@@ -72,13 +76,22 @@ class SyncRepositoryJob implements ShouldBeUnique, ShouldQueue
 
     /**
      * A sync run inline, such as from the console, has no queue to wait on and
-     * fails on a rate limit instead.
+     * fails on a rate limit instead. The unique lock expires long before a rate
+     * limit resets, so several syncs may be waiting for it: they run one at a
+     * time, and each sees the batch the one before it dispatched.
      *
      * @return array<int, object>
      */
     public function middleware(): array
     {
-        return $this->isQueued() ? [new ReleaseWhenRateLimited($this->repository->uuid)] : [];
+        if (! $this->isQueued()) {
+            return [];
+        }
+
+        return [
+            (new WithoutOverlapping($this->uniqueId()))->releaseAfter(30)->expireAfter($this->timeout + 30),
+            new ReleaseWhenRateLimited($this->repository->uuid),
+        ];
     }
 
     public function retryUntil(): Carbon
@@ -206,6 +219,29 @@ class SyncRepositoryJob implements ShouldBeUnique, ShouldQueue
 
             throw $e;
         }
+    }
+
+    /**
+     * Failures inside handle() are recorded there. The worker giving up on the
+     * job, after a timeout or a rate limit that outlasted retryUntil(), is not.
+     */
+    public function failed(?Throwable $exception): void
+    {
+        if (! $exception instanceof MaxAttemptsExceededException) {
+            return;
+        }
+
+        $syncLog = $this->repository->syncLogs()
+            ->where('status', SyncStatus::Pending)
+            ->whereNull('batch_id')
+            ->latest('started_at')
+            ->first() ?? app(CreateSyncLogAction::class)->handle($this->repository);
+
+        $message = $exception instanceof TimeoutExceededException
+            ? 'The sync timed out.'
+            : 'The sync could not start: the Git provider rate limit did not reset in time. Try again later.';
+
+        $this->handleSyncFailure($syncLog, new SyncException($message, previous: $exception));
     }
 
     protected function isQueued(): bool
