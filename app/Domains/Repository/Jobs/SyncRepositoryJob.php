@@ -231,17 +231,33 @@ class SyncRepositoryJob implements ShouldBeUnique, ShouldQueue
             return;
         }
 
-        $syncLog = $this->repository->syncLogs()
-            ->where('status', SyncStatus::Pending)
-            ->whereNull('batch_id')
-            ->latest('started_at')
-            ->first() ?? app(CreateSyncLogAction::class)->handle($this->repository);
+        if ($exception instanceof TimeoutExceededException) {
+            // Runs do not overlap, so a pending log without a batch is this run's
+            $syncLog = $this->repository->syncLogs()
+                ->where('status', SyncStatus::Pending)
+                ->whereNull('batch_id')
+                ->latest('started_at')
+                ->first();
 
-        $message = $exception instanceof TimeoutExceededException
-            ? 'The sync timed out.'
-            : 'The sync could not start: the Git provider rate limit did not reset in time. Try again later.';
+            if ($syncLog !== null) {
+                $this->handleSyncFailure($syncLog, new SyncException('The sync timed out.', previous: $exception));
+            }
 
-        $this->handleSyncFailure($syncLog, new SyncException($message, previous: $exception));
+            return;
+        }
+
+        // A waiting job keeps no sync log, so one started since it was queued
+        // belongs to a newer sync that took over, whose outcome stands
+        $queuedAt = $this->job?->payload()['createdAt'] ?? null;
+
+        if (is_int($queuedAt) && $this->repository->syncLogs()->where('started_at', '>=', Carbon::createFromTimestamp($queuedAt))->exists()) {
+            return;
+        }
+
+        $this->handleSyncFailure(
+            app(CreateSyncLogAction::class)->handle($this->repository),
+            new SyncException('The sync could not start: the Git provider rate limit did not reset in time. Try again later.', previous: $exception),
+        );
     }
 
     protected function isQueued(): bool

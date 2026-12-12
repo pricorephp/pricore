@@ -1,6 +1,7 @@
 <?php
 
 use App\Domains\Repository\Contracts\Enums\RepositorySyncStatus;
+use App\Domains\Repository\Contracts\Enums\SyncStatus;
 use App\Domains\Repository\Exceptions\GitProviderRateLimitedException;
 use App\Domains\Repository\Jobs\Middleware\ReleaseWhenRateLimited;
 use App\Domains\Repository\Jobs\SyncRepositoryJob;
@@ -11,6 +12,7 @@ use App\Models\UserGitCredential;
 use Illuminate\Contracts\Queue\Job;
 use Illuminate\Queue\MaxAttemptsExceededException;
 use Illuminate\Queue\Middleware\WithoutOverlapping;
+use Illuminate\Queue\TimeoutExceededException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 
@@ -94,4 +96,28 @@ it('leaves a failure already recorded by the sync as it is', function () {
     (new SyncRepositoryJob($this->repository))->failed(new RuntimeException('boom'));
 
     expect($this->repository->syncLogs()->count())->toBe(0);
+});
+
+it('leaves the outcome of a newer sync alone when an older waiting one expires', function () {
+    $queueJob = Mockery::mock(Job::class);
+    $queueJob->shouldReceive('payload')->andReturn(['createdAt' => now()->subHours(6)->getTimestamp()]);
+
+    $this->repository->syncLogs()->create(['status' => SyncStatus::Success, 'started_at' => now()->subHour()]);
+
+    $syncRepositoryJob = new SyncRepositoryJob($this->repository);
+    $syncRepositoryJob->setJob($queueJob);
+    $syncRepositoryJob->failed(new MaxAttemptsExceededException('attempted too many times'));
+
+    expect($this->repository->refresh()->sync_status)->toBe(RepositorySyncStatus::Ok)
+        ->and($this->repository->syncLogs()->sole()->status)->toBe(SyncStatus::Success);
+});
+
+it('fails the log of a sync that timed out', function () {
+    $syncLog = $this->repository->syncLogs()->create(['status' => SyncStatus::Pending, 'started_at' => now()]);
+
+    (new SyncRepositoryJob($this->repository))->failed(new TimeoutExceededException('timed out'));
+
+    expect($syncLog->refresh()->status)->toBe(SyncStatus::Failed)
+        ->and($syncLog->error_message)->toBe('The sync timed out.')
+        ->and($this->repository->refresh()->sync_status)->toBe(RepositorySyncStatus::Failed);
 });
