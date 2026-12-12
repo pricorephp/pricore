@@ -18,6 +18,7 @@ use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 use Laravel\Mcp\Server\Middleware\AddAuthorizationFramingHeaders;
 use Laravel\Passkeys\Exceptions\InvalidPasskeyException;
+use League\OAuth2\Server\Exception\OAuthServerException;
 use Sentry\Laravel\Integration;
 use Symfony\Component\HttpFoundation\Response;
 use Webauthn\Exception\WebauthnException;
@@ -82,6 +83,9 @@ return Application::configure(basePath: dirname(__DIR__))
     ])
     ->withExceptions(function (Exceptions $exceptions): void {
         Integration::handles($exceptions);
+
+        // Passport reports every rejected bearer token, such as one that expired; the client gets a 401 and refreshes it
+        $exceptions->dontReportWhen(fn (Throwable $e) => $e instanceof OAuthServerException && $e->getHttpStatusCode() < 500);
 
         // A passkey ceremony that fails verification (bad signature, wrong origin) is a user error, not a server error
         $exceptions->map(WebauthnException::class, fn () => InvalidPasskeyException::make('This passkey could not be verified. Please try again.'));

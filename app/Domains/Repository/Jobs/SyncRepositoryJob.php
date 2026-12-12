@@ -13,6 +13,8 @@ use App\Domains\Repository\Contracts\Data\RefData;
 use App\Domains\Repository\Contracts\Enums\RepositorySyncStatus;
 use App\Domains\Repository\Contracts\Enums\SyncStatus;
 use App\Domains\Repository\Events\RepositorySyncStatusUpdated;
+use App\Domains\Repository\Exceptions\GitProviderRateLimitedException;
+use App\Domains\Repository\Jobs\Middleware\ReleaseWhenRateLimited;
 use App\Domains\Repository\Services\GitProviders\GitProviderFactory;
 use App\Models\Repository;
 use App\Models\RepositorySyncLog;
@@ -22,6 +24,8 @@ use Illuminate\Bus\BatchRepository;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
+use Illuminate\Queue\Jobs\SyncJob;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -32,7 +36,13 @@ class SyncRepositoryJob implements ShouldBeUnique, ShouldQueue
 
     public int $timeout = 300;
 
-    public int $tries = 1;
+    /**
+     * Failures that count against the job. Waiting out a rate limit releases
+     * the job without one, bounded by retryUntil() instead of a number of tries.
+     */
+    public int $maxExceptions = 1;
+
+    public bool $failOnTimeout = true;
 
     public int $uniqueFor = 300;
 
@@ -58,6 +68,22 @@ class SyncRepositoryJob implements ShouldBeUnique, ShouldQueue
     public function uniqueId(): string
     {
         return "sync-repository-{$this->repository->uuid}";
+    }
+
+    /**
+     * A sync run inline, such as from the console, has no queue to wait on and
+     * fails on a rate limit instead.
+     *
+     * @return array<int, object>
+     */
+    public function middleware(): array
+    {
+        return $this->isQueued() ? [new ReleaseWhenRateLimited($this->repository->uuid)] : [];
+    }
+
+    public function retryUntil(): Carbon
+    {
+        return now()->addHours(self::RUNNING_BATCH_HOURS);
     }
 
     public function handle(
@@ -169,10 +195,22 @@ class SyncRepositoryJob implements ShouldBeUnique, ShouldQueue
                 'total_jobs' => count($jobs),
             ]);
         } catch (Throwable $e) {
+            // Released by the middleware until the limit resets, not a failure
+            if ($this->isQueued() && GitProviderRateLimitedException::find($e) !== null) {
+                $syncLog->delete();
+
+                throw $e;
+            }
+
             $this->handleSyncFailure($syncLog, $e);
 
             throw $e;
         }
+    }
+
+    protected function isQueued(): bool
+    {
+        return $this->job !== null && ! $this->job instanceof SyncJob;
     }
 
     /**
