@@ -63,6 +63,10 @@ php artisan sync:mirror --all
 
 A sync adds new versions, updates changed ones and removes versions that are gone upstream. If downloading archives fails, for example because the credentials lack download access, the error is shown in the mirror's **Sync History**.
 
+## Removing a mirror
+
+Open the mirror and choose **Remove Mirror**. The packages it imported stay in your organization but are no longer synced. Check **Also delete its packages** to remove them, with their versions and archives, as well.
+
 ## Private networks
 
 Pricore only connects to public IP addresses for mirrors, including for include files, metadata, archives and redirects. If the registry is on a private network, add its exact hostname or IP to `MIRROR_ALLOWED_PRIVATE_HOSTS`:

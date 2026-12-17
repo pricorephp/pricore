@@ -4,6 +4,7 @@ namespace App\Domains\Mirror\Http\Controllers;
 
 use App\Domains\Activity\Actions\RecordActivityTask;
 use App\Domains\Activity\Contracts\Enums\ActivityType;
+use App\Domains\Mirror\Actions\DeleteMirrorAction;
 use App\Domains\Mirror\Contracts\Data\MirrorData;
 use App\Domains\Mirror\Contracts\Data\MirrorSyncLogData;
 use App\Domains\Mirror\Contracts\Enums\MirrorSyncMode;
@@ -26,6 +27,7 @@ class MirrorController
 
     public function __construct(
         protected RecordActivityTask $recordActivityTask,
+        protected DeleteMirrorAction $deleteMirrorAction,
     ) {}
 
     public function index(Organization $organization): Response
@@ -105,6 +107,12 @@ class MirrorController
     {
         $this->authorize('viewSettings', $organization);
 
+        $deletePackages = $request->boolean('delete_packages');
+
+        if ($deletePackages) {
+            $this->authorize('deleteRepository', $organization);
+        }
+
         $this->recordActivityTask->handle(
             organization: $organization,
             type: ActivityType::MirrorRemoved,
@@ -113,10 +121,12 @@ class MirrorController
             properties: ['name' => $mirror->name],
         );
 
-        $mirror->delete();
+        $this->deleteMirrorAction->handle($mirror, $deletePackages);
 
         return redirect()
             ->route('organizations.settings.mirrors.index', $organization)
-            ->with('status', 'Registry mirror removed.');
+            ->with('status', $deletePackages
+                ? 'Registry mirror and its packages removed.'
+                : 'Registry mirror removed.');
     }
 }
