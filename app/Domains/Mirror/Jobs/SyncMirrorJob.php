@@ -4,6 +4,7 @@ namespace App\Domains\Mirror\Jobs;
 
 use App\Domains\Mirror\Actions\CreateMirrorSyncLogAction;
 use App\Domains\Mirror\Actions\RemoveStaleMirrorVersionsAction;
+use App\Domains\Mirror\Actions\ResolveMirrorReferenceTask;
 use App\Domains\Mirror\Events\MirrorSyncStatusUpdated;
 use App\Domains\Mirror\Exceptions\MirrorSyncException;
 use App\Domains\Mirror\Services\RegistryClient\RegistryClientFactory;
@@ -45,6 +46,7 @@ class SyncMirrorJob implements ShouldBeUnique, ShouldQueue
     public function handle(
         CreateMirrorSyncLogAction $createMirrorSyncLogAction,
         RemoveStaleMirrorVersionsAction $removeStaleMirrorVersionsAction,
+        ResolveMirrorReferenceTask $resolveMirrorReferenceTask,
     ): void {
         $syncLog = $createMirrorSyncLogAction->handle($this->mirror);
 
@@ -142,7 +144,7 @@ class SyncMirrorJob implements ShouldBeUnique, ShouldQueue
 
                 foreach ($versions as $version => $composerJson) {
                     $version = (string) $version;
-                    $reference = $this->extractReference($composerJson);
+                    $reference = $resolveMirrorReferenceTask->handle($composerJson, $version);
                     $existing = $existingVersions[$version] ?? null;
 
                     if ($existing && $existing['reference'] === $reference && (! $mirrorDist || $existing['has_dist'])) {
@@ -280,23 +282,5 @@ class SyncMirrorJob implements ShouldBeUnique, ShouldQueue
                 'has_dist' => $v->dist_path !== null,
             ])
             ->all();
-    }
-
-    /**
-     * Extract a reference from upstream composer.json metadata.
-     *
-     * @param  array<string, mixed>  $composerJson
-     */
-    protected function extractReference(array $composerJson): string
-    {
-        if (isset($composerJson['dist']['reference'])) {
-            return (string) $composerJson['dist']['reference'];
-        }
-
-        if (isset($composerJson['source']['reference'])) {
-            return (string) $composerJson['source']['reference'];
-        }
-
-        return hash('sha256', (string) json_encode($composerJson));
     }
 }

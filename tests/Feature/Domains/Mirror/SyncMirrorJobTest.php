@@ -103,6 +103,41 @@ it('skips unchanged versions and only dispatches jobs for new ones', function ()
     expect($syncLog->details['versions_skipped_unchanged'])->toBe(1);
 });
 
+it('skips unchanged versions whose references are not commit hashes', function () {
+    $this->mirror->update(['mirror_dist' => false]);
+
+    $package = Package::factory()->withoutRepository()->create([
+        'organization_uuid' => $this->organization->uuid,
+        'mirror_uuid' => $this->mirror->uuid,
+        'name' => 'vendor/pkg',
+    ]);
+
+    PackageVersion::factory()->create([
+        'package_uuid' => $package->uuid,
+        'version' => '1.0.0',
+        'source_reference' => sha1('tags/1.0.0'),
+    ]);
+
+    Http::fake([
+        'satis.example.com/packages.json' => Http::response([
+            'packages' => [
+                'vendor/pkg' => [
+                    '1.0.0' => ['name' => 'vendor/pkg', 'version' => '1.0.0', 'source' => ['type' => 'svn', 'reference' => 'tags/1.0.0']],
+                ],
+            ],
+        ]),
+    ]);
+
+    Bus::fake(SyncMirrorVersionJob::class);
+
+    SyncMirrorJob::dispatchSync($this->mirror);
+
+    Bus::assertNothingBatched();
+
+    $syncLog = MirrorSyncLog::where('mirror_uuid', $this->mirror->uuid)->latest()->first();
+    expect($syncLog->versions_skipped)->toBe(1);
+});
+
 it('marks mirror as failed when registry is unreachable', function () {
     Http::fake([
         'satis.example.com/packages.json' => Http::response('Not Found', 404),

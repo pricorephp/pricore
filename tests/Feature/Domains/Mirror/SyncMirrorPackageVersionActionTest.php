@@ -195,3 +195,13 @@ it('moves a version stored under an unhashed reference to the hashed one', funct
     expect($result)->toBe(SyncVersionResult::Updated)
         ->and(PackageVersion::query()->sole()->source_reference)->toBe(sha1('trunk@123'));
 });
+
+it('hashes a commit hash followed by a newline', function () {
+    $this->syncMirrorPackageVersionAction->handle($this->package, '1.0.0', [
+        'name' => $this->package->name,
+        'version' => '1.0.0',
+        'dist' => ['reference' => "abc123\n"],
+    ]);
+
+    expect(PackageVersion::query()->sole()->source_reference)->toBe(sha1("abc123\n"));
+});
