@@ -49,6 +49,10 @@ class MirrorController
 
     public function show(Organization $organization, Mirror $mirror): Response
     {
+        if ($mirror->organization_uuid !== $organization->uuid) {
+            abort(404);
+        }
+
         $this->authorize('viewSettings', $organization);
 
         $mirror->loadCount('packages');
@@ -105,6 +109,10 @@ class MirrorController
 
     public function destroy(Request $request, Organization $organization, Mirror $mirror): RedirectResponse
     {
+        if ($mirror->organization_uuid !== $organization->uuid) {
+            abort(404);
+        }
+
         $this->authorize('viewSettings', $organization);
 
         $deletePackages = $request->boolean('delete_packages');
