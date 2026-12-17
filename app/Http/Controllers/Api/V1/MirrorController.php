@@ -97,6 +97,11 @@ class MirrorController extends ApiController
         $this->authorize('viewSettings', $organization);
         $this->ensureBelongsToOrganization($organization, $mirror);
 
+        // Query strings carry "true" and "false", which the boolean rule refuses.
+        if ($request->has('delete_packages')) {
+            $request->merge(['delete_packages' => $request->boolean('delete_packages')]);
+        }
+
         $request->validate(['delete_packages' => ['sometimes', 'boolean']]);
 
         $deletePackages = $request->boolean('delete_packages');

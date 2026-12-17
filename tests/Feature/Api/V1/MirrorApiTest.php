@@ -50,3 +50,19 @@ it('requires the delete packages scope to delete the packages of a mirror', func
     assertDatabaseHas('mirrors', ['uuid' => $this->mirror->uuid]);
     assertDatabaseHas('packages', ['uuid' => $this->package->uuid]);
 });
+
+it('accepts delete_packages as a query string value', function (string $value, bool $packageDeleted) {
+    $token = personalAccessToken($this->user, [TokenScope::DeleteMirrors, TokenScope::DeletePackages]);
+
+    $this->withToken($token)->deleteJson("{$this->url}?delete_packages={$value}")->assertNoContent();
+
+    assertDatabaseMissing('mirrors', ['uuid' => $this->mirror->uuid]);
+
+    $packageDeleted
+        ? assertDatabaseMissing('packages', ['uuid' => $this->package->uuid])
+        : assertDatabaseHas('packages', ['uuid' => $this->package->uuid]);
+})->with([
+    'true' => ['true', true],
+    'false' => ['false', false],
+    '1' => ['1', true],
+]);
