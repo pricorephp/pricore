@@ -181,6 +181,23 @@ it('keeps the archive detached when a sync moves the version during the download
         ->and($archive->detached_at)->not->toBeNull();
 });
 
+it('removes the downloaded archive when the version is deleted during the download', function () {
+    SyncMirrorVersionJob::dispatchSync($this->mirror, 'vendor/pkg', '1.0.0');
+
+    $packageVersion = PackageVersion::query()->sole();
+
+    $this->upstream->beforeDist = fn () => PackageVersion::query()
+        ->whereKey($packageVersion->uuid)
+        ->delete();
+
+    $this->withHeaders($this->composerHeaders)
+        ->get($this->distPath)
+        ->assertNotFound();
+
+    expect(Storage::disk('local')->allFiles())->toBe([])
+        ->and(DistArchive::query()->count())->toBe(0);
+});
+
 it('does not fetch a reference the version no longer points at', function () {
     SyncMirrorVersionJob::dispatchSync($this->mirror, 'vendor/pkg', '1.0.0');
 

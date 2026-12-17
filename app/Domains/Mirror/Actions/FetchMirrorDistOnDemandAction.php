@@ -114,7 +114,11 @@ class FetchMirrorDistOnDemandAction
                 ->lockForUpdate()
                 ->first();
 
+            // The version was deleted during the download, along with the
+            // archives it knew of, so nothing would clean this one up later.
             if (! $currentVersion) {
+                Storage::disk(config('pricore.dist.disk'))->delete($distArchiveData->path);
+
                 return null;
             }
 
