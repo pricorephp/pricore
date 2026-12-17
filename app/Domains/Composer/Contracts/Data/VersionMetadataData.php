@@ -31,7 +31,9 @@ class VersionMetadataData extends Data
             composerJson: $version->composer_json,
             // A subdirectory package cannot be installed from source: Composer would
             // check out the whole repository and read its root composer.json.
-            source: $version->source_url && $version->source_reference && $version->source_path === null ? new SourceData(
+            // Mirrored versions keep the upstream source, which need not be Git
+            // and whose reference is stored hashed when it is not a commit hash.
+            source: $version->source_url && $version->source_reference && $version->source_path === null && $version->package->mirror_uuid === null ? new SourceData(
                 type: 'git',
                 url: $version->source_url,
                 reference: $version->source_reference,

@@ -7,9 +7,10 @@ use App\Domains\Repository\Contracts\Data\DistArchiveData;
 use Illuminate\Support\Facades\Log;
 
 /**
- * Package names, versions and references from an upstream registry become
- * parts of dist archive paths, and anyone can point a mirror at a registry
+ * Package names and versions from an upstream registry become parts of
+ * dist archive paths, and anyone can point a mirror at a registry
  * they control. Entries that could not be stored safely are left out.
+ * References are made safe when sync stores them.
  */
 class UpstreamMetadataFilter
 {
@@ -38,7 +39,7 @@ class UpstreamMetadataFilter
         foreach ($versions as $version => $composerJson) {
             $version = (string) $version;
 
-            if (is_array($composerJson) && static::isSafeVersion($version, $composerJson)) {
+            if (is_array($composerJson) && DistArchiveData::isPathSafeVersion($version)) {
                 $safeVersions[$version] = $composerJson;
 
                 continue;
@@ -51,25 +52,5 @@ class UpstreamMetadataFilter
         }
 
         return $safeVersions;
-    }
-
-    /**
-     * @param  array<string, mixed>  $composerJson
-     */
-    protected static function isSafeVersion(string $version, array $composerJson): bool
-    {
-        if (! DistArchiveData::isPathSafeVersion($version)) {
-            return false;
-        }
-
-        // Only the reference sync stores is used in the archive path: the dist
-        // reference, falling back to the source reference.
-        $reference = $composerJson['dist']['reference'] ?? $composerJson['source']['reference'] ?? null;
-
-        if ($reference === null) {
-            return true;
-        }
-
-        return is_scalar($reference) && DistArchiveData::isPathSafeReference((string) $reference);
     }
 }

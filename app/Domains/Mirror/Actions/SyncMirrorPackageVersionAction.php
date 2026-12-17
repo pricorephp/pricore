@@ -84,18 +84,26 @@ class SyncMirrorPackageVersionAction
     /**
      * Extract a reference identifier for this version.
      *
+     * The reference ends up in dist archive paths and URLs, which only take
+     * hexadecimal references. Registries that are not backed by Git use other
+     * formats, such as "tags/1.0.0" for SVN, so those are hashed instead.
+     *
      * @param  array<string, mixed>  $composerJson
      */
     protected function extractReference(array $composerJson, string $version): string
     {
-        if (isset($composerJson['dist']['reference'])) {
-            return (string) $composerJson['dist']['reference'];
+        $reference = $composerJson['dist']['reference'] ?? $composerJson['source']['reference'] ?? null;
+
+        if (! is_scalar($reference) || (string) $reference === '') {
+            return hash('sha256', $version.json_encode($composerJson));
         }
 
-        if (isset($composerJson['source']['reference'])) {
-            return (string) $composerJson['source']['reference'];
+        $reference = (string) $reference;
+
+        if (preg_match('/^[a-f0-9]+$/', $reference) === 1) {
+            return $reference;
         }
 
-        return hash('sha256', $version.json_encode($composerJson));
+        return sha1($reference);
     }
 }
