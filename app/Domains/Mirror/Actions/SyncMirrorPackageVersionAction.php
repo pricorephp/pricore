@@ -14,6 +14,7 @@ class SyncMirrorPackageVersionAction
 {
     public function __construct(
         protected DetachDistArchivesTask $detachDistArchivesTask,
+        protected ResolveMirrorReferenceTask $resolveMirrorReferenceTask,
     ) {}
 
     /**
@@ -25,7 +26,7 @@ class SyncMirrorPackageVersionAction
         array $composerJson,
     ): SyncVersionResult {
         $normalizedVersion = $this->normalizeVersion($version);
-        $sourceReference = $this->extractReference($composerJson, $version);
+        $sourceReference = $this->resolveMirrorReferenceTask->handle($composerJson, $version);
 
         $existingVersion = PackageVersion::query()
             ->where('package_uuid', $package->uuid)
@@ -79,23 +80,5 @@ class SyncMirrorPackageVersionAction
 
             return $version;
         }
-    }
-
-    /**
-     * Extract a reference identifier for this version.
-     *
-     * @param  array<string, mixed>  $composerJson
-     */
-    protected function extractReference(array $composerJson, string $version): string
-    {
-        if (isset($composerJson['dist']['reference'])) {
-            return (string) $composerJson['dist']['reference'];
-        }
-
-        if (isset($composerJson['source']['reference'])) {
-            return (string) $composerJson['source']['reference'];
-        }
-
-        return hash('sha256', $version.json_encode($composerJson));
     }
 }

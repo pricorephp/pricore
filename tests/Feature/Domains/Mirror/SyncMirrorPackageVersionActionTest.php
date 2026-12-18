@@ -104,7 +104,7 @@ it('extracts reference from source when dist reference is missing', function () 
         'version' => '2.0.0',
         'source' => [
             'url' => 'https://github.com/example/repo.git',
-            'reference' => 'source-ref-123',
+            'reference' => '5f3a9c1e',
         ],
     ];
 
@@ -119,7 +119,7 @@ it('extracts reference from source when dist reference is missing', function () 
     assertDatabaseHas('package_versions', [
         'package_uuid' => $this->package->uuid,
         'version' => '2.0.0',
-        'source_reference' => 'source-ref-123',
+        'source_reference' => '5f3a9c1e',
         'source_url' => 'https://github.com/example/repo.git',
     ]);
 });
@@ -163,4 +163,45 @@ it('normalizes the version string', function () {
         'version' => '1.2.3',
         'normalized_version' => '1.2.3.0',
     ]);
+});
+
+it('hashes references that are not commit hashes', function () {
+    $this->syncMirrorPackageVersionAction->handle($this->package, '1.0.0', [
+        'name' => $this->package->name,
+        'version' => '1.0.0',
+        'source' => ['type' => 'svn', 'url' => 'https://svn.example.com/pkg/', 'reference' => 'tags/1.0.0'],
+    ]);
+
+    assertDatabaseHas('package_versions', [
+        'package_uuid' => $this->package->uuid,
+        'version' => '1.0.0',
+        'source_reference' => sha1('tags/1.0.0'),
+    ]);
+});
+
+it('moves a version stored under an unhashed reference to the hashed one', function () {
+    PackageVersion::factory()->create([
+        'package_uuid' => $this->package->uuid,
+        'version' => 'dev-trunk',
+        'source_reference' => 'trunk@123',
+    ]);
+
+    $result = $this->syncMirrorPackageVersionAction->handle($this->package, 'dev-trunk', [
+        'name' => $this->package->name,
+        'version' => 'dev-trunk',
+        'source' => ['type' => 'svn', 'reference' => 'trunk@123'],
+    ]);
+
+    expect($result)->toBe(SyncVersionResult::Updated)
+        ->and(PackageVersion::query()->sole()->source_reference)->toBe(sha1('trunk@123'));
+});
+
+it('hashes a commit hash followed by a newline', function () {
+    $this->syncMirrorPackageVersionAction->handle($this->package, '1.0.0', [
+        'name' => $this->package->name,
+        'version' => '1.0.0',
+        'dist' => ['reference' => "abc123\n"],
+    ]);
+
+    expect(PackageVersion::query()->sole()->source_reference)->toBe(sha1("abc123\n"));
 });
