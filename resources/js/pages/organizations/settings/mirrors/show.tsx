@@ -12,6 +12,7 @@ import { RelativeTime } from '@/components/relative-time';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardList } from '@/components/ui/card';
+import { Checkbox } from '@/components/ui/checkbox';
 import {
     Dialog,
     DialogClose,
@@ -28,6 +29,7 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { Label } from '@/components/ui/label';
 import {
     Tooltip,
     TooltipContent,
@@ -109,6 +111,7 @@ export default function MirrorShow({
         null,
     );
     const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+    const [deletePackages, setDeletePackages] = useState(false);
 
     const breadcrumbs = [
         createOrganizationBreadcrumb(organization, auth.organizations),
@@ -425,16 +428,40 @@ export default function MirrorShow({
 
                 <Dialog
                     open={deleteDialogOpen}
-                    onOpenChange={setDeleteDialogOpen}
+                    onOpenChange={(open) => {
+                        setDeleteDialogOpen(open);
+                        setDeletePackages(false);
+                    }}
                 >
                     <DialogContent>
                         <DialogTitle>Remove Mirror</DialogTitle>
                         <DialogDescription>
                             Are you sure you want to remove{' '}
-                            <strong>{mirror.name}</strong>? Packages that were
-                            imported from this mirror will remain but will no
-                            longer be synced.
+                            <strong>{mirror.name}</strong>?{' '}
+                            {deletePackages
+                                ? 'Packages that were imported from this mirror will be deleted with all of their versions.'
+                                : 'Packages that were imported from this mirror will remain but will no longer be synced.'}
                         </DialogDescription>
+                        {mirror.packagesCount > 0 && (
+                            <div className="flex items-center space-x-2">
+                                <Checkbox
+                                    id="delete_packages"
+                                    checked={deletePackages}
+                                    onCheckedChange={(checked) =>
+                                        setDeletePackages(checked === true)
+                                    }
+                                />
+                                <Label
+                                    htmlFor="delete_packages"
+                                    className="font-normal"
+                                >
+                                    Also delete its {mirror.packagesCount}{' '}
+                                    {mirror.packagesCount === 1
+                                        ? 'package'
+                                        : 'packages'}
+                                </Label>
+                            </div>
+                        )}
                         <DialogFooter>
                             <DialogClose asChild>
                                 <Button variant="secondary">Cancel</Button>
@@ -447,6 +474,11 @@ export default function MirrorShow({
                                             organization.slug,
                                             mirror.uuid,
                                         ]),
+                                        {
+                                            data: {
+                                                delete_packages: deletePackages,
+                                            },
+                                        },
                                     );
                                     setDeleteDialogOpen(false);
                                 }}

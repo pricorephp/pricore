@@ -819,6 +819,7 @@
             },
             "delete": {
                 "operationId": "v1.mirrors.destroy",
+                "summary": "Delete a mirror. Its packages are kept unless `delete_packages` is set,\nwhich also requires the `delete:packages` scope",
                 "tags": [
                     "Mirror"
                 ],
@@ -840,6 +841,13 @@
                         "schema": {
                             "type": "string"
                         }
+                    },
+                    {
+                        "name": "delete_packages",
+                        "in": "query",
+                        "schema": {
+                            "type": "boolean"
+                        }
                     }
                 ],
                 "responses": {
@@ -848,6 +856,9 @@
                     },
                     "403": {
                         "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
                     },
                     "404": {
                         "$ref": "#/components/responses/ModelNotFoundException"

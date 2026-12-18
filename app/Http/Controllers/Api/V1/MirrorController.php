@@ -4,11 +4,13 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Domains\Activity\Actions\RecordActivityTask;
 use App\Domains\Activity\Contracts\Enums\ActivityType;
+use App\Domains\Mirror\Actions\DeleteMirrorAction;
 use App\Domains\Mirror\Contracts\Data\MirrorData;
 use App\Domains\Mirror\Contracts\Enums\MirrorSyncMode;
 use App\Domains\Mirror\Http\Requests\StoreMirrorRequest;
 use App\Domains\Mirror\Jobs\SyncMirrorJob;
 use App\Domains\Repository\Contracts\Enums\RepositorySyncStatus;
+use App\Domains\Token\Contracts\Enums\TokenScope;
 use App\Models\Mirror;
 use App\Models\Organization;
 use Illuminate\Http\Request;
@@ -19,6 +21,7 @@ class MirrorController extends ApiController
 {
     public function __construct(
         protected RecordActivityTask $recordActivity,
+        protected DeleteMirrorAction $deleteMirrorAction,
     ) {}
 
     /**
@@ -85,10 +88,33 @@ class MirrorController extends ApiController
         return MirrorData::fromModel($mirror->loadCount('packages'));
     }
 
+    /**
+     * Delete a mirror. Its packages are kept unless `delete_packages` is set,
+     * which also requires the `delete:packages` scope.
+     */
     public function destroy(Request $request, Organization $organization, Mirror $mirror): Response
     {
         $this->authorize('viewSettings', $organization);
         $this->ensureBelongsToOrganization($organization, $mirror);
+
+        // Query strings carry "true" and "false", which the boolean rule refuses.
+        if ($request->has('delete_packages')) {
+            $request->merge(['delete_packages' => $request->boolean('delete_packages')]);
+        }
+
+        $request->validate(['delete_packages' => ['sometimes', 'boolean']]);
+
+        $deletePackages = $request->boolean('delete_packages');
+
+        if ($deletePackages) {
+            abort_unless(
+                $this->accessToken($request)->hasScope(TokenScope::DeletePackages),
+                403,
+                "Deleting a mirror's packages requires the 'delete:packages' scope.",
+            );
+
+            $this->authorize('deleteRepository', $organization);
+        }
 
         $this->recordActivity->handle(
             organization: $organization,
@@ -98,7 +124,7 @@ class MirrorController extends ApiController
             properties: ['name' => $mirror->name],
         );
 
-        $mirror->delete();
+        $this->deleteMirrorAction->handle($mirror, $deletePackages);
 
         return response()->noContent();
     }

@@ -1,11 +1,14 @@
 <?php
 
 use App\Domains\Mirror\Jobs\SyncMirrorJob;
+use App\Models\DistArchive;
 use App\Models\Mirror;
 use App\Models\Organization;
 use App\Models\Package;
+use App\Models\PackageVersion;
 use App\Models\User;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 use function Pest\Laravel\actingAs;
@@ -315,4 +318,78 @@ it('cannot trigger a mirror sync as a member', function () {
     actingAs($member)
         ->post(route('organizations.settings.mirrors.sync', [$organization->slug, $mirror->uuid]))
         ->assertForbidden();
+});
+
+it('deletes the packages of a mirror along with it when asked', function () {
+    Storage::fake('local');
+
+    $user = User::factory()->create();
+    $organization = Organization::factory()->create(['owner_uuid' => $user->uuid]);
+    $organization->members()->attach($user->uuid, ['role' => 'owner', 'uuid' => (string) Str::uuid()]);
+
+    $mirror = Mirror::factory()->create(['organization_uuid' => $organization->uuid]);
+    $package = Package::factory()->withoutRepository()->create([
+        'organization_uuid' => $organization->uuid,
+        'mirror_uuid' => $mirror->uuid,
+    ]);
+    $packageVersion = PackageVersion::factory()->forPackage($package)->create();
+    $distArchive = DistArchive::factory()->forPackageVersion($packageVersion)->create();
+    Storage::disk('local')->put($distArchive->path, 'zip-contents');
+
+    $otherPackage = Package::factory()->withoutRepository()->create([
+        'organization_uuid' => $organization->uuid,
+    ]);
+
+    actingAs($user)
+        ->delete(route('organizations.settings.mirrors.destroy', [$organization->slug, $mirror->uuid]), [
+            'delete_packages' => true,
+        ])
+        ->assertRedirect(route('organizations.settings.mirrors.index', $organization->slug));
+
+    assertDatabaseMissing('mirrors', ['uuid' => $mirror->uuid]);
+    assertDatabaseMissing('packages', ['uuid' => $package->uuid]);
+    assertDatabaseMissing('package_versions', ['uuid' => $packageVersion->uuid]);
+    assertDatabaseHas('packages', ['uuid' => $otherPackage->uuid]);
+    Storage::disk('local')->assertMissing($distArchive->path);
+});
+
+it('cannot delete a mirror of another organization', function () {
+    $user = User::factory()->create();
+    $organization = Organization::factory()->create(['owner_uuid' => $user->uuid]);
+    $organization->members()->attach($user->uuid, ['role' => 'owner', 'uuid' => (string) Str::uuid()]);
+
+    $otherMirror = Mirror::factory()->create();
+    $otherPackage = Package::factory()->withoutRepository()->create([
+        'organization_uuid' => $otherMirror->organization_uuid,
+        'mirror_uuid' => $otherMirror->uuid,
+    ]);
+
+    actingAs($user)
+        ->delete(route('organizations.settings.mirrors.destroy', [$organization->slug, $otherMirror->uuid]), [
+            'delete_packages' => true,
+        ])
+        ->assertNotFound();
+
+    assertDatabaseHas('mirrors', ['uuid' => $otherMirror->uuid]);
+    assertDatabaseHas('packages', ['uuid' => $otherPackage->uuid]);
+});
+
+it('cannot view or sync a mirror of another organization', function () {
+    Queue::fake();
+
+    $user = User::factory()->create();
+    $organization = Organization::factory()->create(['owner_uuid' => $user->uuid]);
+    $organization->members()->attach($user->uuid, ['role' => 'owner', 'uuid' => (string) Str::uuid()]);
+
+    $otherMirror = Mirror::factory()->create();
+
+    actingAs($user)
+        ->get(route('organizations.settings.mirrors.show', [$organization->slug, $otherMirror->uuid]))
+        ->assertNotFound();
+
+    actingAs($user)
+        ->post(route('organizations.settings.mirrors.sync', [$organization->slug, $otherMirror->uuid]))
+        ->assertNotFound();
+
+    Queue::assertNothingPushed();
 });
