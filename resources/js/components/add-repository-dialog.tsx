@@ -226,7 +226,8 @@ function AddRepositoryDialogBody({
     }, [provider, credentialQuery, organizationSlug, isManualOwnerEntry]);
 
     useEffect(() => {
-        if (provider === 'git' || !selectedOwner) {
+        // Loading a list clears the selection, which would erase a typed identifier
+        if (provider === 'git' || !selectedOwner || isManualRepoEntry) {
             return;
         }
 
@@ -284,6 +285,7 @@ function AddRepositoryDialogBody({
         organizationSlug,
         isManualOwnerEntry,
         workspaceStorageKey,
+        isManualRepoEntry,
     ]);
 
     const handleRepoSelect = (
