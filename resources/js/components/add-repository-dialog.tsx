@@ -148,7 +148,17 @@ function AddRepositoryDialogBody({
     const [selectedRepo, setSelectedRepo] = useState<string>('');
     const [repoIdentifier, setRepoIdentifier] = useState<string>('');
     const [searchQuery, setSearchQuery] = useState<string>('');
+    // Providers may leave repositories the token can reach out of their
+    // listings, such as private repositories of a fine-grained GitHub token.
+    const [isManualRepoEntry, setIsManualRepoEntry] = useState(false);
     const repoListContainerRef = useRef<HTMLDivElement>(null);
+    const showsRepoInput = provider === 'git' || isManualRepoEntry;
+
+    const toggleManualRepoEntry = (): void => {
+        setIsManualRepoEntry(!isManualRepoEntry);
+        setSelectedRepo('');
+        setRepoIdentifier('');
+    };
 
     // Bitbucket sunset its workspace enumeration API in CHANGE-2770, so the
     // user has to type their workspace slug instead of picking from a list.
@@ -168,6 +178,7 @@ function AddRepositoryDialogBody({
         setSelectedRepo('');
         setRepoIdentifier('');
         setSearchQuery('');
+        setIsManualRepoEntry(false);
     };
 
     useEffect(() => {
@@ -411,7 +422,7 @@ function AddRepositoryDialogBody({
                         <Label htmlFor="repo_identifier">
                             Repository <span className="text-red-500">*</span>
                         </Label>
-                        {provider !== 'git' ? (
+                        {!showsRepoInput ? (
                             loadingOwners ? (
                                 <div className="flex items-center gap-2 rounded-md border border-input bg-transparent px-3 py-2">
                                     <Spinner className="size-4" />
@@ -702,6 +713,17 @@ function AddRepositoryDialogBody({
                                 </p>
                             </>
                         )}
+                        {provider !== 'git' && !loadingOwners && (
+                            <button
+                                type="button"
+                                onClick={toggleManualRepoEntry}
+                                className="justify-self-start text-sm font-medium text-primary underline underline-offset-4 hover:no-underline"
+                            >
+                                {isManualRepoEntry
+                                    ? 'Choose from the list instead'
+                                    : "Can't find your repository? Enter it manually"}
+                            </button>
+                        )}
                         {errors.repo_identifier &&
                             !processing &&
                             !wasSuccessful && (
@@ -821,7 +843,8 @@ function AddRepositoryDialogBody({
                             type="submit"
                             disabled={
                                 processing ||
-                                (provider !== 'git' &&
+                                (isManualRepoEntry && !repoIdentifier.trim()) ||
+                                (!showsRepoInput &&
                                     (!selectedRepo ||
                                         repositories.length === 0))
                             }
