@@ -97,7 +97,7 @@ Multi-tenant organization model with UUID primary keys on all core models:
 | `routes/api.php` | REST API under `/api/v1` | `api`, `api.token`, `scope:*` |
 | `routes/composer.php` | Composer v2 API (`packages.json`, `p2/`, `dists/`, `notify-batch`, advisories) | `api`, `composer.token` |
 | `routes/webhooks.php` | Git provider webhooks for repository sync | `api` |
-| `routes/ai.php` | MCP server (`/mcp`) and OAuth discovery/registration; disabled with `MCP_ENABLED=false` | `auth:api` (Passport) |
+| `routes/ai.php` | MCP server (`/mcp`) and OAuth discovery/registration; disabled with `MCP_ENABLED=false` | `/mcp`: `auth:api` (Passport), `throttle:mcp`; OAuth routes: `throttle:mcp-oauth` (public) |
 | `routes/console.php` | Scheduled tasks and console routes | - |
 | `routes/channels.php` | Broadcasting channels | - |
 
