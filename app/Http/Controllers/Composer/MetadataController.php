@@ -7,6 +7,7 @@ use App\Domains\Composer\Contracts\Data\VersionMetadataData;
 use App\Domains\Mirror\Actions\ResolveOnDemandMirrorPackageAction;
 use App\Domains\Mirror\Exceptions\MirrorSyncException;
 use App\Http\Controllers\Controller;
+use App\Models\AccessToken;
 use App\Models\Organization;
 use App\Models\Package;
 use App\Models\PackageVersion;
@@ -72,7 +73,11 @@ class MetadataController extends Controller
             ->where('name', $packageName)
             ->first();
 
-        if (! $package) {
+        // Requests without a token, allowed by anonymous access, only see what
+        // is already there: importing from a mirror would let anyone grow it
+        $isAnonymous = ! $request->attributes->get('accessToken') instanceof AccessToken;
+
+        if (! $package && ! $isAnonymous) {
             try {
                 $package = $this->resolveOnDemandMirrorPackageAction->handle($organization, $packageName);
             } catch (MirrorSyncException) {
@@ -80,7 +85,7 @@ class MetadataController extends Controller
             } catch (LockTimeoutException) {
                 return response()->json(['error' => 'The package is still being loaded, try again shortly'], 503);
             }
-        } else {
+        } elseif ($package) {
             $this->resolveOnDemandMirrorPackageAction->refreshIfStale($package);
         }
 
