@@ -58,8 +58,12 @@ frontend, so the tests pass without the Vite dev server. `composer run dev`
 then serves it on the printed URL. Run `bin/worktree-setup --force` to start over
 with a fresh `.env` and database.
 
-Claude Code sessions run this setup automatically when they start in a worktree,
-and show a warning when it fails; the output is in `storage/logs/worktree-setup.log`.
+Claude Code and Codex run setup automatically when a new session starts in a
+worktree. Codex loads `.codex/hooks.json` from the main checkout for linked
+worktrees, so a hook added only in a worktree may not appear. In Codex CLI,
+trust the project and use `/hooks` to review and trust the startup hook,
+then start a new session. Both hooks skip the main checkout
+and prepared worktrees. If setup fails, check `storage/logs/worktree-setup.log`.
 
 ### Code Quality
 

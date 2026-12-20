@@ -1,0 +1,17 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "^startup$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cd \"$(git rev-parse --show-toplevel)\" && bin/worktree-setup --quiet-if-ready 2>>storage/logs/worktree-setup.log || printf '%s\\n' '{\"systemMessage\":\"Pricore worktree setup failed, see storage/logs/worktree-setup.log\",\"hookSpecificOutput\":{\"hookEventName\":\"SessionStart\",\"additionalContext\":\"bin/worktree-setup failed in this worktree. The error is at the end of storage/logs/worktree-setup.log: tell the user and offer to fix it.\"}}'; exit 0",
+            "timeout": 600,
+            "statusMessage": "Setting up Pricore worktree"
+          }
+        ]
+      }
+    ]
+  }
+}

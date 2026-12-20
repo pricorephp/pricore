@@ -15,7 +15,7 @@
 #
 #   --force           Regenerate .env and recreate the database
 #   --quiet-if-ready  Exit silently when the worktree was already set up
-#                     (used by the Claude Code SessionStart hook)
+#                     (used by the Claude Code and Codex SessionStart hooks)
 
 set -euo pipefail
 
@@ -34,8 +34,10 @@ done
 root="$(git rev-parse --show-toplevel)"
 main="$(cd "$(git rev-parse --git-common-dir)/.." && pwd)"
 marker="# Managed by bin/worktree-setup"
-ready_file="$(git rev-parse --absolute-git-dir)/pricore-worktree-ready"
-lock_dir="$(cd "$(git rev-parse --git-common-dir)" && pwd)/pricore-worktree-setup.lock"
+# Git metadata can be read-only in a sandbox. Keep readiness local and share
+# the port lock across all worktrees of this checkout.
+ready_file="$root/storage/logs/pricore-worktree-ready"
+lock_dir="/tmp/pricore-worktree-$UID-$(printf '%s' "$main" | cksum | cut -d' ' -f1).lock"
 
 cd "$root"
 
@@ -99,8 +101,24 @@ release_lock() {
     trap - EXIT
 }
 
-name="$(basename "$root")"
-slug="$(printf '%s' "$name" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9\n' '-' | sed -E 's/-+/-/g; s/^-|-$//g')"
+# T3 can give every worktree the same directory name. Git assigns unique IDs.
+name="$(basename "$(git rev-parse --absolute-git-dir)")"
+worktree_slug() {
+    printf '%s' "$1" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9\n' '-' | sed -E 's/-+/-/g; s/^-|-$//g'
+}
+
+slug="$(worktree_slug "$name")"
+old_slug="$(worktree_slug "$(basename "$root")")"
+
+# Upgrade only generated defaults in an existing managed .env.
+set_prefix() {
+    local key="$1" previous="$2" value="$3"
+    if [ "$new_env" = 1 ]; then
+        env_set "$key" "$value"
+    elif [ "$previous" != "$value" ] && [ "$(env_get "$key" .env)" = "$previous" ]; then
+        env_set "$key" "$value"
+    fi
+}
 
 # Pick the lowest port offset that no other worktree's .env uses yet.
 pick_offset() {
@@ -118,7 +136,9 @@ pick_offset() {
     echo "$offset"
 }
 
+new_env=0
 if [ "$force" = 1 ] || [ ! -f .env ] || ! grep -qxF "$marker" .env; then
+    new_env=1
     step "Writing .env"
 
     acquire_lock
@@ -147,11 +167,6 @@ if [ "$force" = 1 ] || [ ! -f .env ] || ! grep -qxF "$marker" .env; then
     env_set DB_CONNECTION sqlite
     env_set DB_DATABASE "$root/database/database.sqlite"
 
-    env_set REDIS_PREFIX "pricore-$slug-database-"
-    env_set CACHE_PREFIX "pricore-$slug-cache-"
-    env_set HORIZON_PREFIX "pricore_${slug//-/_}_horizon:"
-    env_set SESSION_COOKIE "pricore-$slug-session"
-
     env_set REVERB_HOST localhost
     env_set REVERB_PORT "$reverb_port"
     env_set REVERB_SCHEME http
@@ -164,6 +179,11 @@ if [ "$force" = 1 ] || [ ! -f .env ] || ! grep -qxF "$marker" .env; then
 
     [ "$force" = 1 ] && rm -f database/database.sqlite
 fi
+
+set_prefix REDIS_PREFIX "pricore-$old_slug-database-" "pricore-$slug-database-"
+set_prefix CACHE_PREFIX "pricore-$old_slug-cache-" "pricore-$slug-cache-"
+set_prefix HORIZON_PREFIX "pricore_${old_slug//-/_}_horizon:" "pricore_${slug//-/_}_horizon:"
+set_prefix SESSION_COOKIE "pricore-$old_slug-session" "pricore-$slug-session"
 
 app_port="$(env_get SERVER_PORT .env)"
 reverb_port="$(env_get REVERB_SERVER_PORT .env)"
