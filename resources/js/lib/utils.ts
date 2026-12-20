@@ -28,3 +28,12 @@ export function formatBytes(bytes: number): string {
     } while (value >= 1024 && unitIndex < units.length - 1);
     return `${value.toFixed(value < 10 ? 1 : 0)} ${units[unitIndex]}`;
 }
+
+const compactNumberFormat = new Intl.NumberFormat('en', {
+    notation: 'compact',
+    maximumFractionDigits: 1,
+});
+
+export function formatCompactNumber(value: number): string {
+    return compactNumberFormat.format(value);
+}
