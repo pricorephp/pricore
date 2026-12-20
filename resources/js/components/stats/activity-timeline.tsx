@@ -8,7 +8,9 @@ import {
     AlertCircle,
     Copy,
     GitBranch,
+    Globe,
     KeyRound,
+    Lock,
     type LucideIcon,
     Mail,
     Package,
@@ -40,6 +42,8 @@ const iconMap: Record<string, LucideIcon> = {
     'shield-alert': ShieldAlert,
     copy: Copy,
     upload: Upload,
+    globe: Globe,
+    lock: Lock,
 };
 
 const categoryStyles: Record<string, { badge: string; standalone: string }> = {
@@ -377,6 +381,16 @@ function formatDescription(
                         detected in {subject(props.name)}
                     </>
                 ),
+            };
+        case 'settings.anonymous_access_enabled':
+            return {
+                actor,
+                action: <>{verb('enabled')} anonymous access</>,
+            };
+        case 'settings.anonymous_access_disabled':
+            return {
+                actor,
+                action: <>{verb('disabled')} anonymous access</>,
             };
         default:
             return { actor, action: <>{activity.typeLabel}</> };

@@ -3018,6 +3018,9 @@
                     },
                     "securityNotificationsEnabled": {
                         "type": "boolean"
+                    },
+                    "anonymousAccessEnabled": {
+                        "type": "boolean"
                     }
                 },
                 "required": [
@@ -3030,7 +3033,8 @@
                     "onTrial",
                     "trialExpired",
                     "securityAuditsEnabled",
-                    "securityNotificationsEnabled"
+                    "securityNotificationsEnabled",
+                    "anonymousAccessEnabled"
                 ],
                 "title": "OrganizationData"
             },

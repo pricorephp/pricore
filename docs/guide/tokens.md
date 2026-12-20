@@ -63,6 +63,20 @@ composer install
 
 :::
 
+## Anonymous access
+
+If your registry is already protected another way, such as a private network or a VPN, or your packages aren't confidential, you can let Composer install an organization's packages without a token. Admins and the owner turn it on with the **Anonymous access** switch under **Organization Settings** > **Access Tokens**.
+
+With anonymous access on, anyone who can reach Pricore can read the organization's package metadata and download its archives. Requests without a token are limited:
+
+- Publishing new versions and the REST API still require a token.
+- [On-demand mirrors](/guide/registry-mirrors#mirroring-packagist) don't import new packages for them; they get the packages that were already imported.
+- Download notifications count only the organization's own packages, and one IP address can send at most 60 per minute.
+
+Tokens keep working and are still recorded as used. An expired or revoked token is no longer rejected; the request is served as if it had no token.
+
+Self-hosters can remove the option for every organization with `COMPOSER_ANONYMOUS_ACCESS_ENABLED=false`. See [Configuration](/getting-started/configuration#application).
+
 ## Revoking a token
 
 Click **Revoke** next to the token. It stops working immediately. The token list also shows when each token was last used, which helps to find tokens nobody needs anymore.
@@ -77,6 +91,7 @@ php artisan token:create --organization=acme --name="Deploy" --expires=never
 
 Composer asks for credentials, or answers `401`:
 
+- Unless the organization has [anonymous access](#anonymous-access) on, Composer needs a token.
 - The host in `auth.json` must match the host of the repository URL exactly, including any port.
 - The token is the password; the username is `token`.
 - The token may have expired or been revoked. Check the token list.

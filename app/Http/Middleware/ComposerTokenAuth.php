@@ -16,18 +16,12 @@ class ComposerTokenAuth
         protected AccessTokenResolver $accessTokenResolver,
     ) {}
 
-    public function handle(Request $request, Closure $next): Response
+    /**
+     * With "allow-anonymous", an organization that allows anonymous access
+     * serves requests without a valid token instead of rejecting them.
+     */
+    public function handle(Request $request, Closure $next, ?string $mode = null): Response
     {
-        $accessToken = $this->accessTokenResolver->fromRequest($request);
-
-        if (! $accessToken || ! $accessToken->isValid()) {
-            return $this->unauthorized();
-        }
-
-        if (! $accessToken->hasScope(TokenScope::Composer)) {
-            return $this->forbidden();
-        }
-
         $organization = $request->route('organization');
 
         // Resolve the organization from slug if route model binding hasn't run yet
@@ -35,8 +29,22 @@ class ComposerTokenAuth
             $organization = Organization::where('slug', $organization)->first();
         }
 
+        $allowsAnonymous = $mode === 'allow-anonymous'
+            && $organization instanceof Organization
+            && $organization->allowsAnonymousAccess();
+
+        $accessToken = $this->accessTokenResolver->fromRequest($request);
+
+        if (! $accessToken || ! $accessToken->isValid()) {
+            return $allowsAnonymous ? $next($request) : $this->unauthorized();
+        }
+
+        if (! $accessToken->hasScope(TokenScope::Composer)) {
+            return $allowsAnonymous ? $next($request) : $this->forbidden();
+        }
+
         if (! $this->canAccessOrganization($accessToken, $organization)) {
-            return $this->unauthorized();
+            return $allowsAnonymous ? $next($request) : $this->unauthorized();
         }
 
         $accessToken->markAsUsed();

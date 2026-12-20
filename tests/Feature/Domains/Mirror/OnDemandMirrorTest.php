@@ -212,6 +212,25 @@ it('looks a missed name up again once another on-demand mirror is added', functi
         ->assertOk();
 });
 
+it('does not import packages for requests without a token', function () {
+    $this->organization->update(['anonymous_access_enabled' => true]);
+
+    $this->getJson('/acme/p2/vendor/pkg.json')->assertNotFound();
+    $this->getJson('/acme/p2/vendor/pkg~dev.json')->assertNotFound();
+
+    expect(Package::query()->where('name', 'vendor/pkg')->exists())->toBeFalse()
+        ->and(($this->metadataRequestCount)('vendor/pkg'))->toBe(0);
+});
+
+it('serves imported packages to requests without a token', function () {
+    $this->withHeaders($this->composerHeaders)->getJson('/acme/p2/vendor/pkg.json')->assertOk();
+    $this->organization->update(['anonymous_access_enabled' => true]);
+
+    $response = $this->getJson('/acme/p2/vendor/pkg.json')->assertOk();
+
+    expect(MetadataMinifier::expand($response->json('packages')['vendor/pkg']))->toHaveCount(2);
+});
+
 it('serves packages the organization already has without asking the mirror', function () {
     $package = Package::factory()->forOrganization($this->organization)->create(['name' => 'vendor/pkg']);
     PackageVersion::factory()->create([

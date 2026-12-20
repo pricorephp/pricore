@@ -115,3 +115,11 @@ it('requires authentication', function () {
 
     $response->assertUnauthorized();
 });
+
+it('rejects batches with more than 1000 downloads', function () {
+    $downloads = array_fill(0, 1001, ['name' => 'acme/package', 'version' => '1.0.0.0']);
+
+    authenticatedPost("/{$this->organization->slug}/notify-batch", ['downloads' => $downloads], $this->plainToken)
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('downloads');
+});
