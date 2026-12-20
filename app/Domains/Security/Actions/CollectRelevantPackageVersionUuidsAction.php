@@ -8,7 +8,8 @@ class CollectRelevantPackageVersionUuidsAction
 {
     /**
      * The versions of one package that CollectRelevantVersionUuidsAction
-     * considers: its latest stable version plus all dev versions.
+     * considers: its latest stable version, plus its dev versions unless it
+     * is mirrored.
      *
      * @return array<int, string>
      */
@@ -19,9 +20,11 @@ class CollectRelevantPackageVersionUuidsAction
             ->orderBySemanticVersion('desc')
             ->value('uuid');
 
-        return $package->versions()
-            ->dev()
-            ->pluck('uuid')
+        $devVersionUuids = $package->mirror_uuid === null
+            ? $package->versions()->dev()->pluck('uuid')
+            : collect();
+
+        return $devVersionUuids
             ->when($latestStableUuid, fn ($uuids) => $uuids->push($latestStableUuid))
             ->all();
     }

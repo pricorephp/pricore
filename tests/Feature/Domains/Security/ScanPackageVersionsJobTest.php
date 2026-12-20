@@ -6,6 +6,7 @@ use App\Domains\Security\Actions\MatchAdvisoriesForPackageAction;
 use App\Domains\Security\Jobs\ScanPackageVersionsJob;
 use App\Domains\Security\Jobs\SendVulnerabilityNotificationJob;
 use App\Models\ActivityLog;
+use App\Models\Mirror;
 use App\Models\Organization;
 use App\Models\Package;
 use App\Models\PackageVersion;
@@ -65,6 +66,24 @@ it('reports only new matches on the latest stable and dev versions', function ()
 
     expect(ActivityLog::where('type', ActivityType::VulnerabilitiesDetected)->sole()->properties['matches_created'])->toBe(1);
     Queue::assertPushed(SendVulnerabilityNotificationJob::class, fn (SendVulnerabilityNotificationJob $job) => $job->organizationUuid === $organization->uuid);
+});
+
+it('does not report matches on dev versions of mirrored packages', function () {
+    Queue::fake([SendVulnerabilityNotificationJob::class]);
+    $organization = Organization::factory()->create();
+    $package = Package::factory()->withoutRepository()->forOrganization($organization)->create([
+        'name' => 'acme/billing',
+        'mirror_uuid' => Mirror::factory()->forOrganization($organization)->create()->uuid,
+    ]);
+    PackageVersion::factory()->forPackage($package)->create(['version' => '2.0.0', 'normalized_version' => '2.0.0.0']);
+    PackageVersion::factory()->forPackage($package)->create(['version' => '1.x-dev', 'normalized_version' => '1.9999999.9999999.9999999-dev']);
+    SecurityAdvisory::factory()->forPackage('acme/billing')->affectedVersions('<2.0.0')->create();
+
+    ScanPackageVersionsJob::dispatchSync($package);
+
+    expect(SecurityAdvisoryMatch::count())->toBe(1)
+        ->and(ActivityLog::where('type', ActivityType::VulnerabilitiesDetected)->count())->toBe(0);
+    Queue::assertNothingPushed();
 });
 
 it('does not schedule a notification when notifications are disabled', function () {

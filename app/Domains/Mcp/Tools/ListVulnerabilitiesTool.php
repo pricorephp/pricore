@@ -19,7 +19,7 @@ use Laravel\Mcp\Server\Tool;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('list-vulnerabilities')]
-#[Description('List the security advisories affecting an organization\'s packages, either directly or through their dependencies. Only the latest stable version and the dev branches of each package are checked, like the Security page.')]
+#[Description('List the security advisories affecting an organization\'s packages, either directly or through their dependencies. Only the latest stable version of each package and the dev branches of packages that are not mirrored are checked, like the Security page.')]
 #[IsReadOnly]
 class ListVulnerabilitiesTool extends Tool
 {
