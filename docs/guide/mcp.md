@@ -44,7 +44,7 @@ When a client connects for the first time, your browser opens Pricore. Sign in i
 | `list-organizations` | Organizations you belong to, with your role and Composer repository URL | Any |
 | `search-packages` | Search packages by name or description | Member |
 | `get-package` | Versions, requirements and advisories of a package version | Member |
-| `list-vulnerabilities` | Security advisories affecting the latest stable version and dev branches of each package | Member |
+| `list-vulnerabilities` | Security advisories affecting the latest stable version of each package and the dev branches of your own packages | Member |
 | `list-repositories` | Connected repositories and their sync status | Member |
 | `sync-repository` | Queue a repository sync | Admin or owner |
 | `add-repository` | Connect a repository and start its first sync | Admin or owner |

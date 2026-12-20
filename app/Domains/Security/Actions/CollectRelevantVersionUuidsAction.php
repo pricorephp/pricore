@@ -12,9 +12,11 @@ use Illuminate\Support\Facades\DB;
 class CollectRelevantVersionUuidsAction
 {
     /**
-     * Latest stable version per package (what's in production) plus all dev
-     * versions (active branches), as a subquery for whereIn(): mirrored
-     * packages can bring tens of thousands of versions, too many to load.
+     * Latest stable version per package (what's in production) plus the dev
+     * versions (active branches) of the organization's own packages, as a
+     * subquery for whereIn(): mirrored packages can bring tens of thousands
+     * of versions, too many to load. Dev branches of mirrored packages are
+     * upstream's, not the team's, so they don't count.
      *
      * @return Builder<PackageVersion>
      */
@@ -39,11 +41,18 @@ class CollectRelevantVersionUuidsAction
             ->select('uuid')
             ->where('version_rank', 1);
 
+        $ownPackageUuids = Package::query()
+            ->select('uuid')
+            ->where('organization_uuid', $organization->uuid)
+            ->whereNull('mirror_uuid');
+
         return PackageVersion::query()
             ->select('uuid')
             ->whereIn('package_uuid', $packageUuids)
             ->where(fn (Builder $query) => $query
-                ->dev()
+                ->where(fn (Builder $query) => $query
+                    ->whereIn('package_uuid', $ownPackageUuids)
+                    ->dev())
                 ->orWhereIn('uuid', $latestStableVersions));
     }
 }

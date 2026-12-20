@@ -13,11 +13,11 @@ A dependency match says that a project *could* end up with a vulnerable version,
 
 ## Where to see results
 
-The **Security** page of an organization lists vulnerable packages with counts per severity, and can be filtered by severity. With a [registry mirror](/guide/registry-mirrors), it can also show only your own packages or only mirrored ones, and mirrored packages are labelled with their mirror. It only looks at the latest stable release and the dev versions of each package, because older releases are rarely what's being worked on.
+The **Security** page of an organization lists vulnerable packages with counts per severity, and can be filtered by severity. With a [registry mirror](/guide/registry-mirrors), it can also show only your own packages or only mirrored ones, and mirrored packages are labelled with their mirror. It only looks at the latest stable release of each package and the dev versions of your own packages, because older releases are rarely what's being worked on and a mirrored package's dev branches belong to its maintainers.
 
 On a package page, every version shows a badge with its highest severity. Open a version to see each advisory with its CVE, severity, a link to the disclosure and, for dependency matches, the dependency that caused it.
 
-When a scan finds new vulnerabilities in the latest stable release or a dev version of a package, it appears in the organization's activity and owners and admins get an email. Findings are collected for 10 minutes and sent as one email, so a sync that scans many packages, such as a mirror sync, doesn't send one per package.
+When a scan finds new vulnerabilities in the latest stable release of a package or a dev version of one of your own packages, it appears in the organization's activity and owners and admins get an email. Findings are collected for 10 minutes and sent as one email, so a sync that scans many packages, such as a mirror sync, doesn't send one per package.
 
 ## Settings
 
