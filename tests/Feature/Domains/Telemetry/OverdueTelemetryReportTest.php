@@ -1,8 +1,10 @@
 <?php
 
 use App\Domains\Telemetry\Actions\ClaimTelemetryReportAction;
+use App\Domains\Telemetry\Actions\DispatchScheduledTelemetryReportAction;
 use App\Domains\Telemetry\Jobs\SendTelemetryReportJob;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 
@@ -33,7 +35,7 @@ it('sends one report when the scheduler and the fallback both dispatch it', func
 
     Http::assertSentCount(1);
 
-    $this->travel(18)->hours();
+    $this->travel(21)->hours();
     SendTelemetryReportJob::dispatchSync();
 
     Http::assertSentCount(2);
@@ -99,4 +101,41 @@ it('dispatches nothing after a request on Pricore Cloud', function () {
     $this->get('/up');
 
     Queue::assertNothingPushed();
+});
+
+it('queues the scheduled report in the installation\'s own hour, within a delay every queue accepts', function () {
+    Queue::fake();
+    $dispatchScheduledTelemetryReportAction = app(DispatchScheduledTelemetryReportAction::class);
+    $reportHour = $dispatchScheduledTelemetryReportAction->reportHour();
+
+    $this->travelTo(now()->startOfDay()->addHours(($reportHour + 1) % 24));
+    $dispatchScheduledTelemetryReportAction->handle();
+    Queue::assertNothingPushed();
+
+    $this->travelTo(now()->startOfDay()->addHours($reportHour));
+    $dispatchScheduledTelemetryReportAction->handle();
+    Queue::assertPushed(SendTelemetryReportJob::class, fn (SendTelemetryReportJob $job) => $job->delay instanceof DateTimeInterface
+        && $job->delay->getTimestamp() - now()->getTimestamp() <= 900);
+});
+
+it('spreads installations over the day', function () {
+    $hours = collect(range(1, 200))->map(function () {
+        DB::table('instance_settings')->delete();
+
+        return app(DispatchScheduledTelemetryReportAction::class)->reportHour();
+    });
+
+    expect($hours->unique()->count())->toBeGreaterThan(20)
+        ->and($hours->min())->toBeGreaterThanOrEqual(0)
+        ->and($hours->max())->toBeLessThanOrEqual(23);
+});
+
+it('does not create an instance ID while telemetry is off', function () {
+    Queue::fake();
+    config(['pricore.telemetry.enabled' => false]);
+
+    app(DispatchScheduledTelemetryReportAction::class)->handle();
+
+    Queue::assertNothingPushed();
+    expect(DB::table('instance_settings')->where('key', 'instance_id')->exists())->toBeFalse();
 });
