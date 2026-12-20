@@ -23,6 +23,12 @@ class SyncMirrorVersionJob implements ShouldQueue
 {
     use Batchable, Queueable;
 
+    /**
+     * Mirroring a dist archive downloads it, which can outlast the worker's
+     * default timeout.
+     */
+    public int $timeout = 300;
+
     public int $tries = 3;
 
     /**
