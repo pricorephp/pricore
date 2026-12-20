@@ -1,6 +1,7 @@
 import { login } from '@/routes';
 import { store } from '@/routes/register';
-import { Form, Head, usePage } from '@inertiajs/react';
+import { Form, Head } from '@inertiajs/react';
+import { Check } from 'lucide-react';
 import { useEffect } from 'react';
 
 import InputError from '@/components/input-error';
@@ -11,19 +12,20 @@ import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
 import { Spinner } from '@/components/ui/spinner';
 import AuthLayout from '@/layouts/auth-layout';
-import type { SharedData } from '@/types';
 
 interface RegisterProps {
     githubEnabled?: boolean;
     gitlabEnabled?: boolean;
+    copy?: App.Http.Data.RegistrationCopyData;
 }
 
 export default function Register({
     githubEnabled,
     gitlabEnabled,
+    copy,
 }: RegisterProps) {
-    const { cloud } = usePage<SharedData>().props;
-    const cloudEnabled = Boolean(cloud);
+    const highlights = copy?.highlights ?? [];
+    const links = copy?.links ?? [];
 
     useEffect(() => {
         const analyticsWindow = window as Window & {
@@ -43,15 +45,25 @@ export default function Register({
 
     return (
         <AuthLayout
-            title={cloudEnabled ? 'Start your free trial' : 'Create an account'}
+            title={copy?.title ?? 'Create an account'}
             description={
-                cloudEnabled
-                    ? '14 days free. No credit card required. Then $19/month.'
-                    : 'Enter your details below to create your account'
+                copy?.description ??
+                'Enter your details below to create your account'
             }
-            homeHref={cloudEnabled ? 'https://pricore.dev/pricing/' : undefined}
+            homeHref={copy?.homeUrl ?? undefined}
         >
             <Head title="Register" />
+
+            {highlights.length > 0 && (
+                <ul className="-mt-2 space-y-2 text-sm">
+                    {highlights.map((highlight) => (
+                        <li key={highlight} className="flex items-start gap-2">
+                            <Check className="mt-0.5 size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                            <span>{highlight}</span>
+                        </li>
+                    ))}
+                </ul>
+            )}
 
             {(githubEnabled || gitlabEnabled) && (
                 <>
@@ -186,33 +198,48 @@ export default function Register({
                             </TextLink>
                         </div>
 
-                        {cloudEnabled && (
+                        {(links.length > 0 ||
+                            copy?.termsUrl ||
+                            copy?.privacyUrl) && (
                             <div className="space-y-2 text-center text-xs leading-relaxed text-muted-foreground">
-                                <p>
-                                    <a
-                                        href="https://pricore.dev/pricing/"
-                                        className="underline underline-offset-4"
-                                    >
-                                        View Cloud pricing
-                                    </a>
-                                </p>
-                                <p>
-                                    By creating an account, you agree to our{' '}
-                                    <a
-                                        href="https://pricore.dev/terms/"
-                                        className="underline underline-offset-4"
-                                    >
-                                        Terms
-                                    </a>{' '}
-                                    and{' '}
-                                    <a
-                                        href="https://pricore.dev/privacy/"
-                                        className="underline underline-offset-4"
-                                    >
-                                        Privacy Policy
-                                    </a>
-                                    .
-                                </p>
+                                {links.length > 0 && (
+                                    <p className="flex justify-center gap-4">
+                                        {links.map((link) => (
+                                            <a
+                                                key={link.url}
+                                                href={link.url}
+                                                className="underline underline-offset-4"
+                                            >
+                                                {link.label}
+                                            </a>
+                                        ))}
+                                    </p>
+                                )}
+                                {(copy?.termsUrl || copy?.privacyUrl) && (
+                                    <p>
+                                        By creating an account, you agree to our{' '}
+                                        {copy?.termsUrl && (
+                                            <a
+                                                href={copy.termsUrl}
+                                                className="underline underline-offset-4"
+                                            >
+                                                Terms
+                                            </a>
+                                        )}
+                                        {copy?.termsUrl &&
+                                            copy?.privacyUrl &&
+                                            ' and '}
+                                        {copy?.privacyUrl && (
+                                            <a
+                                                href={copy.privacyUrl}
+                                                className="underline underline-offset-4"
+                                            >
+                                                Privacy Policy
+                                            </a>
+                                        )}
+                                        .
+                                    </p>
+                                )}
                             </div>
                         )}
                     </>

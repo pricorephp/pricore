@@ -5,7 +5,6 @@ use Illuminate\Support\Facades\Http;
 
 beforeEach(function () {
     config(['pricore.telemetry.enabled' => true]);
-    fakeTelemetryCloud(false);
 });
 
 it('prints the report without sending it', function () {

@@ -144,8 +144,7 @@ slug: string,
 ownerUuid: string,
 composerRepositoryUrl: string,
 permissions: App.Domains.Organization.Contracts.Data.OrganizationPermissionsData | null,
-onTrial: boolean | null,
-trialExpired: boolean | null,
+badge: string | null,
 securityAuditsEnabled: boolean,
 securityNotificationsEnabled: boolean,
 anonymousAccessEnabled: boolean,
@@ -167,6 +166,12 @@ avatar: string | null,
 role: App.Domains.Organization.Contracts.Enums.OrganizationRole,
 joinedAt: string | null,
 };
+export type OrganizationNoticeData = {
+message: string,
+tone: App.Domains.Organization.Contracts.Enums.OrganizationNoticeTone,
+actionLabel: string | null,
+actionUrl: string | null,
+};
 export type OrganizationPermissionsData = {
 canViewSettings: boolean,
 canManageMembers: boolean,
@@ -179,6 +184,7 @@ group: string,
 title: string,
 href: string,
 icon: string,
+badge: string | null,
 };
 export type OrganizationSshKeyData = {
 uuid: string,
@@ -203,6 +209,7 @@ pivotUuid: string,
 };
 }
 namespace Enums {
+export type OrganizationNoticeTone = 'info' | 'warning' | 'danger';
 export type OrganizationRole = 'owner' | 'admin' | 'member' | 'viewer';
 }
 }
@@ -596,9 +603,22 @@ export type FlashData = {
 status: string | null,
 error: string | null,
 };
+export type LinkData = {
+label: string,
+url: string,
+};
 export type RecentlyVisitedData = {
 packages: App.Domains.Search.Contracts.Data.SearchPackageData[],
 repositories: App.Domains.Search.Contracts.Data.SearchRepositoryData[],
+};
+export type RegistrationCopyData = {
+title: string | null,
+description: string | null,
+highlights: string[],
+homeUrl: string | null,
+links: App.Http.Data.LinkData[],
+termsUrl: string | null,
+privacyUrl: string | null,
 };
 export type SearchData = {
 packages: App.Domains.Search.Contracts.Data.SearchPackageData[],
@@ -609,6 +629,7 @@ name: string,
 version: string | null,
 auth: App.Http.Data.AuthData,
 recentlyVisited: App.Http.Data.RecentlyVisitedData | null,
+organizationNotices: App.Domains.Organization.Contracts.Data.OrganizationNoticeData[],
 sidebarOpen: boolean,
 schedulerMissing: boolean,
 flash: App.Http.Data.FlashData | null,

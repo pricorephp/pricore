@@ -45,6 +45,26 @@ return [
         'keep_detached_days' => env('DIST_KEEP_DETACHED_DAYS'),
     ],
 
+    'scheduler' => [
+        // Warn organization admins when the scheduler hasn't run for ten
+        // minutes. Hosted installs that monitor it elsewhere can turn this off.
+        'warn_when_missing' => (bool) env('PRICORE_SCHEDULER_WARNING', true),
+    ],
+
+    // Text on the sign-up page. Unset values keep the defaults.
+    'registration' => [
+        'title' => null,
+        'description' => null,
+        // Short selling points listed above the form.
+        'highlights' => [],
+        // Where the logo links to.
+        'home_url' => null,
+        // Extra links below the form, as ['label' => ..., 'url' => ...].
+        'links' => [],
+        'terms_url' => null,
+        'privacy_url' => null,
+    ],
+
     'mcp' => [
         'enabled' => env('MCP_ENABLED', true),
 

@@ -1,3 +1,4 @@
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import AppLayout from '@/layouts/app-layout';
@@ -46,6 +47,7 @@ interface SidebarNavItem {
     title: string;
     href: string;
     icon: React.ComponentType<{ className?: string }>;
+    badge?: string | null;
 }
 
 interface SidebarNavGroup {
@@ -59,7 +61,7 @@ function SettingsContent({ children }: PropsWithChildren) {
         organizationSettingsNavigation?: NavigationItemData[];
     }>();
     const { organization, organizationSettingsNavigation = [] } = page.props;
-    const currentUrl = page.url;
+    const currentPath = page.url.split('?')[0];
 
     const sidebarNavGroups: SidebarNavGroup[] = useMemo(() => {
         if (!organization) return [];
@@ -122,6 +124,7 @@ function SettingsContent({ children }: PropsWithChildren) {
                 title: item.title,
                 href: item.href,
                 icon: navigationIcons[item.icon] ?? Settings,
+                badge: item.badge,
             });
         }
 
@@ -156,7 +159,7 @@ function SettingsContent({ children }: PropsWithChildren) {
                                 <div className="flex space-x-2 lg:flex-col lg:space-y-1 lg:space-x-0">
                                     {group.items.map((item) => {
                                         const isActive =
-                                            currentUrl === item.href;
+                                            currentPath === item.href;
                                         return (
                                             <Button
                                                 key={item.href}
@@ -173,6 +176,14 @@ function SettingsContent({ children }: PropsWithChildren) {
                                                 <Link href={item.href}>
                                                     <item.icon className="h-4 w-4" />
                                                     {item.title}
+                                                    {item.badge && (
+                                                        <Badge
+                                                            variant="outline"
+                                                            className="ml-auto text-[10px]"
+                                                        >
+                                                            {item.badge}
+                                                        </Badge>
+                                                    )}
                                                 </Link>
                                             </Button>
                                         );

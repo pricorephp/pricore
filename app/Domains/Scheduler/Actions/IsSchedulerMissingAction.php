@@ -3,7 +3,6 @@
 namespace App\Domains\Scheduler\Actions;
 
 use Illuminate\Support\Facades\Cache;
-use PricoreCloud\PricoreCloudServiceProvider;
 
 /**
  * Without the scheduler, mirrors, security advisories and other periodic work
@@ -16,7 +15,7 @@ class IsSchedulerMissingAction
 
     public function handle(): bool
     {
-        if (class_exists(PricoreCloudServiceProvider::class)) {
+        if (! config('pricore.scheduler.warn_when_missing')) {
             return false;
         }
 

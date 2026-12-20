@@ -13,5 +13,6 @@ class OrganizationSettingsNavigationItemData extends Data
         public string $title,
         public string $href,
         public string $icon,
+        public ?string $badge = null,
     ) {}
 }

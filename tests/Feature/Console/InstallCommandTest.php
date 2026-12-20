@@ -123,7 +123,6 @@ it('hashes the user password', function () {
 
 it('explains telemetry and how to turn it off', function (bool $enabled) {
     config(['pricore.telemetry.enabled' => $enabled]);
-    fakeTelemetryCloud(false);
 
     $command = $this->artisan('pricore:install')
         ->expectsQuestion('Your Name', 'John Doe')

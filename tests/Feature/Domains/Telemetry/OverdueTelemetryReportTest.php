@@ -10,7 +10,6 @@ use Illuminate\Support\Facades\Queue;
 
 beforeEach(function () {
     config(['pricore.telemetry.enabled' => true]);
-    fakeTelemetryCloud(false);
 });
 
 it('claims a report once until enough time has passed', function () {
@@ -88,15 +87,6 @@ it('checks at most once an hour', function () {
 it('dispatches nothing after a request when telemetry is off', function () {
     Queue::fake();
     config(['pricore.telemetry.enabled' => false]);
-
-    $this->get('/up');
-
-    Queue::assertNothingPushed();
-});
-
-it('dispatches nothing after a request on Pricore Cloud', function () {
-    Queue::fake();
-    fakeTelemetryCloud(true);
 
     $this->get('/up');
 

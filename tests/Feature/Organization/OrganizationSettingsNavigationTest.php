@@ -7,6 +7,9 @@ use App\Models\User;
 use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(function () {
+    // Start without anything that installed packages added.
+    app()->instance(OrganizationSettingsNavigation::class, new OrganizationSettingsNavigation);
+
     $this->owner = User::factory()->create();
     $this->organization = Organization::factory()->create(['slug' => 'acme', 'owner_uuid' => $this->owner->uuid]);
     joinOrganization($this->organization, $this->owner, OrganizationRole::Owner);
@@ -25,8 +28,8 @@ it('shares the settings pages added by installed packages', function () {
     $this->actingAs($this->owner)
         ->get('/organizations/acme/settings/general')
         ->assertInertia(fn (Assert $page) => $page->where('organizationSettingsNavigation', [
-            ['group' => 'Security', 'title' => 'Sign-in', 'href' => '/organizations/acme/settings/sign-in', 'icon' => 'lock'],
-            ['group' => 'Extras', 'title' => 'Reports', 'href' => '/organizations/acme/settings/reports', 'icon' => 'scroll-text'],
+            ['group' => 'Security', 'title' => 'Sign-in', 'href' => '/organizations/acme/settings/sign-in', 'icon' => 'lock', 'badge' => null],
+            ['group' => 'Extras', 'title' => 'Reports', 'href' => '/organizations/acme/settings/reports', 'icon' => 'scroll-text', 'badge' => null],
         ]));
 });
 
@@ -49,6 +52,27 @@ it('only shares the pages that are visible to the user in the organization', fun
     $this->actingAs($member)
         ->get('/organizations/acme')
         ->assertInertia(fn (Assert $page) => $page->where('organizationSettingsNavigation', []));
+});
+
+it('shares the badge of a settings page for the organization and user', function () {
+    app(OrganizationSettingsNavigation::class)->add(
+        group: 'Extras',
+        title: 'Reports',
+        path: 'reports',
+        icon: 'scroll-text',
+        badge: fn (Organization $organization, User $user) => $organization->slug === 'acme' && $user->is($this->owner) ? 'New' : null,
+    );
+
+    $this->actingAs($this->owner)
+        ->get('/organizations/acme/settings/general')
+        ->assertInertia(fn (Assert $page) => $page->where('organizationSettingsNavigation.0.badge', 'New'));
+
+    $admin = User::factory()->create();
+    joinOrganization($this->organization, $admin, OrganizationRole::Admin);
+
+    $this->actingAs($admin)
+        ->get('/organizations/acme/settings/general')
+        ->assertInertia(fn (Assert $page) => $page->where('organizationSettingsNavigation.0.badge', null));
 });
 
 it('shares nothing outside an organization', function () {

@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Actions\Fortify\CreateNewUser;
 use App\Actions\Fortify\ResetUserPassword;
 use App\Domains\Auth\Contracts\Interfaces\LoginRedirectorInterface;
+use App\Http\Data\RegistrationCopyData;
 use App\Http\Responses\PasskeyDeletedResponse;
 use App\Models\User;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -98,6 +99,7 @@ class FortifyServiceProvider extends ServiceProvider
             return Inertia::render('auth/register', [
                 'githubEnabled' => ! empty(config('services.github.client_id')),
                 'gitlabEnabled' => ! empty(config('services.gitlab.client_id')),
+                'copy' => RegistrationCopyData::fromConfig(),
             ]);
         });
 

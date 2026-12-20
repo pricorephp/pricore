@@ -14,7 +14,7 @@ use Illuminate\Container\Attributes\Singleton;
 #[Singleton]
 class OrganizationSettingsNavigation
 {
-    /** @var array<int, array{group: string, title: string, path: string, icon: string, visible: (Closure(Organization, User): bool)|null}> */
+    /** @var array<int, array{group: string, title: string, path: string, icon: string, visible: (Closure(Organization, User): bool)|null, badge: (Closure(Organization, User): ?string)|null}> */
     protected array $items = [];
 
     /**
@@ -22,8 +22,9 @@ class OrganizationSettingsNavigation
      * @param  string  $path  Relative to /organizations/{slug}/settings/
      * @param  string  $icon  A lucide icon name, such as "credit-card"
      * @param  (Closure(Organization, User): bool)|null  $visible
+     * @param  (Closure(Organization, User): ?string)|null  $badge  A short label shown next to the title, or null for none
      */
-    public function add(string $group, string $title, string $path, string $icon, ?Closure $visible = null): void
+    public function add(string $group, string $title, string $path, string $icon, ?Closure $visible = null, ?Closure $badge = null): void
     {
         $this->items[] = [
             'group' => $group,
@@ -31,6 +32,7 @@ class OrganizationSettingsNavigation
             'path' => trim($path, '/'),
             'icon' => $icon,
             'visible' => $visible,
+            'badge' => $badge,
         ];
     }
 
@@ -56,6 +58,7 @@ class OrganizationSettingsNavigation
                 title: $item['title'],
                 href: "/organizations/{$organization->slug}/settings/{$item['path']}",
                 icon: $item['icon'],
+                badge: $item['badge'] !== null ? ($item['badge'])($organization, $user) : null,
             );
         }
 
