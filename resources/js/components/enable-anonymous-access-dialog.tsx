@@ -8,6 +8,7 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { Spinner } from '@/components/ui/spinner';
+import { cn } from '@/lib/utils';
 import { router } from '@inertiajs/react';
 import {
     Globe,
@@ -27,23 +28,31 @@ interface EnableAnonymousAccessDialogProps {
 
 function Consequence({
     icon: Icon,
-    tone,
+    emphasis = false,
     children,
 }: {
     icon: LucideIcon;
-    tone: 'warning' | 'neutral';
+    emphasis?: boolean;
     children: React.ReactNode;
 }) {
     return (
         <li className="flex gap-3">
             <Icon
-                className={
-                    tone === 'warning'
-                        ? 'mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400'
-                        : 'mt-0.5 size-4 shrink-0 text-muted-foreground'
-                }
+                className={cn(
+                    'mt-0.5 size-4 shrink-0',
+                    emphasis ? 'text-foreground' : 'text-muted-foreground',
+                )}
             />
-            <span className="leading-relaxed">{children}</span>
+            <span
+                className={cn(
+                    'leading-relaxed',
+                    emphasis
+                        ? 'font-medium text-foreground'
+                        : 'text-muted-foreground',
+                )}
+            >
+                {children}
+            </span>
         </li>
     );
 }
@@ -73,8 +82,10 @@ export default function EnableAnonymousAccessDialog({
         <Dialog open={isOpen} onOpenChange={onClose}>
             <DialogContent className="gap-5">
                 <DialogHeader className="items-center sm:items-start">
-                    <div className="mb-1 flex size-10 items-center justify-center rounded-full bg-amber-500/10">
-                        <Globe className="size-5 text-amber-600 dark:text-amber-400" />
+                    <div className="mb-1 rounded-full border bg-card p-0.5 shadow-xs">
+                        <div className="flex size-9 items-center justify-center rounded-full border bg-muted">
+                            <Globe className="size-4.5 text-foreground" />
+                        </div>
                     </div>
                     <DialogTitle>Allow anonymous access?</DialogTitle>
                     <DialogDescription>
@@ -84,14 +95,14 @@ export default function EnableAnonymousAccessDialog({
                 </DialogHeader>
 
                 <ul className="space-y-3 rounded-lg border bg-muted/30 p-4 dark:bg-muted/10">
-                    <Consequence icon={LockOpen} tone="warning">
+                    <Consequence icon={LockOpen} emphasis>
                         Anyone who can reach this registry can download the
                         source code of every package.
                     </Consequence>
-                    <Consequence icon={ShieldCheck} tone="neutral">
+                    <Consequence icon={ShieldCheck}>
                         Publishing and the REST API still require a token.
                     </Consequence>
-                    <Consequence icon={KeyRound} tone="neutral">
+                    <Consequence icon={KeyRound}>
                         Existing tokens keep working.
                     </Consequence>
                 </ul>
