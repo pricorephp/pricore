@@ -17,7 +17,7 @@ The **Security** page of an organization lists vulnerable packages with counts p
 
 On a package page, every version shows a badge with its highest severity. Open a version to see each advisory with its CVE, severity, a link to the disclosure and, for dependency matches, the dependency that caused it.
 
-Owners and admins get an email when a scan finds new vulnerabilities in a package.
+When a scan finds new vulnerabilities in the latest stable release or a dev version of a package, it appears in the organization's activity and owners and admins get an email. Findings are collected for 10 minutes and sent as one email, so a sync that scans many packages, such as a mirror sync, doesn't send one per package.
 
 ## Settings
 

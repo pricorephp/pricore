@@ -3,6 +3,7 @@
 namespace App\Domains\Security\Actions;
 
 use App\Models\Package;
+use App\Models\PackageVersion;
 
 class MatchAdvisoriesForPackageAction
 {
@@ -13,16 +14,15 @@ class MatchAdvisoriesForPackageAction
     /**
      * Scan all versions of a package for advisory matches.
      *
-     * @return int Number of new matches created
+     * @return array<string, int> Number of new matches created, keyed by package version uuid
      */
-    public function handle(Package $package): int
+    public function handle(Package $package): array
     {
-        $matchesCreated = 0;
-
-        $package->versions->each(function ($packageVersion) use (&$matchesCreated) {
-            $matchesCreated += $this->matchAdvisoriesForPackageVersionAction->handle($packageVersion);
-        });
-
-        return $matchesCreated;
+        return $package->versions
+            ->mapWithKeys(fn (PackageVersion $packageVersion) => [
+                $packageVersion->uuid => $this->matchAdvisoriesForPackageVersionAction->handle($packageVersion),
+            ])
+            ->filter()
+            ->all();
     }
 }
