@@ -24,8 +24,9 @@ class IsSchedulerMissingAction
 
         // A heartbeat can also be missing because the cache was cleared or the
         // installation is new: start counting from when it was first missed.
-        $since = is_int($heartbeat)
-            ? $heartbeat
+        // Redis stores numbers unserialized and returns them as strings.
+        $since = is_numeric($heartbeat)
+            ? (int) $heartbeat
             : (int) Cache::rememberForever(RecordSchedulerHeartbeatAction::MISSING_SINCE_KEY, fn () => now()->getTimestamp());
 
         return now()->getTimestamp() - $since > self::GRACE_MINUTES * 60;

@@ -32,6 +32,14 @@ it('is missing when the last heartbeat is more than ten minutes old', function (
     expect(schedulerMissing())->toBeTrue();
 });
 
+it('reads a heartbeat the cache returns as a string', function () {
+    Cache::forever(RecordSchedulerHeartbeatAction::HEARTBEAT_KEY, (string) now()->getTimestamp());
+
+    $this->travel(11)->minutes();
+
+    expect(schedulerMissing())->toBeTrue();
+});
+
 it('waits ten minutes before reporting a heartbeat that never arrived', function () {
     expect(schedulerMissing())->toBeFalse();
 
