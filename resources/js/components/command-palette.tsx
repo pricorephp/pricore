@@ -9,6 +9,7 @@ import {
 import { search } from '@/routes/organizations';
 import { type SharedData } from '@/types';
 import { router, usePage } from '@inertiajs/react';
+import { defaultFilter } from 'cmdk';
 import {
     ChartLine,
     GitBranch,
@@ -40,6 +41,25 @@ const staticPages = [
     { name: 'Tokens', href: '/settings/tokens', icon: Key },
     { name: 'Organizations', href: '/settings/organizations', icon: Users },
 ];
+
+/**
+ * The server already ranks packages and repositories (own packages before
+ * mirrored ones), so they keep that order instead of cmdk's fuzzy score.
+ * They are still hidden when they no longer match what is being typed.
+ */
+function keepServerOrder(
+    value: string,
+    search: string,
+    keywords?: string[],
+): number {
+    const score = defaultFilter(value, search, keywords);
+
+    if (value.startsWith('package ') || value.startsWith('repository ')) {
+        return score > 0 ? 1 : 0;
+    }
+
+    return score;
+}
 
 export function CommandPalette({
     open,
@@ -79,7 +99,11 @@ export function CommandPalette({
     );
 
     return (
-        <CommandDialog open={open} onOpenChange={handleOpenChange}>
+        <CommandDialog
+            open={open}
+            onOpenChange={handleOpenChange}
+            filter={keepServerOrder}
+        >
             <CommandInput
                 placeholder="Search pages, organizations, packages..."
                 value={query}
