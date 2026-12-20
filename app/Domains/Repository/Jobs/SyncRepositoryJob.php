@@ -122,17 +122,13 @@ class SyncRepositoryJob implements ShouldBeUnique, ShouldQueue
         ));
 
         try {
+            $fullSyncRequestedAt = $this->claimSyncRequests();
+
             $provider = GitProviderFactory::make($this->repository);
 
             $provider->ensureRepositoryAccess();
 
             $refs = $claimSharedVersionsAction->handle($this->repository, $collectRefsAction->handle($provider));
-
-            // Read as late as possible: a request made while this job was queued
-            // could not queue a job of its own, as this one holds the unique lock
-            $this->repository->refresh();
-            $fullSyncRequestedAt = $this->repository->full_sync_requested_at;
-            $syncRequestedAt = $this->repository->sync_requested_at;
 
             $totalRefs = $refs->all->count();
             // A forced sync revisits every ref, e.g. after the package paths changed
@@ -167,7 +163,8 @@ class SyncRepositoryJob implements ShouldBeUnique, ShouldQueue
 
             if ($filteredRefs->all->count() === 0) {
                 $this->completeSyncLogEmpty($syncLog);
-                $this->clearSyncRequests($fullSyncRequestedAt, $syncRequestedAt);
+                $this->clearFullSyncRequest($fullSyncRequestedAt);
+                $this->runAgainIfRequested();
 
                 return;
             }
@@ -200,7 +197,7 @@ class SyncRepositoryJob implements ShouldBeUnique, ShouldQueue
                 ->dispatch();
 
             $syncLog->update(['batch_id' => $batch->id]);
-            $this->clearSyncRequests($fullSyncRequestedAt, $syncRequestedAt);
+            $this->clearFullSyncRequest($fullSyncRequestedAt);
 
             Log::info('Repository sync batch dispatched', [
                 'repository' => $this->repository->name,
@@ -317,25 +314,64 @@ class SyncRepositoryJob implements ShouldBeUnique, ShouldQueue
     }
 
     /**
-     * Only the requests this run acted on are cleared; a newer one made while
-     * it ran stays, and the batch completion starts another sync for it.
+     * Takes on the requests made so far, before the refs are listed: a request
+     * made while this job was queued could not queue a job of its own, as this
+     * one holds the unique lock. A sync request is cleared right away, so one
+     * still set when this run ends came after the refs were listed. Timestamps
+     * are stored to the second, too coarse to tell that apart afterwards.
+     *
+     * A full sync request is cleared only once its sync has started, so it
+     * survives a failure; returns when it was made.
      */
-    protected function clearSyncRequests(?CarbonInterface $fullSyncRequestedAt, ?CarbonInterface $syncRequestedAt): void
+    protected function claimSyncRequests(): ?CarbonInterface
     {
-        $requests = [
-            'full_sync_requested_at' => $fullSyncRequestedAt,
-            'sync_requested_at' => $syncRequestedAt,
-        ];
+        $this->repository->refresh();
 
-        foreach ($requests as $column => $requestedAt) {
-            if ($requestedAt === null) {
-                continue;
-            }
+        Repository::query()
+            ->whereKey($this->repository->uuid)
+            ->update(['sync_requested_at' => null]);
 
-            Repository::query()
-                ->whereKey($this->repository->uuid)
-                ->where($column, '<=', $requestedAt)
-                ->update([$column => null]);
+        return $this->repository->full_sync_requested_at;
+    }
+
+    /**
+     * Only the request this run acted on is cleared; a newer one made while it
+     * ran stays, and starts another sync.
+     */
+    protected function clearFullSyncRequest(?CarbonInterface $fullSyncRequestedAt): void
+    {
+        if ($fullSyncRequestedAt === null) {
+            return;
+        }
+
+        Repository::query()
+            ->whereKey($this->repository->uuid)
+            ->where('full_sync_requested_at', '<=', $fullSyncRequestedAt)
+            ->update(['full_sync_requested_at' => null]);
+    }
+
+    /**
+     * A batch completion starts the sync for requests made while it ran. Without
+     * a batch, this job is put back on the queue for them: it still holds the
+     * unique lock, so a job dispatched now would be dropped.
+     */
+    protected function runAgainIfRequested(): void
+    {
+        if (! $this->isQueued()) {
+            return;
+        }
+
+        $requested = Repository::query()
+            ->whereKey($this->repository->uuid)
+            ->where(fn ($query) => $query->whereNotNull('sync_requested_at')->orWhereNotNull('full_sync_requested_at'))
+            ->exists();
+
+        if ($requested) {
+            Log::info('Repository sync requested again while it ran', [
+                'repository' => $this->repository->name,
+            ]);
+
+            $this->release();
         }
     }
 

@@ -25,6 +25,12 @@ class SyncRefJob implements ShouldQueue
     use Batchable, Queueable;
 
     /**
+     * Building a dist archive downloads the repository at the ref, which can
+     * outlast the worker's default timeout.
+     */
+    public int $timeout = 300;
+
+    /**
      * Failures that count against the job. Waiting out a rate limit releases
      * the job without one, bounded by retryUntil() instead of a number of tries.
      */

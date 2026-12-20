@@ -2,16 +2,16 @@
 
 namespace App\Domains\Repository\Http\Controllers;
 
-use App\Domains\Repository\Jobs\SyncRepositoryJob;
+use App\Domains\Repository\Actions\RequestRepositorySyncAction;
 use App\Http\Controllers\Controller;
 use App\Models\Repository;
 use Illuminate\Http\JsonResponse;
 
 class GenericGitWebhookController extends Controller
 {
-    public function __invoke(Repository $repository): JsonResponse
+    public function __invoke(Repository $repository, RequestRepositorySyncAction $requestRepositorySyncAction): JsonResponse
     {
-        SyncRepositoryJob::dispatch($repository);
+        $requestRepositorySyncAction->handle($repository);
 
         return response()->json(['message' => 'Sync dispatched.']);
     }

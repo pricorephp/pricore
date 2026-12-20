@@ -49,6 +49,24 @@ it('accepts a valid push event and dispatches sync', function () {
     });
 });
 
+it('records a sync request, so a sync already running picks up the push', function () {
+    Queue::fake();
+
+    $repository = createRepositoryWithWebhook();
+    $payload = json_encode(['ref' => 'refs/tags/v1.0.0']);
+
+    $this->postJson(
+        route('webhooks.github', $repository->uuid),
+        json_decode($payload, true),
+        [
+            'X-Hub-Signature-256' => signPayload($payload, 'test-webhook-secret'),
+            'X-GitHub-Event' => 'push',
+        ]
+    )->assertOk();
+
+    expect($repository->fresh()?->sync_requested_at)->not->toBeNull();
+});
+
 it('accepts a valid release event and dispatches sync', function () {
     Queue::fake();
 
