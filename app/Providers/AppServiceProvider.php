@@ -2,8 +2,12 @@
 
 namespace App\Providers;
 
+use App\Domains\Auth\Contracts\Interfaces\LoginRedirectorInterface;
+use App\Domains\Auth\Services\NullLoginRedirector;
 use App\Domains\Mirror\Contracts\Interfaces\HostResolverInterface;
 use App\Domains\Mirror\Services\Http\DnsHostResolver;
+use App\Domains\Package\Contracts\Interfaces\PackageAccessResolverInterface;
+use App\Domains\Package\Services\OrganizationPackageAccessResolver;
 use App\Domains\Repository\Contracts\Interfaces\GitRemoteProbeInterface;
 use App\Domains\Repository\Services\GitRemotes\HttpGitRemoteProbe;
 use App\Listeners\AcceptPendingInvitationListener;
@@ -33,6 +37,10 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->app->bind(HostResolverInterface::class, DnsHostResolver::class);
         $this->app->bind(GitRemoteProbeInterface::class, HttpGitRemoteProbe::class);
+
+        // Installed packages register before the app, so their binding is kept
+        $this->app->bindIf(PackageAccessResolverInterface::class, OrganizationPackageAccessResolver::class);
+        $this->app->bindIf(LoginRedirectorInterface::class, NullLoginRedirector::class);
     }
 
     public function boot(): void

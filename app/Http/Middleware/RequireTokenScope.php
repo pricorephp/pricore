@@ -2,17 +2,25 @@
 
 namespace App\Http\Middleware;
 
-use App\Domains\Token\Contracts\Enums\TokenScope;
+use App\Domains\Token\Services\TokenScopeRegistry;
 use App\Models\AccessToken;
+use App\Models\Organization;
 use Closure;
 use Illuminate\Http\Request;
+use InvalidArgumentException;
 use Symfony\Component\HttpFoundation\Response;
 
 class RequireTokenScope
 {
+    public function __construct(
+        protected TokenScopeRegistry $tokenScopeRegistry,
+    ) {}
+
     /**
      * Usage: ->middleware('scope:write:repositories'). Multiple comma-separated
      * scopes are treated as "any of"; chain two scope middlewares for "all of".
+     * Within an organization, a personal token only keeps its read-only scopes
+     * when its user is a viewer there.
      */
     public function handle(Request $request, Closure $next, string ...$scopes): Response
     {
@@ -22,12 +30,23 @@ class RequireTokenScope
             return $this->unauthorized();
         }
 
-        $required = array_map(
-            fn (string $scope) => TokenScope::from($scope),
-            $scopes,
-        );
+        foreach ($scopes as $scope) {
+            if (! $this->tokenScopeRegistry->exists($scope)) {
+                throw new InvalidArgumentException("Unknown token scope '{$scope}'.");
+            }
+        }
 
-        if (! $accessToken->hasAnyScope(...$required)) {
+        $organization = $request->route('organization');
+
+        if (is_string($organization)) {
+            $organization = Organization::query()->where('slug', $organization)->first();
+        }
+
+        $hasScope = $organization instanceof Organization
+            ? $accessToken->hasAnyScopeIn($organization, ...$scopes)
+            : $accessToken->hasAnyScope(...$scopes);
+
+        if (! $hasScope) {
             return response()->json([
                 'message' => 'Insufficient token scope.',
                 'required_scope' => $scopes[0] ?? null,

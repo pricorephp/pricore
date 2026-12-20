@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Domains\Activity\Actions\DispatchSecurityEventAction;
+use App\Domains\Activity\Contracts\Enums\SecurityEventType;
 use App\Models\Concerns\HasUuids;
 use App\Models\Pivots\OrganizationUserPivot;
 use Database\Factories\OrganizationFactory;
@@ -76,6 +78,45 @@ class Organization extends Model
         'security_notifications_enabled' => true,
         'anonymous_access_enabled' => false,
     ];
+
+    /**
+     * Settings whose changes are reported as a security event.
+     *
+     * @var array<int, string>
+     */
+    public const SECURITY_RELEVANT_SETTINGS = [
+        'name',
+        'slug',
+        'anonymous_access_enabled',
+        'security_audits_enabled',
+        'security_notifications_enabled',
+    ];
+
+    protected static function booted(): void
+    {
+        static::updated(function (Organization $organization) {
+            $changed = array_intersect(array_keys($organization->getChanges()), self::SECURITY_RELEVANT_SETTINGS);
+
+            if ($changed === []) {
+                return;
+            }
+
+            $before = [];
+            $after = [];
+
+            foreach ($changed as $attribute) {
+                $before[$attribute] = $organization->getOriginal($attribute);
+                $after[$attribute] = $organization->getAttribute($attribute);
+            }
+
+            app(DispatchSecurityEventAction::class)->handle(
+                type: SecurityEventType::OrganizationSettingsChanged,
+                organization: $organization,
+                subject: $organization,
+                changes: ['before' => $before, 'after' => $after],
+            );
+        });
+    }
 
     /**
      * @return array<string, string>

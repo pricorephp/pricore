@@ -19,6 +19,7 @@ createdAt: string | null,
 }
 namespace Enums {
 export type ActivityType = 'repository.added' | 'repository.removed' | 'repository.synced' | 'repository.sync_failed' | 'package.created' | 'package.removed' | 'package.version_uploaded' | 'member.added' | 'member.removed' | 'member.role_changed' | 'invitation.sent' | 'token.created' | 'token.updated' | 'token.revoked' | 'ssh_key.generated' | 'ssh_key.deleted' | 'mirror.added' | 'mirror.removed' | 'mirror.synced' | 'mirror.sync_failed' | 'security.vulnerabilities_detected' | 'settings.anonymous_access_enabled' | 'settings.anonymous_access_disabled';
+export type SecurityEventType = 'access_token.first_used' | 'access_token.scopes_changed' | 'organization.settings_changed' | 'ssh_key.added' | 'ssh_key.removed' | 'package_version.uploaded' | 'package_version.deleted' | 'package.deleted';
 }
 }
 }
@@ -173,6 +174,12 @@ canDeleteOrganization: boolean,
 canUpdateSlug: boolean,
 canManageRepository: boolean,
 };
+export type OrganizationSettingsNavigationItemData = {
+group: string,
+title: string,
+href: string,
+icon: string,
+};
 export type OrganizationSshKeyData = {
 uuid: string,
 name: string,
@@ -196,7 +203,7 @@ pivotUuid: string,
 };
 }
 namespace Enums {
-export type OrganizationRole = 'owner' | 'admin' | 'member';
+export type OrganizationRole = 'owner' | 'admin' | 'member' | 'viewer';
 }
 }
 }

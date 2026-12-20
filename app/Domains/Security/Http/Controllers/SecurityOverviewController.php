@@ -3,6 +3,7 @@
 namespace App\Domains\Security\Http\Controllers;
 
 use App\Domains\Organization\Contracts\Data\OrganizationData;
+use App\Domains\Package\Contracts\Interfaces\PackageAccessResolverInterface;
 use App\Domains\Security\Actions\BuildSecurityStatsAction;
 use App\Domains\Security\Actions\CollectRelevantVersionUuidsAction;
 use App\Domains\Security\Contracts\Data\PackageSecuritySummaryData;
@@ -23,6 +24,7 @@ class SecurityOverviewController extends Controller
     public function __construct(
         protected CollectRelevantVersionUuidsAction $collectRelevantVersionUuidsAction,
         protected BuildSecurityStatsAction $buildSecurityStatsAction,
+        protected PackageAccessResolverInterface $packageAccessResolver,
     ) {}
 
     public function index(Request $request, Organization $organization): Response
@@ -32,7 +34,10 @@ class SecurityOverviewController extends Controller
         $severityFilter = $request->query('severity', '');
         $sourceFilter = in_array($request->query('source'), ['own', 'mirror'], true) ? $request->query('source') : '';
 
-        $relevantVersionUuids = $this->collectRelevantVersionUuidsAction->handle($organization);
+        $relevantVersionUuids = $this->collectRelevantVersionUuidsAction->handle(
+            $organization,
+            $this->packageAccessResolver->visiblePackagesQuery($request->user(), $organization),
+        );
 
         $stats = $this->buildSecurityStatsAction->handle($organization, $relevantVersionUuids);
 

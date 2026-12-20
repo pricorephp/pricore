@@ -3,6 +3,8 @@
 use App\Domains\Auth\Contracts\Enums\GitLabOAuthIntent;
 use App\Models\User;
 use App\Models\UserGitCredential;
+use Illuminate\Auth\Events\Login;
+use Illuminate\Support\Facades\Event;
 use Laravel\Socialite\Contracts\User as SocialiteUser;
 use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\Two\User as TwoUser;
@@ -365,4 +367,15 @@ test('connect callback without auth redirects to login', function () {
 
     $response->assertRedirect(route('login'));
     $response->assertSessionHas('error');
+});
+
+test('callback fires the login event', function () {
+    Event::fake([Login::class]);
+
+    $user = User::factory()->withoutTwoFactor()->withGitLab()->create(['gitlab_id' => '87654321']);
+    mockGitLabSocialiteCallback(mockGitLabSocialiteUser(['id' => '87654321']));
+
+    $this->get(route('auth.gitlab.callback'));
+
+    Event::assertDispatched(Login::class, fn (Login $event) => $event->user->is($user));
 });

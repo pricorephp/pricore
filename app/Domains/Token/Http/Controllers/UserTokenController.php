@@ -8,6 +8,7 @@ use App\Domains\Token\Contracts\Data\AccessTokenData;
 use App\Domains\Token\Contracts\Enums\TokenScope;
 use App\Domains\Token\Requests\StoreAccessTokenRequest;
 use App\Domains\Token\Requests\UpdateAccessTokenRequest;
+use App\Domains\Token\Services\TokenScopeRegistry;
 use App\Http\Controllers\Controller;
 use App\Models\AccessToken;
 use App\Models\User;
@@ -21,6 +22,7 @@ class UserTokenController extends Controller
     public function __construct(
         protected CreateAccessTokenAction $createAccessToken,
         protected UpdateAccessTokenAction $updateAccessToken,
+        protected TokenScopeRegistry $tokenScopeRegistry,
     ) {}
 
     public function index(Request $request): Response
@@ -36,6 +38,7 @@ class UserTokenController extends Controller
 
         return Inertia::render('settings/tokens', [
             'tokens' => $tokens,
+            'additionalTokenScopes' => $this->tokenScopeRegistry->registered(),
         ]);
     }
 
@@ -60,6 +63,7 @@ class UserTokenController extends Controller
 
         return Inertia::render('settings/tokens', [
             'tokens' => $tokens,
+            'additionalTokenScopes' => $this->tokenScopeRegistry->registered(),
             'tokenCreated' => $result,
         ]);
     }

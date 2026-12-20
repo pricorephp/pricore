@@ -32,7 +32,7 @@ Two kinds of token work:
 
 ### Scopes
 
-Every token carries a set of scopes that limit what it can do. Requests are checked against both the token's scopes **and** your role in the organization, so a personal token can never exceed its owner's permissions. A token can only grant scopes it holds itself. Tokens created before scopes existed can only install packages (`composer`).
+Every token carries a set of scopes that limit what it can do. Requests are checked against both the token's scopes **and** your role in the organization, so a personal token can never exceed its owner's permissions. In an organization where you are a [Viewer](/guide/organizations#roles), a personal token only keeps its `read:*` scopes. A token can only grant scopes it holds itself. Tokens created before scopes existed can only install packages (`composer`).
 
 | Scope | Grants |
 |-------|--------|

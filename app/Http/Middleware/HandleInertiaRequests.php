@@ -4,6 +4,8 @@ namespace App\Http\Middleware;
 
 use App\Domains\Organization\Contracts\Data\OrganizationData;
 use App\Domains\Organization\Contracts\Data\OrganizationPermissionsData;
+use App\Domains\Organization\Contracts\Data\OrganizationSettingsNavigationItemData;
+use App\Domains\Organization\Services\OrganizationSettingsNavigation;
 use App\Domains\Scheduler\Actions\IsSchedulerMissingAction;
 use App\Domains\Search\Actions\BuildRecentlyVisitedAction;
 use App\Http\Data\AuthData;
@@ -66,6 +68,7 @@ class HandleInertiaRequests extends Middleware
                     : [],
             ),
             'recentlyVisited' => fn () => $this->recentlyVisitedData($request),
+            'organizationSettingsNavigation' => fn () => $this->organizationSettingsNavigation($request),
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
             'cloud' => class_exists(PricoreCloudServiceProvider::class),
             'mcpEnabled' => (bool) config('pricore.mcp.enabled'),
@@ -103,6 +106,22 @@ class HandleInertiaRequests extends Middleware
         }
 
         return $organization->isTrialExpired();
+    }
+
+    /**
+     * @return array<int, OrganizationSettingsNavigationItemData>
+     */
+    private function organizationSettingsNavigation(Request $request): array
+    {
+        $organizationSettingsNavigation = app(OrganizationSettingsNavigation::class);
+        $organization = $request->route('organization');
+        $user = $request->user();
+
+        if ($organizationSettingsNavigation->isEmpty() || ! $user || ! $organization instanceof Organization || ! $user->can('view', $organization)) {
+            return [];
+        }
+
+        return $organizationSettingsNavigation->visibleFor($organization, $user);
     }
 
     private function recentlyVisitedData(Request $request): RecentlyVisitedData

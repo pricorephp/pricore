@@ -7,7 +7,7 @@ import { Separator } from '@/components/ui/separator';
 import { Spinner } from '@/components/ui/spinner';
 import AuthLayout from '@/layouts/auth-layout';
 import { dashboard, register } from '@/routes';
-import { store } from '@/routes/login';
+import { email as loginEmail, store } from '@/routes/login';
 import { loginOptions, login as passkeyLogin } from '@/routes/passkey';
 import { request } from '@/routes/password';
 import { SharedData } from '@/types';
@@ -24,6 +24,8 @@ interface LoginProps {
     githubEnabled?: boolean;
     gitlabEnabled?: boolean;
     passkeysEnabled?: boolean;
+    emailFirst?: boolean;
+    email?: string | null;
 }
 
 export default function Login({
@@ -33,8 +35,15 @@ export default function Login({
     githubEnabled,
     gitlabEnabled,
     passkeysEnabled = false,
+    emailFirst = false,
+    email = null,
 }: LoginProps) {
     const { flash } = usePage<SharedData>().props;
+    const [changingEmail, setChangingEmail] = useState(false);
+    // When the email address is asked for first, the password step shows the confirmed address.
+    const confirmedEmail = emailFirst && !changingEmail ? email : null;
+    const showEmailStep = emailFirst && !confirmedEmail;
+    const emailAutoComplete = passkeysEnabled ? 'email webauthn' : 'email';
     const [passkeyAttempted, setPasskeyAttempted] = useState(false);
     const [verifyingPasskey, setVerifyingPasskey] = useState(false);
 
@@ -125,15 +134,15 @@ export default function Login({
                 </>
             )}
 
-            <Form
-                action={store.url()}
-                method="post"
-                resetOnSuccess={['password']}
-                className="flex flex-col gap-6"
-            >
-                {({ processing, errors }) => (
-                    <>
-                        <div className="grid gap-5">
+            {showEmailStep ? (
+                <Form
+                    action={loginEmail.url()}
+                    method="post"
+                    onSuccess={() => setChangingEmail(false)}
+                    className="flex flex-col gap-6"
+                >
+                    {({ processing, errors }) => (
+                        <>
                             <div className="grid gap-2">
                                 <Label htmlFor="email">Email address</Label>
                                 <Input
@@ -143,57 +152,124 @@ export default function Login({
                                     required
                                     autoFocus
                                     tabIndex={1}
-                                    autoComplete={
-                                        passkeysEnabled
-                                            ? 'email webauthn'
-                                            : 'email'
-                                    }
+                                    autoComplete={emailAutoComplete}
+                                    defaultValue={email ?? undefined}
                                     placeholder="email@example.com"
                                 />
                                 <InputError message={errors.email} />
                             </div>
 
-                            <div className="grid gap-2">
-                                <div className="flex items-center">
-                                    <Label htmlFor="password">Password</Label>
-                                    {canResetPassword && (
-                                        <TextLink
-                                            href={request()}
-                                            className="ml-auto text-xs"
-                                            tabIndex={5}
-                                        >
-                                            Forgot password?
-                                        </TextLink>
+                            <Button
+                                type="submit"
+                                className="h-10 w-full"
+                                tabIndex={2}
+                                disabled={processing}
+                                data-test="login-email-button"
+                            >
+                                {processing && <Spinner />}
+                                Continue
+                            </Button>
+                        </>
+                    )}
+                </Form>
+            ) : (
+                <Form
+                    action={store.url()}
+                    method="post"
+                    resetOnSuccess={['password']}
+                    className="flex flex-col gap-6"
+                >
+                    {({ processing, errors }) => (
+                        <>
+                            <div className="grid gap-5">
+                                <div className="grid gap-2">
+                                    <div className="flex items-center">
+                                        <Label htmlFor="email">
+                                            Email address
+                                        </Label>
+                                        {confirmedEmail && (
+                                            <button
+                                                type="button"
+                                                onClick={() =>
+                                                    setChangingEmail(true)
+                                                }
+                                                className="ml-auto text-xs text-foreground underline decoration-neutral-300 underline-offset-4 transition-colors duration-300 ease-out hover:decoration-current! dark:decoration-neutral-500"
+                                                tabIndex={6}
+                                            >
+                                                Use a different email
+                                            </button>
+                                        )}
+                                    </div>
+                                    {confirmedEmail ? (
+                                        <Input
+                                            id="email"
+                                            type="email"
+                                            name="email"
+                                            value={confirmedEmail}
+                                            readOnly
+                                            tabIndex={-1}
+                                            autoComplete="email"
+                                        />
+                                    ) : (
+                                        <Input
+                                            id="email"
+                                            type="email"
+                                            name="email"
+                                            required
+                                            autoFocus
+                                            tabIndex={1}
+                                            autoComplete={emailAutoComplete}
+                                            placeholder="email@example.com"
+                                        />
                                     )}
+                                    <InputError message={errors.email} />
                                 </div>
-                                <Input
-                                    id="password"
-                                    type="password"
-                                    name="password"
-                                    required
-                                    tabIndex={2}
-                                    autoComplete="current-password"
-                                    placeholder="Password"
-                                />
-                                <InputError message={errors.password} />
+
+                                <div className="grid gap-2">
+                                    <div className="flex items-center">
+                                        <Label htmlFor="password">
+                                            Password
+                                        </Label>
+                                        {canResetPassword && (
+                                            <TextLink
+                                                href={request()}
+                                                className="ml-auto text-xs"
+                                                tabIndex={5}
+                                            >
+                                                Forgot password?
+                                            </TextLink>
+                                        )}
+                                    </div>
+                                    <Input
+                                        id="password"
+                                        type="password"
+                                        name="password"
+                                        required
+                                        autoFocus={Boolean(confirmedEmail)}
+                                        tabIndex={2}
+                                        autoComplete="current-password"
+                                        placeholder="Password"
+                                    />
+                                    <InputError message={errors.password} />
+                                </div>
                             </div>
-                        </div>
 
-                        <input type="hidden" name="remember" value="1" />
+                            <input type="hidden" name="remember" value="1" />
 
-                        <Button
-                            type="submit"
-                            className="h-10 w-full"
-                            tabIndex={4}
-                            disabled={processing}
-                            data-test="login-button"
-                        >
-                            {processing && <Spinner />}
-                            Log in
-                        </Button>
-                    </>
-                )}
-            </Form>
+                            <Button
+                                type="submit"
+                                className="h-10 w-full"
+                                tabIndex={4}
+                                disabled={processing}
+                                data-test="login-button"
+                            >
+                                {processing && <Spinner />}
+                                Log in
+                            </Button>
+                        </>
+                    )}
+                </Form>
+            )}
 
             {passkeysEnabled && isSupported && (
                 <div className="flex flex-col gap-2">

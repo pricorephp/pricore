@@ -2,25 +2,32 @@
 
 namespace App\Domains\Repository\Actions;
 
+use App\Domains\Package\Actions\BuildVisiblePackagesConstraintAction;
 use App\Domains\Repository\Contracts\Data\RecentSyncData;
 use App\Domains\Repository\Contracts\Data\RepositoryHealthData;
 use App\Domains\Repository\Contracts\Enums\RepositorySyncStatus;
+use App\Models\AccessToken;
 use App\Models\Organization;
 use App\Models\Repository;
 use App\Models\RepositorySyncLog;
+use App\Models\User;
 use Illuminate\Support\Collection;
 
 class BuildRepositoryHealthAction
 {
     public const int RECENT_SYNCS_LIMIT = 10;
 
+    public function __construct(
+        protected BuildVisiblePackagesConstraintAction $buildVisiblePackagesConstraintAction,
+    ) {}
+
     /**
      * @return Collection<int, RepositoryHealthData>
      */
-    public function handle(Organization $organization): Collection
+    public function handle(Organization $organization, User|AccessToken|null $actor): Collection
     {
         $repositories = $organization->repositories()
-            ->withCount('packages')
+            ->withCount(['packages' => $this->buildVisiblePackagesConstraintAction->handle($actor, $organization)])
             ->orderByRaw('last_synced_at IS NULL')
             ->orderByDesc('last_synced_at')
             ->orderBy('name')

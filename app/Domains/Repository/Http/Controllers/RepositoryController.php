@@ -7,7 +7,9 @@ use App\Domains\Activity\Contracts\Enums\ActivityType;
 use App\Domains\Organization\Contracts\Data\GitCredentialData;
 use App\Domains\Organization\Contracts\Data\OrganizationData;
 use App\Domains\Organization\Contracts\Data\OrganizationSshKeyData;
+use App\Domains\Package\Actions\BuildVisiblePackagesConstraintAction;
 use App\Domains\Package\Contracts\Data\PackageData;
+use App\Domains\Package\Contracts\Interfaces\PackageAccessResolverInterface;
 use App\Domains\Repository\Actions\BulkCreateRepositoriesAction;
 use App\Domains\Repository\Actions\CreateRepositoryAction;
 use App\Domains\Repository\Actions\DeleteWebhookAction;
@@ -43,14 +45,16 @@ class RepositoryController extends Controller
         protected PurgeDistArchiveFilesTask $purgeDistArchiveFilesTask,
         protected RecordRepositoryViewTask $recordRepositoryViewTask,
         protected UpdatePackagePathsAction $updatePackagePathsAction,
+        protected PackageAccessResolverInterface $packageAccessResolver,
+        protected BuildVisiblePackagesConstraintAction $buildVisiblePackagesConstraintAction,
     ) {}
 
-    public function index(Organization $organization): Response
+    public function index(Request $request, Organization $organization): Response
     {
         $this->authorize('view', $organization);
 
         $repositories = $organization->repositories()
-            ->withCount('packages')
+            ->withCount(['packages' => $this->buildVisiblePackagesConstraintAction->handle($request->user(), $organization)])
             ->orderBy('name')
             ->get()
             ->map(fn ($repository) => RepositoryData::fromModel($repository));
@@ -149,9 +153,10 @@ class RepositoryController extends Controller
         $canManageRepository = $user?->can('deleteRepository', $organization) ?? false;
 
         $repository->load('organization');
-        $repository->loadCount('packages');
+        $repository->loadCount(['packages' => $this->buildVisiblePackagesConstraintAction->handle($user, $organization)]);
 
-        $packages = $repository->packages()
+        $packages = $this->packageAccessResolver->visiblePackagesQuery($user, $organization)
+            ->where('packages.repository_uuid', $repository->uuid)
             ->with('repository')
             ->withCount('versions')
             ->orderBy('name')

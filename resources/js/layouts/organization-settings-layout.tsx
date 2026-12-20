@@ -6,18 +6,41 @@ import { cn } from '@/lib/utils';
 import { Link, usePage } from '@inertiajs/react';
 import {
     ArrowRight,
+    Building,
     Copy,
     CreditCard,
+    Fingerprint,
     Key,
     KeyRound,
+    Lock,
+    ScrollText,
     Settings,
     ShieldAlert,
+    ShieldCheck,
     Users,
+    UsersRound,
 } from 'lucide-react';
 import { type PropsWithChildren, useMemo } from 'react';
 
 type OrganizationData =
     App.Domains.Organization.Contracts.Data.OrganizationData;
+type NavigationItemData =
+    App.Domains.Organization.Contracts.Data.OrganizationSettingsNavigationItemData;
+
+// Icons that settings pages added by installed packages can use, by lucide name.
+const navigationIcons: Record<
+    string,
+    React.ComponentType<{ className?: string }>
+> = {
+    building: Building,
+    'credit-card': CreditCard,
+    fingerprint: Fingerprint,
+    'key-round': KeyRound,
+    lock: Lock,
+    'scroll-text': ScrollText,
+    'shield-check': ShieldCheck,
+    'users-round': UsersRound,
+};
 
 interface SidebarNavItem {
     title: string;
@@ -31,8 +54,11 @@ interface SidebarNavGroup {
 }
 
 function SettingsContent({ children }: PropsWithChildren) {
-    const page = usePage<{ organization: OrganizationData; cloud: boolean }>();
-    const { organization, cloud } = page.props;
+    const page = usePage<{
+        organization: OrganizationData;
+        organizationSettingsNavigation?: NavigationItemData[];
+    }>();
+    const { organization, organizationSettingsNavigation = [] } = page.props;
     const currentUrl = page.url;
 
     const sidebarNavGroups: SidebarNavGroup[] = useMemo(() => {
@@ -40,7 +66,7 @@ function SettingsContent({ children }: PropsWithChildren) {
 
         const base = `/organizations/${organization.slug}/settings`;
 
-        return [
+        const groups: SidebarNavGroup[] = [
             {
                 label: 'Organization',
                 items: [
@@ -82,22 +108,25 @@ function SettingsContent({ children }: PropsWithChildren) {
                     },
                 ],
             },
-            ...(cloud
-                ? [
-                      {
-                          label: 'Billing',
-                          items: [
-                              {
-                                  title: 'Billing',
-                                  href: `${base}/billing`,
-                                  icon: CreditCard,
-                              },
-                          ],
-                      },
-                  ]
-                : []),
         ];
-    }, [organization, cloud]);
+
+        for (const item of organizationSettingsNavigation) {
+            let group = groups.find((g) => g.label === item.group);
+
+            if (!group) {
+                group = { label: item.group, items: [] };
+                groups.push(group);
+            }
+
+            group.items.push({
+                title: item.title,
+                href: item.href,
+                icon: navigationIcons[item.icon] ?? Settings,
+            });
+        }
+
+        return groups;
+    }, [organization, organizationSettingsNavigation]);
 
     if (!organization) {
         return null;
@@ -181,23 +210,34 @@ const settingsPageTitles: Record<string, string> = {
     'ssh-keys': 'SSH Keys',
     mirrors: 'Registry Mirrors',
     security: 'Security',
-    billing: 'Billing',
 };
 
 function OrganizationSettingsLayoutWrapper({ children }: PropsWithChildren) {
     const page = usePage<{
         organization: OrganizationData;
         auth: { organizations: OrganizationData[] };
+        organizationSettingsNavigation?: NavigationItemData[];
     }>();
-    const { organization, auth } = page.props;
+    const {
+        organization,
+        auth,
+        organizationSettingsNavigation = [],
+    } = page.props;
     const currentUrl = page.url;
 
     const breadcrumbs = useMemo(() => {
         if (!organization) return [];
 
         const settingsBase = `/organizations/${organization.slug}/settings/general`;
-        const pageSlug = currentUrl.split('/').pop() ?? '';
-        const pageTitle = settingsPageTitles[pageSlug] ?? 'Settings';
+        const currentPath = currentUrl.split('?')[0];
+        const pageSlug = currentPath.split('/').pop() ?? '';
+        const navigationItem = organizationSettingsNavigation.find(
+            (item) =>
+                currentPath === item.href ||
+                currentPath.startsWith(`${item.href}/`),
+        );
+        const pageTitle =
+            navigationItem?.title ?? settingsPageTitles[pageSlug] ?? 'Settings';
 
         const items = [
             createOrganizationBreadcrumb(organization, auth.organizations),
@@ -212,7 +252,12 @@ function OrganizationSettingsLayoutWrapper({ children }: PropsWithChildren) {
         ];
 
         return items;
-    }, [organization, auth.organizations, currentUrl]);
+    }, [
+        organization,
+        auth.organizations,
+        currentUrl,
+        organizationSettingsNavigation,
+    ]);
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>

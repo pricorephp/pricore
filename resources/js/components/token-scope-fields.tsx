@@ -1,10 +1,9 @@
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { apiScopeGroups } from '@/lib/token-scopes';
+import { usePage } from '@inertiajs/react';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { useState } from 'react';
-
-type TokenScope = App.Domains.Token.Contracts.Enums.TokenScope;
 
 interface TokenScopeFieldsProps {
     idPrefix: string;
@@ -19,7 +18,10 @@ export default function TokenScopeFields({
     isOrganizationToken,
     error,
 }: TokenScopeFieldsProps) {
-    const groups = apiScopeGroups(isOrganizationToken);
+    const { additionalTokenScopes } = usePage<{
+        additionalTokenScopes?: Record<string, string>;
+    }>().props;
+    const groups = apiScopeGroups(isOrganizationToken, additionalTokenScopes);
     const hasApiScopes = groups.some((group) =>
         group.scopes.some((scope) => defaultScopes.includes(scope.value)),
     );
@@ -80,7 +82,7 @@ export default function TokenScopeFields({
                     <p className="text-sm text-muted-foreground">
                         Pick the permissions this token needs.
                         {!isOrganizationToken &&
-                            ' It can never exceed your own access.'}
+                            " It can never exceed your own access, and write and delete permissions don't apply in organizations where you're a Viewer."}
                     </p>
                     {groups.map((group) => (
                         <div key={group.label} className="grid space-y-1.5">
@@ -124,7 +126,7 @@ function ScopeCheckbox({
     children,
 }: {
     id: string;
-    value: TokenScope;
+    value: string;
     defaultChecked: boolean;
     className?: string;
     children: React.ReactNode;

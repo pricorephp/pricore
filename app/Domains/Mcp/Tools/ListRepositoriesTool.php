@@ -3,8 +3,10 @@
 namespace App\Domains\Mcp\Tools;
 
 use App\Domains\Mcp\Tools\Concerns\InteractsWithOrganization;
+use App\Domains\Package\Actions\BuildVisiblePackagesConstraintAction;
 use App\Models\Repository;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\JsonSchema\Types\Type;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
@@ -21,10 +23,17 @@ class ListRepositoriesTool extends Tool
 {
     use InteractsWithOrganization;
 
+    public function __construct(
+        protected BuildVisiblePackagesConstraintAction $buildVisiblePackagesConstraintAction,
+    ) {}
+
     public function handle(Request $request): Response|ResponseFactory
     {
-        $repositories = $this->organization($request)->repositories()
-            ->with('packages:uuid,repository_uuid,name')
+        $organization = $this->organization($request);
+        $visiblePackagesConstraint = $this->buildVisiblePackagesConstraintAction->handle($this->user($request), $organization);
+
+        $repositories = $organization->repositories()
+            ->with(['packages' => fn (HasMany $query) => $visiblePackagesConstraint($query->select(['uuid', 'repository_uuid', 'name']))])
             ->orderBy('name')
             ->get();
 

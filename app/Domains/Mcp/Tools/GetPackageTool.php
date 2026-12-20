@@ -3,6 +3,7 @@
 namespace App\Domains\Mcp\Tools;
 
 use App\Domains\Mcp\Tools\Concerns\InteractsWithOrganization;
+use App\Domains\Package\Contracts\Interfaces\PackageAccessResolverInterface;
 use App\Models\PackageVersion;
 use App\Models\SecurityAdvisoryMatch;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
@@ -22,6 +23,10 @@ class GetPackageTool extends Tool
 {
     use InteractsWithOrganization;
 
+    public function __construct(
+        protected PackageAccessResolverInterface $packageAccessResolver,
+    ) {}
+
     public function handle(Request $request): Response|ResponseFactory
     {
         $organization = $this->organization($request);
@@ -32,7 +37,7 @@ class GetPackageTool extends Tool
             'versions' => ['nullable', 'string', 'in:all,stable,dev'],
         ]);
 
-        $package = $organization->packages()
+        $package = $this->packageAccessResolver->visiblePackagesQuery($this->user($request), $organization)
             ->with('repository')
             ->where('name', $validated['package'])
             ->first();

@@ -17,7 +17,7 @@ it('limits recent syncs per repository and returns them newest first', function 
         ]);
     }
 
-    $health = app(BuildRepositoryHealthAction::class)->handle($organization)->sole();
+    $health = app(BuildRepositoryHealthAction::class)->handle($organization, null)->sole();
 
     expect($health->recentSyncs)->toHaveCount(BuildRepositoryHealthAction::RECENT_SYNCS_LIMIT)
         ->and($health->recentSyncs[0]->startedAt->isSameDay(now()->subDay()))->toBeTrue()
@@ -29,7 +29,7 @@ it('sorts failing repositories first', function () {
     Repository::factory()->for($organization)->create(['name' => 'a-healthy', 'sync_status' => RepositorySyncStatus::Ok]);
     Repository::factory()->for($organization)->create(['name' => 'b-failing', 'sync_status' => RepositorySyncStatus::Failed]);
 
-    $names = app(BuildRepositoryHealthAction::class)->handle($organization)->pluck('name')->all();
+    $names = app(BuildRepositoryHealthAction::class)->handle($organization, null)->pluck('name')->all();
 
     expect($names)->toBe(['b-failing', 'a-healthy']);
 });
@@ -41,7 +41,7 @@ it('orders repositories with the same status by most recent sync', function () {
     Repository::factory()->for($organization)->create(['name' => 'c-recent', 'sync_status' => RepositorySyncStatus::Ok, 'last_synced_at' => now()->subHour()]);
     Repository::factory()->for($organization)->create(['name' => 'd-failing', 'sync_status' => RepositorySyncStatus::Failed, 'last_synced_at' => now()->subYear()]);
 
-    $names = app(BuildRepositoryHealthAction::class)->handle($organization)->pluck('name')->all();
+    $names = app(BuildRepositoryHealthAction::class)->handle($organization, null)->pluck('name')->all();
 
     expect($names)->toBe(['d-failing', 'c-recent', 'a-stale', 'b-never']);
 });
@@ -51,5 +51,5 @@ it('only includes repositories from the given organization', function () {
     Repository::factory()->for($organization)->create();
     Repository::factory()->create();
 
-    expect(app(BuildRepositoryHealthAction::class)->handle($organization))->toHaveCount(1);
+    expect(app(BuildRepositoryHealthAction::class)->handle($organization, null))->toHaveCount(1);
 });

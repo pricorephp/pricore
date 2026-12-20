@@ -2,7 +2,7 @@
 
 namespace App\Domains\Token\Requests;
 
-use App\Domains\Token\Contracts\Enums\TokenScope;
+use App\Domains\Token\Services\TokenScopeRegistry;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -17,7 +17,7 @@ class UpdateAccessTokenRequest extends FormRequest
         return [
             'name' => ['required', 'string', 'max:255'],
             'scopes' => ['nullable', 'array'],
-            'scopes.*' => [Rule::enum(TokenScope::class)],
+            'scopes.*' => ['string', Rule::in(app(TokenScopeRegistry::class)->values())],
         ];
     }
 }

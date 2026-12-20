@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Actions\Fortify\CreateNewUser;
 use App\Actions\Fortify\ResetUserPassword;
+use App\Domains\Auth\Contracts\Interfaces\LoginRedirectorInterface;
 use App\Http\Responses\PasskeyDeletedResponse;
 use App\Models\User;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -59,15 +60,22 @@ class FortifyServiceProvider extends ServiceProvider
      */
     private function configureViews(): void
     {
-        Fortify::loginView(fn (Request $request) => Inertia::render('auth/login', [
-            'canResetPassword' => Features::enabled(Features::resetPasswords()),
-            'canRegister' => Features::enabled(Features::registration())
-                && (config('fortify.sign_up_enabled') || session('invitation_token')),
-            'githubEnabled' => ! empty(config('services.github.client_id')),
-            'gitlabEnabled' => ! empty(config('services.gitlab.client_id')),
-            'passkeysEnabled' => Features::enabled(Features::passkeys()),
-            'status' => $request->session()->get('status'),
-        ]));
+        Fortify::loginView(function (Request $request) {
+            $emailFirst = app(LoginRedirectorInterface::class)->asksForEmailFirst();
+
+            return Inertia::render('auth/login', [
+                'emailFirst' => $emailFirst,
+                // The address confirmed in the email step, kept after a failed password attempt
+                'email' => $emailFirst ? ($request->session()->get('login_email') ?? $request->old('email')) : null,
+                'canResetPassword' => Features::enabled(Features::resetPasswords()),
+                'canRegister' => Features::enabled(Features::registration())
+                    && (config('fortify.sign_up_enabled') || session('invitation_token')),
+                'githubEnabled' => ! empty(config('services.github.client_id')),
+                'gitlabEnabled' => ! empty(config('services.gitlab.client_id')),
+                'passkeysEnabled' => Features::enabled(Features::passkeys()),
+                'status' => $request->session()->get('status'),
+            ]);
+        });
 
         Fortify::resetPasswordView(fn (Request $request) => Inertia::render('auth/reset-password', [
             'email' => $request->email,
@@ -113,6 +121,8 @@ class FortifyServiceProvider extends ServiceProvider
         RateLimiter::for('passkeys', function (Request $request) {
             return Limit::perMinute(10)->by($request->user()?->getAuthIdentifier() ?? $request->ip());
         });
+
+        RateLimiter::for('login-email', fn (Request $request) => Limit::perMinute(10)->by($request->ip()));
 
         RateLimiter::for('login', function (Request $request) {
             $throttleKey = Str::transliterate(Str::lower($request->string(Fortify::username())).'|'.$request->ip());

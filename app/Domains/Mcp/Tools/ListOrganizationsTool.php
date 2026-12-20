@@ -3,6 +3,7 @@
 namespace App\Domains\Mcp\Tools;
 
 use App\Domains\Mcp\Tools\Concerns\InteractsWithOrganization;
+use App\Domains\Package\Contracts\Interfaces\PackageAccessResolverInterface;
 use App\Models\Organization;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Laravel\Mcp\Request;
@@ -20,17 +21,22 @@ class ListOrganizationsTool extends Tool
 {
     use InteractsWithOrganization;
 
+    public function __construct(
+        protected PackageAccessResolverInterface $packageAccessResolver,
+    ) {}
+
     public function handle(Request $request): ResponseFactory
     {
-        $organizations = $this->user($request)->organizations()
-            ->withCount('packages')
+        $user = $this->user($request);
+
+        $organizations = $user->organizations()
             ->orderBy('name')
             ->get()
             ->map(fn (Organization $organization): array => [
                 'slug' => $organization->slug,
                 'name' => $organization->name,
                 'role' => $organization->pivot?->role->value,
-                'packages_count' => $organization->packages_count,
+                'packages_count' => $this->packageAccessResolver->visiblePackagesQuery($user, $organization)->count(),
                 'composer_repository_url' => url("/{$organization->slug}"),
             ]);
 

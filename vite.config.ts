@@ -10,6 +10,10 @@ export default defineConfig(({ mode }) => {
 
     return {
         server: port ? { port, strictPort: true } : undefined,
+        resolve: {
+            // Installed packages may be symlinked from outside the project; keeping their vendor/ path lets their imports resolve from this project's node_modules
+            preserveSymlinks: true,
+        },
         plugins: [
             laravel({
                 input: ['resources/css/app.css', 'resources/js/app.tsx'],

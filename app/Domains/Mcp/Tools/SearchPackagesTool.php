@@ -3,6 +3,7 @@
 namespace App\Domains\Mcp\Tools;
 
 use App\Domains\Mcp\Tools\Concerns\InteractsWithOrganization;
+use App\Domains\Package\Contracts\Interfaces\PackageAccessResolverInterface;
 use App\Models\Package;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Database\Eloquent\Builder;
@@ -22,6 +23,10 @@ class SearchPackagesTool extends Tool
 {
     use InteractsWithOrganization;
 
+    public function __construct(
+        protected PackageAccessResolverInterface $packageAccessResolver,
+    ) {}
+
     public function handle(Request $request): Response|ResponseFactory
     {
         $organization = $this->organization($request);
@@ -33,7 +38,7 @@ class SearchPackagesTool extends Tool
 
         $query = $validated['query'] ?? null;
 
-        $packages = $organization->packages()
+        $packages = $this->packageAccessResolver->visiblePackagesQuery($this->user($request), $organization)
             ->with('repository')
             ->withCount('versions')
             ->when($query, fn (Builder $builder) => $builder->where(function (Builder $builder) use ($query) {

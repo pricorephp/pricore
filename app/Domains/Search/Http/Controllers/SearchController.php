@@ -24,6 +24,6 @@ class SearchController extends Controller
 
         $search = Str::limit($request->string('query')->trim()->value(), 100, '');
 
-        return response()->json($this->searchOrganizationAction->handle($organization, $search));
+        return response()->json($this->searchOrganizationAction->handle($organization, $search, $request->user()));
     }
 }

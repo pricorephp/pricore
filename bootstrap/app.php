@@ -69,6 +69,10 @@ return Application::configure(basePath: dirname(__DIR__))
             EnsureTokenCanPublish::class,
         ]);
 
+        // Runs after membership is checked on every web route within an
+        // organization, so installed packages can add their own checks.
+        $middleware->group('organization.access', []);
+
         $middleware->alias([
             'composer.token' => ComposerTokenAuth::class,
             'api.token' => ApiTokenAuth::class,

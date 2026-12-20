@@ -11,7 +11,9 @@ use App\Domains\Mirror\Contracts\Enums\MirrorSyncMode;
 use App\Domains\Mirror\Http\Requests\StoreMirrorRequest;
 use App\Domains\Mirror\Jobs\SyncMirrorJob;
 use App\Domains\Organization\Contracts\Data\OrganizationData;
+use App\Domains\Package\Actions\BuildVisiblePackagesConstraintAction;
 use App\Domains\Package\Contracts\Data\PackageData;
+use App\Domains\Package\Contracts\Interfaces\PackageAccessResolverInterface;
 use App\Domains\Repository\Contracts\Enums\RepositorySyncStatus;
 use App\Models\Mirror;
 use App\Models\Organization;
@@ -34,14 +36,16 @@ class MirrorController
     public function __construct(
         protected RecordActivityTask $recordActivityTask,
         protected DeleteMirrorAction $deleteMirrorAction,
+        protected PackageAccessResolverInterface $packageAccessResolver,
+        protected BuildVisiblePackagesConstraintAction $buildVisiblePackagesConstraintAction,
     ) {}
 
-    public function index(Organization $organization): Response
+    public function index(Request $request, Organization $organization): Response
     {
         $this->authorize('viewSettings', $organization);
 
         $mirrors = $organization->mirrors()
-            ->withCount('packages')
+            ->withCount(['packages' => $this->buildVisiblePackagesConstraintAction->handle($request->user(), $organization)])
             ->orderBy('created_at', 'desc')
             ->get()
             ->map(fn (Mirror $mirror) => MirrorData::fromModel($mirror));
@@ -53,7 +57,7 @@ class MirrorController
         ]);
     }
 
-    public function show(Organization $organization, Mirror $mirror): Response
+    public function show(Request $request, Organization $organization, Mirror $mirror): Response
     {
         if ($mirror->organization_uuid !== $organization->uuid) {
             abort(404);
@@ -61,9 +65,10 @@ class MirrorController
 
         $this->authorize('viewSettings', $organization);
 
-        $mirror->loadCount('packages');
+        $mirror->loadCount(['packages' => $this->buildVisiblePackagesConstraintAction->handle($request->user(), $organization)]);
 
-        $packages = $mirror->packages()
+        $packages = $this->packageAccessResolver->visiblePackagesQuery($request->user(), $organization)
+            ->where('packages.mirror_uuid', $mirror->uuid)
             ->withCount('versions')
             ->latest('updated_at')
             ->limit(static::PACKAGE_PREVIEW_LIMIT)

@@ -11,6 +11,7 @@ use App\Domains\Token\Contracts\Data\AccessTokenData;
 use App\Domains\Token\Contracts\Enums\TokenScope;
 use App\Domains\Token\Requests\StoreAccessTokenRequest;
 use App\Domains\Token\Requests\UpdateAccessTokenRequest;
+use App\Domains\Token\Services\TokenScopeRegistry;
 use App\Http\Controllers\Controller;
 use App\Models\AccessToken;
 use App\Models\Organization;
@@ -26,6 +27,7 @@ class TokenController extends Controller
     public function __construct(
         protected CreateAccessTokenAction $createAccessToken,
         protected UpdateAccessTokenAction $updateAccessToken,
+        protected TokenScopeRegistry $tokenScopeRegistry,
         protected RecordActivityTask $recordActivity,
     ) {}
 
@@ -42,6 +44,7 @@ class TokenController extends Controller
         return Inertia::render('organizations/settings/tokens', [
             'organization' => OrganizationData::fromModel($organization),
             'tokens' => $tokens,
+            'additionalTokenScopes' => $this->tokenScopeRegistry->registered(),
             'anonymousAccessAvailable' => Organization::anonymousAccessAvailable(),
         ]);
     }
@@ -67,6 +70,7 @@ class TokenController extends Controller
         return Inertia::render('organizations/settings/tokens', [
             'organization' => OrganizationData::fromModel($organization),
             'tokens' => $tokens,
+            'additionalTokenScopes' => $this->tokenScopeRegistry->registered(),
             'anonymousAccessAvailable' => Organization::anonymousAccessAvailable(),
             'tokenCreated' => $result,
         ]);

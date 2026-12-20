@@ -22,15 +22,17 @@ class CollectRelevantVersionUuidsAction
      * won't start from an IN subquery with a UNION, so it would read every
      * advisory match and its version row first.
      *
+     * Pass $packagesQuery to narrow it to some of the organization's packages.
+     *
+     * @param  Builder<Package>|null  $packagesQuery
      * @return Builder<PackageVersion>
      */
-    public function handle(Organization $organization): Builder
+    public function handle(Organization $organization, ?Builder $packagesQuery = null): Builder
     {
-        $packageUuids = Package::query()
-            ->select('uuid')
-            ->where('organization_uuid', $organization->uuid);
+        $packageUuids = ($packagesQuery ?? Package::query()->where('packages.organization_uuid', $organization->uuid))
+            ->select('packages.uuid');
 
-        $ownPackageUuids = (clone $packageUuids)->whereNull('mirror_uuid');
+        $ownPackageUuids = (clone $packageUuids)->whereNull('packages.mirror_uuid');
 
         /** @var Connection $connection */
         $connection = (new PackageVersion)->getConnection();

@@ -43,6 +43,8 @@ class OrganizationSshKey extends Model
 
     protected $guarded = ['uuid'];
 
+    protected $hidden = ['private_key'];
+
     /**
      * @return BelongsTo<Organization, $this>
      */

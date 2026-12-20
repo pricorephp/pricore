@@ -5,7 +5,9 @@ namespace App\Http\Controllers\Composer;
 use App\Domains\Composer\Actions\ResolveBaseUrlFirstServedAction;
 use App\Domains\Composer\Actions\ResolveOnDemandMirrorsToggledAtAction;
 use App\Domains\Mirror\Contracts\Enums\MirrorSyncMode;
+use App\Domains\Package\Contracts\Interfaces\PackageAccessResolverInterface;
 use App\Http\Controllers\Controller;
+use App\Models\AccessToken;
 use App\Models\Organization;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -17,11 +19,19 @@ class PackageController extends Controller
         Organization $organization,
         ResolveBaseUrlFirstServedAction $resolveBaseUrlFirstServedAction,
         ResolveOnDemandMirrorsToggledAtAction $resolveOnDemandMirrorsToggledAtAction,
+        PackageAccessResolverInterface $packageAccessResolver,
     ): JsonResponse {
+        $accessToken = $request->attributes->get('accessToken');
+
+        $visiblePackagesQuery = fn () => $packageAccessResolver->visiblePackagesQuery(
+            $accessToken instanceof AccessToken ? $accessToken : null,
+            $organization,
+        );
+
         $baseUrl = url("/{$organization->slug}/p2");
         $notifyBatchUrl = url("/{$organization->slug}/notify-batch");
 
-        $availablePackages = $organization->packages()
+        $availablePackages = $visiblePackagesQuery()
             ->pluck('name')
             ->sort()
             ->values()
@@ -49,7 +59,7 @@ class PackageController extends Controller
 
         $response = response()->json($rootMetadata);
 
-        $packagesUpdatedAt = $organization->packages()->max('updated_at');
+        $packagesUpdatedAt = $visiblePackagesQuery()->max('updated_at');
 
         // The metadata URLs follow the base URL, which no package timestamp
         // reflects; neither does dropping the package list for a new mirror.

@@ -65,6 +65,17 @@ enum TokenScope: string
     }
 
     /**
+     * Whether a scope, built in or registered by a package, only reads. Personal
+     * tokens keep just these in organizations where their user is a viewer.
+     */
+    public static function isReadOnly(self|string $scope): bool
+    {
+        $value = $scope instanceof self ? $scope->value : $scope;
+
+        return $value === self::Composer->value || str_starts_with($value, 'read:');
+    }
+
+    /**
      * @return array<string, string>
      */
     public static function options(): array

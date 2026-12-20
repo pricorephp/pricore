@@ -10,17 +10,11 @@ use Illuminate\Support\Facades\DB;
 
 class BuildSecurityStatsAction
 {
-    public function __construct(
-        protected CollectRelevantVersionUuidsAction $collectRelevantVersionUuidsAction,
-    ) {}
-
     /**
-     * @param  Builder<PackageVersion>|null  $relevantVersionUuids
+     * @param  Builder<PackageVersion>  $relevantVersionUuids  As built by CollectRelevantVersionUuidsAction
      */
-    public function handle(Organization $organization, ?Builder $relevantVersionUuids = null): SecurityStatsData
+    public function handle(Organization $organization, Builder $relevantVersionUuids): SecurityStatsData
     {
-        $relevantVersionUuids ??= $this->collectRelevantVersionUuidsAction->handle($organization);
-
         $stats = DB::table('security_advisory_matches')
             ->joinSub($relevantVersionUuids, 'relevant_versions', 'relevant_versions.uuid', '=', 'security_advisory_matches.package_version_uuid')
             ->join('package_versions', 'security_advisory_matches.package_version_uuid', '=', 'package_versions.uuid')
