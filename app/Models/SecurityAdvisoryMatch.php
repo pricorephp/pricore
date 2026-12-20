@@ -16,6 +16,7 @@ use Illuminate\Support\Carbon;
  * @property string $package_version_uuid
  * @property AdvisoryMatchType $match_type
  * @property string|null $dependency_name
+ * @property Carbon|null $notified_at
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read SecurityAdvisory $advisory
@@ -34,6 +35,7 @@ class SecurityAdvisoryMatch extends Model
 
     protected $casts = [
         'match_type' => AdvisoryMatchType::class,
+        'notified_at' => 'datetime',
     ];
 
     /**

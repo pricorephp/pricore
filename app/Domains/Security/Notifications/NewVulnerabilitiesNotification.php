@@ -19,6 +19,7 @@ class NewVulnerabilitiesNotification extends Notification implements ShouldQueue
     public function __construct(
         public Organization $organization,
         public int $totalCount,
+        public int $affectedPackagesCount,
         public array $severityCounts,
         public array $topAdvisoryTitles,
     ) {}
@@ -36,7 +37,7 @@ class NewVulnerabilitiesNotification extends Notification implements ShouldQueue
         $message = (new MailMessage)
             ->subject("New security vulnerabilities detected in {$this->organization->name}")
             ->greeting("Security Alert for {$this->organization->name}")
-            ->line("{$this->totalCount} new security ".($this->totalCount === 1 ? 'vulnerability has' : 'vulnerabilities have').' been detected in your packages.');
+            ->line("{$this->totalCount} new security ".($this->totalCount === 1 ? 'vulnerability has' : 'vulnerabilities have').' been detected in '.($this->affectedPackagesCount === 1 ? '1 package.' : "{$this->affectedPackagesCount} packages."));
 
         if ($this->severityCounts['critical'] > 0) {
             $message->line("**{$this->severityCounts['critical']} Critical** — immediate attention recommended.");
