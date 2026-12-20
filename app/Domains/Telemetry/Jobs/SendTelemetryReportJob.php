@@ -3,6 +3,7 @@
 namespace App\Domains\Telemetry\Jobs;
 
 use App\Domains\Telemetry\Actions\BuildTelemetryReportAction;
+use App\Domains\Telemetry\Actions\ClaimTelemetryReportAction;
 use App\Domains\Telemetry\Actions\IsTelemetryEnabledAction;
 use App\Domains\Telemetry\Actions\SendTelemetryReportAction;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -18,12 +19,20 @@ class SendTelemetryReportJob implements ShouldQueue
 
     public int $timeout = 60;
 
+    /**
+     * Below the scheduler's shortest interval (24 hours minus its random delay
+     * of up to 6), so a scheduled report is never skipped, yet a report the
+     * request fallback just sent isn't sent twice.
+     */
+    private const int MINIMUM_HOURS_BETWEEN_REPORTS = 17;
+
     public function handle(
         IsTelemetryEnabledAction $isTelemetryEnabledAction,
+        ClaimTelemetryReportAction $claimTelemetryReportAction,
         BuildTelemetryReportAction $buildTelemetryReportAction,
         SendTelemetryReportAction $sendTelemetryReportAction,
     ): void {
-        if (! $isTelemetryEnabledAction->handle()) {
+        if (! $isTelemetryEnabledAction->handle() || ! $claimTelemetryReportAction->handle(self::MINIMUM_HOURS_BETWEEN_REPORTS)) {
             return;
         }
 

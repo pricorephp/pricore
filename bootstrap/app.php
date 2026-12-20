@@ -1,5 +1,6 @@
 <?php
 
+use App\Domains\Telemetry\Http\Middleware\DispatchOverdueTelemetryReport;
 use App\Http\Middleware\ApiTokenAuth;
 use App\Http\Middleware\ComposerTokenAuth;
 use App\Http\Middleware\EnsureOrganizationMembership;
@@ -43,6 +44,8 @@ return Application::configure(basePath: dirname(__DIR__))
         },
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->append(DispatchOverdueTelemetryReport::class);
+
         $middleware->encryptCookies(except: ['appearance', 'sidebar_state']);
 
         $trustedProxies = explode(',', env('TRUSTED_PROXIES', ''));

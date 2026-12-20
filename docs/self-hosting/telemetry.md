@@ -2,7 +2,7 @@
 
 Once a day, every self-hosted Pricore installation sends a small anonymous report to `https://telemetry.pricore.dev/v1/report`. It tells us which versions are in use, which databases and features to keep supporting, and roughly how large installations are. It never contains package names, repository URLs, organization names, e-mail addresses, tokens, hostnames or your `APP_URL`.
 
-Pricore Cloud doesn't send reports.
+The [scheduler](/self-hosting/) sends the report. If it isn't running, Pricore queues the report after a request once the last one is more than a day old, so the queue worker still has to run. Pricore Cloud doesn't send reports.
 
 ## What is sent
 
