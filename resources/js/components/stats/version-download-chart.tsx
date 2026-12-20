@@ -5,7 +5,7 @@ import {
     ChartTooltipContent,
     type ChartConfig,
 } from '@/components/ui/chart';
-import { cn } from '@/lib/utils';
+import { cn, formatCompactNumber } from '@/lib/utils';
 import { DateTime } from 'luxon';
 import { useMemo } from 'react';
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts';
@@ -49,7 +49,7 @@ export function VersionDownloadChart({
     compact = false,
     className,
 }: VersionDownloadChartProps) {
-    const { versions, chartData, chartConfig, maxDownloads } = useMemo(() => {
+    const { versions, chartData, chartConfig } = useMemo(() => {
         const versionNames = versionData.map((v) => v.version);
 
         if (versionNames.length === 0) {
@@ -57,7 +57,6 @@ export function VersionDownloadChart({
                 versions: versionNames,
                 chartData: [],
                 chartConfig: {} as ChartConfig,
-                maxDownloads: 0,
             };
         }
 
@@ -92,13 +91,10 @@ export function VersionDownloadChart({
             data.push(entry);
         }
 
-        const max = Math.max(...data.map((d) => d._total as number));
-
         return {
             versions: versionNames,
             chartData: data,
             chartConfig: config,
-            maxDownloads: max,
         };
     }, [versionData]);
 
@@ -106,9 +102,6 @@ export function VersionDownloadChart({
         versions.length > 0
             ? chartData.some((d) => (d._total as number) > 0)
             : fallbackData.some((d) => d.downloads > 0);
-
-    const yAxisWidth =
-        maxDownloads >= 10000 ? 55 : maxDownloads >= 1000 ? 48 : 40;
 
     return (
         <Card className={cn('flex flex-col', className)}>
@@ -151,7 +144,8 @@ export function VersionDownloadChart({
                                 axisLine={false}
                                 tickMargin={8}
                                 allowDecimals={false}
-                                width={yAxisWidth}
+                                tickFormatter={formatCompactNumber}
+                                width={40}
                                 className="text-xs"
                             />
                             <ChartTooltip
