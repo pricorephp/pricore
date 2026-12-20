@@ -12,9 +12,9 @@ class NotifyBatchRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'downloads' => ['required', 'array', 'min:1'],
-            'downloads.*.name' => ['required', 'string'],
-            'downloads.*.version' => ['required', 'string'],
+            'downloads' => ['required', 'array', 'min:1', 'max:1000'],
+            'downloads.*.name' => ['required', 'string', 'max:255'],
+            'downloads.*.version' => ['required', 'string', 'max:255'],
         ];
     }
 }

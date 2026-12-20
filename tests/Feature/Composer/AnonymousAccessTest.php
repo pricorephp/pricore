@@ -57,6 +57,31 @@ it('records download notifications without a token', function () {
     expect(PackageDownload::query()->where('package_uuid', $this->package->uuid)->count())->toBe(1);
 });
 
+it('ignores anonymous notifications for packages the organization does not have', function () {
+    $this->postJson('/acme/notify-batch', [
+        'downloads' => [
+            ['name' => 'acme/test-package', 'version' => '1.0.0.0'],
+            ['name' => 'acme/made-up', 'version' => '1.0.0.0'],
+        ],
+    ])->assertNoContent();
+
+    expect(PackageDownload::query()->pluck('package_name')->all())->toBe(['acme/test-package']);
+});
+
+it('limits anonymous download notifications', function () {
+    $payload = ['downloads' => [['name' => 'acme/test-package', 'version' => '1.0.0.0']]];
+
+    foreach (range(1, 60) as $attempt) {
+        $this->postJson('/acme/notify-batch', $payload)->assertNoContent();
+    }
+
+    $this->postJson('/acme/notify-batch', $payload)->assertTooManyRequests();
+
+    AccessToken::factory()->forOrganization($this->organization)->withPlainToken('valid-token')->neverExpires()->create();
+
+    $this->postJson('/acme/notify-batch', $payload, ['Authorization' => 'Bearer valid-token'])->assertNoContent();
+});
+
 it('serves security advisories without a token', function () {
     $this->postJson('/acme/api/security-advisories', ['packages' => ['acme/test-package']])
         ->assertOk();
