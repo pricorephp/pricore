@@ -129,6 +129,7 @@ Business logic is organized under `app/Domains/{Domain}/`:
 | Package | Package stats and view tracking |
 | Release | Pricore release notes shown in the app |
 | Repository | Git provider integration, syncing, webhooks, archives |
+| Scheduler | Scheduler heartbeat and the warning when it isn't running |
 | Search | Search |
 | Security | Advisory fetching, vulnerability scanning, notifications |
 | Token | Access token management |
