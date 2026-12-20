@@ -602,6 +602,7 @@ version: string | null,
 auth: App.Http.Data.AuthData,
 recentlyVisited: App.Http.Data.RecentlyVisitedData | null,
 sidebarOpen: boolean,
+schedulerMissing: boolean,
 flash: App.Http.Data.FlashData | null,
 };
 export type UserData = {

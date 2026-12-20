@@ -71,4 +71,5 @@ Run the scheduler on one server only. Horizon can run on several.
 
 - `GET /up` returns `200` when Laravel boots and can serve requests. The Docker image also answers `/health`, which only shows that the web server is up.
 - The Horizon dashboard at `/horizon` shows queued, running and failed jobs.
+- When the scheduler hasn't run for 10 minutes, organization owners and admins see a warning in the app.
 - Application logs are written to `storage/logs`. In Docker, that's on the `pricore-storage` volume.

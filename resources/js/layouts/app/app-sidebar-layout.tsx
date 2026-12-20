@@ -58,6 +58,20 @@ export default function AppSidebarLayout({
                             </Link>
                         </div>
                     )}
+                    {page.props.schedulerMissing && (
+                        <div className="border-b bg-amber-500/10 px-4 py-2.5 text-center text-sm text-amber-700 dark:bg-amber-500/15 dark:text-amber-400">
+                            The scheduler isn't running, so mirrors and security
+                            advisories aren't being updated.{' '}
+                            <a
+                                href="https://docs.pricore.dev/self-hosting/"
+                                target="_blank"
+                                rel="noreferrer"
+                                className="font-medium underline underline-offset-4 hover:no-underline"
+                            >
+                                Set up the scheduler
+                            </a>
+                        </div>
+                    )}
                     {children}
                 </AppContent>
             </AppShell>
