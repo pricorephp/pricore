@@ -22,11 +22,11 @@ class BuildSecurityStatsAction
         $relevantVersionUuids ??= $this->collectRelevantVersionUuidsAction->handle($organization);
 
         $stats = DB::table('security_advisory_matches')
+            ->joinSub($relevantVersionUuids, 'relevant_versions', 'relevant_versions.uuid', '=', 'security_advisory_matches.package_version_uuid')
             ->join('package_versions', 'security_advisory_matches.package_version_uuid', '=', 'package_versions.uuid')
             ->join('packages', 'package_versions.package_uuid', '=', 'packages.uuid')
             ->join('security_advisories', 'security_advisory_matches.security_advisory_uuid', '=', 'security_advisories.uuid')
             ->where('packages.organization_uuid', $organization->uuid)
-            ->whereIn('package_versions.uuid', $relevantVersionUuids)
             ->select([
                 DB::raw('COUNT(DISTINCT packages.uuid) as affected_packages'),
                 DB::raw('COUNT(*) as total_vulnerabilities'),

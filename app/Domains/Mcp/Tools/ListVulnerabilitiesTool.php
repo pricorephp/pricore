@@ -43,9 +43,9 @@ class ListVulnerabilitiesTool extends Tool
         // Sort before limiting so the most severe advisories are never the ones cut off
         $matches = SecurityAdvisoryMatch::query()
             ->select('security_advisory_matches.*')
+            ->joinSub($this->collectRelevantVersionUuidsAction->handle($organization), 'relevant_versions', 'relevant_versions.uuid', '=', 'security_advisory_matches.package_version_uuid')
             ->join('security_advisories', 'security_advisories.uuid', '=', 'security_advisory_matches.security_advisory_uuid')
             ->with(['advisory', 'packageVersion.package'])
-            ->whereIn('security_advisory_matches.package_version_uuid', $this->collectRelevantVersionUuidsAction->handle($organization))
             ->when($validated['package'] ?? null, fn (Builder $query, string $package) => $query
                 ->whereHas('packageVersion.package', fn (Builder $query) => $query->where('name', $package)))
             ->when($validated['severity'] ?? null, fn (Builder $query, string $severity) => $query
