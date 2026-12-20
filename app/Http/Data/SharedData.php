@@ -14,6 +14,7 @@ class SharedData extends Data
         public AuthData $auth,
         public ?RecentlyVisitedData $recentlyVisited,
         public bool $sidebarOpen,
+        public bool $schedulerMissing,
         public ?FlashData $flash,
     ) {}
 }
