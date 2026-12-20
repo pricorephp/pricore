@@ -4,6 +4,8 @@ namespace App\Domains\Security\Actions;
 
 use App\Domains\Security\Contracts\Data\SecurityStatsData;
 use App\Models\Organization;
+use App\Models\PackageVersion;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 
 class BuildSecurityStatsAction
@@ -13,9 +15,9 @@ class BuildSecurityStatsAction
     ) {}
 
     /**
-     * @param  array<int, string>|null  $relevantVersionUuids
+     * @param  Builder<PackageVersion>|null  $relevantVersionUuids
      */
-    public function handle(Organization $organization, ?array $relevantVersionUuids = null): SecurityStatsData
+    public function handle(Organization $organization, ?Builder $relevantVersionUuids = null): SecurityStatsData
     {
         $relevantVersionUuids ??= $this->collectRelevantVersionUuidsAction->handle($organization);
 

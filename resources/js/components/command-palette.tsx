@@ -6,6 +6,7 @@ import {
     CommandItem,
     CommandList,
 } from '@/components/ui/command';
+import { search } from '@/routes/organizations';
 import { type SharedData } from '@/types';
 import { router, usePage } from '@inertiajs/react';
 import {
@@ -19,7 +20,7 @@ import {
     User,
     Users,
 } from 'lucide-react';
-import { useCallback } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 const staticPages = [
     { name: 'Overview', href: '/', icon: ChartLine },
@@ -49,20 +50,41 @@ export function CommandPalette({
 }) {
     const page = usePage<SharedData>();
     const organizations = page.props.auth.organizations;
-    const packages = page.props.search?.packages ?? [];
-    const repositories = page.props.search?.repositories ?? [];
+    const organizationSlug = page.url.match(/^\/organizations\/([^/?#]+)/)?.[1];
+    const [query, setQuery] = useState('');
+    const results = useOrganizationSearch(
+        open ? organizationSlug : undefined,
+        query,
+    );
+    const shown = query.trim() === '' ? page.props.recentlyVisited : results;
+    const packages = shown?.packages ?? [];
+    const repositories = shown?.repositories ?? [];
 
-    const navigate = useCallback(
-        (href: string) => {
-            onOpenChange(false);
-            router.visit(href);
+    const handleOpenChange = useCallback(
+        (open: boolean) => {
+            if (!open) {
+                setQuery('');
+            }
+            onOpenChange(open);
         },
         [onOpenChange],
     );
 
+    const navigate = useCallback(
+        (href: string) => {
+            handleOpenChange(false);
+            router.visit(href);
+        },
+        [handleOpenChange],
+    );
+
     return (
-        <CommandDialog open={open} onOpenChange={onOpenChange}>
-            <CommandInput placeholder="Search pages, organizations, packages..." />
+        <CommandDialog open={open} onOpenChange={handleOpenChange}>
+            <CommandInput
+                placeholder="Search pages, organizations, packages..."
+                value={query}
+                onValueChange={setQuery}
+            />
             <CommandList>
                 <CommandEmpty>No results found.</CommandEmpty>
 
@@ -71,6 +93,8 @@ export function CommandPalette({
                         {repositories.map((repo) => (
                             <CommandItem
                                 key={repo.uuid}
+                                value={`repository ${repo.uuid} ${repo.name}`}
+                                keywords={[repo.name, repo.providerLabel]}
                                 onSelect={() =>
                                     navigate(
                                         `/organizations/${repo.organizationSlug}/repositories/${repo.uuid}`,
@@ -92,6 +116,8 @@ export function CommandPalette({
                         {packages.map((pkg) => (
                             <CommandItem
                                 key={pkg.uuid}
+                                value={`package ${pkg.uuid} ${pkg.name}`}
+                                keywords={[pkg.name, pkg.description ?? '']}
                                 onSelect={() =>
                                     navigate(
                                         `/organizations/${pkg.organizationSlug}/packages/${pkg.uuid}`,
@@ -135,4 +161,51 @@ export function CommandPalette({
             </CommandList>
         </CommandDialog>
     );
+}
+
+type SearchResults = App.Http.Data.SearchData;
+
+function useOrganizationSearch(
+    organizationSlug: string | undefined,
+    query: string,
+): SearchResults | null {
+    const [results, setResults] = useState<SearchResults | null>(null);
+    const term = query.trim();
+
+    useEffect(() => {
+        if (!organizationSlug || term === '') {
+            return;
+        }
+
+        const controller = new AbortController();
+        const timeout = setTimeout(async () => {
+            try {
+                const response = await fetch(
+                    search.url(organizationSlug, { query: { query: term } }),
+                    {
+                        headers: { Accept: 'application/json' },
+                        credentials: 'same-origin',
+                        signal: controller.signal,
+                    },
+                );
+
+                if (response.ok) {
+                    setResults(await response.json());
+                }
+            } catch (e) {
+                if (!(e instanceof DOMException && e.name === 'AbortError')) {
+                    setResults(null);
+                }
+            }
+        }, 150);
+
+        return () => {
+            clearTimeout(timeout);
+            controller.abort();
+        };
+    }, [organizationSlug, term]);
+
+    // Results of the previous term stay until the new ones arrive; the
+    // palette filters them against the current input meanwhile.
+    return organizationSlug && term !== '' ? results : null;
 }

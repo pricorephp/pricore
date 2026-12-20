@@ -25,6 +25,12 @@ class MirrorController
 {
     use AuthorizesRequests;
 
+    /**
+     * The mirror page previews its most recently updated packages and links
+     * to the filtered package list for the rest.
+     */
+    public const int PACKAGE_PREVIEW_LIMIT = 10;
+
     public function __construct(
         protected RecordActivityTask $recordActivityTask,
         protected DeleteMirrorAction $deleteMirrorAction,
@@ -59,7 +65,8 @@ class MirrorController
 
         $packages = $mirror->packages()
             ->withCount('versions')
-            ->orderBy('name')
+            ->latest('updated_at')
+            ->limit(static::PACKAGE_PREVIEW_LIMIT)
             ->get()
             ->map(fn ($package) => PackageData::fromModel($package));
 
