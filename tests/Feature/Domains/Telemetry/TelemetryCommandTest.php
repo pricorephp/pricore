@@ -1,5 +1,6 @@
 <?php
 
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Http;
 
 beforeEach(function () {
@@ -10,10 +11,10 @@ beforeEach(function () {
 it('prints the report without sending it', function () {
     Http::fake();
 
-    $this->artisan('pricore:telemetry')
-        ->expectsOutputToContain('"schema": 1')
-        ->expectsOutputToContain('"downloads_30d": "0"')
-        ->assertSuccessful();
+    expect(Artisan::call('pricore:telemetry'))->toBe(0)
+        ->and(Artisan::output())
+        ->toContain('"schema": 1')
+        ->toContain('"downloads_30d": "0"');
 
     Http::assertNothingSent();
 });
@@ -22,10 +23,10 @@ it('says when telemetry is off', function () {
     Http::fake();
     config(['pricore.telemetry.enabled' => false]);
 
-    $this->artisan('pricore:telemetry', ['--send' => true])
-        ->expectsOutputToContain('off')
-        ->expectsOutputToContain('Telemetry is off, so nothing was sent.')
-        ->assertSuccessful();
+    expect(Artisan::call('pricore:telemetry', ['--send' => true]))->toBe(0)
+        ->and(Artisan::output())
+        ->toMatch('/Telemetry \.+ off/')
+        ->toContain('Telemetry is off, so nothing was sent.');
 
     Http::assertNothingSent();
 });
