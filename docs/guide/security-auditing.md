@@ -13,7 +13,7 @@ A dependency match says that a project *could* end up with a vulnerable version,
 
 ## Where to see results
 
-The **Security** page of an organization lists vulnerable packages with counts per severity, and can be filtered by severity. It only looks at the latest stable release and the dev versions of each package, because older releases are rarely what's being worked on.
+The **Security** page of an organization lists vulnerable packages with counts per severity, and can be filtered by severity. With a [registry mirror](/guide/registry-mirrors), it can also show only your own packages or only mirrored ones, and mirrored packages are labelled with their mirror. It only looks at the latest stable release and the dev versions of each package, because older releases are rarely what's being worked on.
 
 On a package page, every version shows a badge with its highest severity. Open a version to see each advisory with its CVE, severity, a link to the disclosure and, for dependency matches, the dependency that caused it.
 

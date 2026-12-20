@@ -30,6 +30,7 @@ class SecurityOverviewController extends Controller
         $this->authorize('view', $organization);
 
         $severityFilter = $request->query('severity', '');
+        $sourceFilter = in_array($request->query('source'), ['own', 'mirror'], true) ? $request->query('source') : '';
 
         // Latest stable version + all dev versions per package
         $relevantVersionUuids = $this->collectRelevantVersionUuidsAction->handle($organization);
@@ -41,14 +42,18 @@ class SecurityOverviewController extends Controller
             ->join('package_versions', 'security_advisory_matches.package_version_uuid', '=', 'package_versions.uuid')
             ->join('packages', 'package_versions.package_uuid', '=', 'packages.uuid')
             ->join('security_advisories', 'security_advisory_matches.security_advisory_uuid', '=', 'security_advisories.uuid')
+            ->leftJoin('mirrors', 'packages.mirror_uuid', '=', 'mirrors.uuid')
             ->where('packages.organization_uuid', $organization->uuid)
             ->whereIn('package_versions.uuid', $relevantVersionUuids)
             ->when($severityFilter && AdvisorySeverity::tryFrom($severityFilter), function ($q) use ($severityFilter) {
                 $q->where('security_advisories.severity', $severityFilter);
             })
+            ->when($sourceFilter === 'own', fn ($q) => $q->whereNull('packages.mirror_uuid'))
+            ->when($sourceFilter === 'mirror', fn ($q) => $q->whereNotNull('packages.mirror_uuid'))
             ->select([
                 'packages.uuid as package_uuid',
                 'packages.name as package_name',
+                'mirrors.name as mirror_name',
                 DB::raw('COUNT(DISTINCT package_versions.uuid) as affected_version_count'),
                 DB::raw('COUNT(*) as total_count'),
                 DB::raw("SUM(CASE WHEN security_advisories.severity = 'critical' THEN 1 ELSE 0 END) as critical_count"),
@@ -56,7 +61,7 @@ class SecurityOverviewController extends Controller
                 DB::raw("SUM(CASE WHEN security_advisories.severity = 'medium' THEN 1 ELSE 0 END) as medium_count"),
                 DB::raw("SUM(CASE WHEN security_advisories.severity = 'low' THEN 1 ELSE 0 END) as low_count"),
             ])
-            ->groupBy('packages.uuid', 'packages.name')
+            ->groupBy('packages.uuid', 'packages.name', 'mirrors.name')
             ->orderByRaw("SUM(CASE WHEN security_advisories.severity = 'critical' THEN 1 ELSE 0 END) DESC")
             ->orderByRaw('COUNT(*) DESC')
             ->get()
@@ -69,6 +74,7 @@ class SecurityOverviewController extends Controller
                 mediumCount: (int) $row->medium_count,
                 lowCount: (int) $row->low_count,
                 totalCount: (int) $row->total_count,
+                mirrorName: $row->mirror_name,
             ));
 
         $syncMetadata = AdvisorySyncMetadata::first();
@@ -79,7 +85,9 @@ class SecurityOverviewController extends Controller
             'packages' => $packageSummaries,
             'filters' => [
                 'severity' => $severityFilter,
+                'source' => $sourceFilter,
             ],
+            'hasMirrors' => $organization->mirrors()->exists(),
             'lastSyncedAt' => $syncMetadata?->last_synced_at?->toISOString(),
         ]);
     }

@@ -518,6 +518,7 @@ highCount: number,
 mediumCount: number,
 lowCount: number,
 totalCount: number,
+mirrorName: string | null,
 };
 export type SecurityAdvisoryData = {
 uuid: string,

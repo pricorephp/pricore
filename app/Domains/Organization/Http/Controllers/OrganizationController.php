@@ -78,6 +78,7 @@ class OrganizationController extends Controller
                         ->where('package_views.user_uuid', $user->uuid);
                 })
                 ->orderByDesc(DB::raw('COALESCE(package_views.view_count, 0)'))
+                ->orderByRaw('packages.mirror_uuid is not null')
                 ->orderBy('packages.name')
                 ->select('packages.*', DB::raw('COALESCE(package_views.view_count, 0) as user_view_count'))
                 ->limit(10)

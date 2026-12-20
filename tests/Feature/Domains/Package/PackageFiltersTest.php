@@ -65,10 +65,13 @@ function visitPackages(array $query = []): AssertableInertia
     return $page;
 }
 
-it('lists every package without filters', function () {
+it('lists every package without filters, own packages before mirrored ones', function () {
+    Package::factory()->forOrganization($this->organization)->artifact()->create(['name' => 'zeta/uploaded']);
+
     expect(packageNames(visitPackages()))->toBe([
         'acme/billing',
         'acme/legacy-sdk',
+        'zeta/uploaded',
         'internal/tools',
         'monolog/monolog',
         'symfony/console',
