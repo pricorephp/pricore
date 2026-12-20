@@ -251,7 +251,7 @@ export default function SecurityIndex({
                             }
                         />
                         <div className="flex items-center gap-2">
-                            {hasMirrors && (
+                            {(hasMirrors || filters.source) && (
                                 <Select
                                     value={filters.source || 'all'}
                                     onValueChange={(value) =>
