@@ -23,7 +23,6 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $trial_ends_at
  * @property bool $security_audits_enabled
  * @property bool $security_notifications_enabled
- * @property Carbon|null $vulnerabilities_notified_at
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property Carbon|null $deleted_at
@@ -85,7 +84,6 @@ class Organization extends Model
             'trial_ends_at' => 'datetime',
             'security_audits_enabled' => 'boolean',
             'security_notifications_enabled' => 'boolean',
-            'vulnerabilities_notified_at' => 'datetime',
         ];
     }
 

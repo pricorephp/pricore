@@ -9,18 +9,18 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('organizations', function (Blueprint $table) {
-            $table->timestamp('vulnerabilities_notified_at')->nullable();
+        Schema::table('security_advisory_matches', function (Blueprint $table) {
+            $table->timestamp('notified_at')->nullable();
         });
 
         // Matches found before this column existed were already notified.
-        DB::table('organizations')->update(['vulnerabilities_notified_at' => now()]);
+        DB::table('security_advisory_matches')->update(['notified_at' => now()]);
     }
 
     public function down(): void
     {
-        Schema::table('organizations', function (Blueprint $table) {
-            $table->dropColumn('vulnerabilities_notified_at');
+        Schema::table('security_advisory_matches', function (Blueprint $table) {
+            $table->dropColumn('notified_at');
         });
     }
 };
