@@ -17,6 +17,7 @@ use App\Domains\Repository\Http\Controllers\RepositoryController;
 use App\Domains\Repository\Http\Controllers\SyncRepositoryController;
 use App\Domains\Repository\Http\Controllers\SyncWebhookController;
 use App\Domains\Repository\Http\Controllers\TagFormatPreviewController;
+use App\Domains\Search\Http\Controllers\SearchController;
 use App\Domains\Security\Http\Controllers\ScanSecurityController;
 use App\Domains\Security\Http\Controllers\SecurityOverviewController;
 use App\Domains\Security\Http\Controllers\SecuritySettingsController;
@@ -55,6 +56,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('organizations/{organization:slug}', [OrganizationController::class, 'show'])->name('organizations.show');
         Route::delete('organizations/{organization:slug}', [OrganizationController::class, 'destroy'])->name('organizations.destroy');
         Route::post('organizations/{organization:slug}/dismiss-onboarding', DismissOnboardingController::class)->name('organizations.dismiss-onboarding');
+        Route::get('organizations/{organization:slug}/search', SearchController::class)->name('organizations.search');
         Route::get('organizations/{organization:slug}/packages', [PackageController::class, 'index'])->name('organizations.packages.index');
         Route::post('organizations/{organization:slug}/packages/upload', [ArtifactController::class, 'store'])->name('organizations.packages.upload');
         Route::get('organizations/{organization:slug}/packages/{package:uuid}', [PackageController::class, 'show'])->name('organizations.packages.show');

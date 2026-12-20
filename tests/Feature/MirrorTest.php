@@ -1,5 +1,6 @@
 <?php
 
+use App\Domains\Mirror\Http\Controllers\MirrorController;
 use App\Domains\Mirror\Jobs\SyncMirrorJob;
 use App\Models\DistArchive;
 use App\Models\Mirror;
@@ -10,6 +11,7 @@ use App\Models\User;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Inertia\Testing\AssertableInertia as Assert;
 
 use function Pest\Laravel\actingAs;
 use function Pest\Laravel\assertDatabaseHas;
@@ -392,4 +394,27 @@ it('cannot view or sync a mirror of another organization', function () {
         ->assertNotFound();
 
     Queue::assertNothingPushed();
+});
+
+it('previews the most recently updated packages of a mirror', function () {
+    $user = User::factory()->create();
+    $organization = Organization::factory()->create(['owner_uuid' => $user->uuid]);
+    $organization->members()->attach($user->uuid, ['role' => 'owner', 'uuid' => (string) Str::uuid()]);
+    $mirror = Mirror::factory()->create(['organization_uuid' => $organization->uuid]);
+
+    Package::factory()->forOrganization($organization)->count(MirrorController::PACKAGE_PREVIEW_LIMIT + 2)->create([
+        'mirror_uuid' => $mirror->uuid,
+        'updated_at' => now()->subDay(),
+    ]);
+    $recent = Package::factory()->forOrganization($organization)->create(['mirror_uuid' => $mirror->uuid]);
+
+    actingAs($user)
+        ->get(route('organizations.settings.mirrors.show', [$organization->slug, $mirror->uuid]))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('organizations/settings/mirrors/show')
+            ->where('mirror.packagesCount', MirrorController::PACKAGE_PREVIEW_LIMIT + 3)
+            ->has('packages', MirrorController::PACKAGE_PREVIEW_LIMIT)
+            ->where('packages.0.uuid', $recent->uuid)
+        );
 });

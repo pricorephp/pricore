@@ -12,7 +12,6 @@ class SharedData extends Data
         public string $name,
         public ?string $version,
         public AuthData $auth,
-        public ?SearchData $search,
         public ?RecentlyVisitedData $recentlyVisited,
         public bool $sidebarOpen,
         public ?FlashData $flash,

@@ -3,7 +3,10 @@ import {
     index,
 } from '@/actions/App/Domains/Mirror/Http/Controllers/MirrorController';
 import SyncMirrorController from '@/actions/App/Domains/Mirror/Http/Controllers/SyncMirrorController';
-import { show as showPackage } from '@/actions/App/Domains/Package/Http/Controllers/PackageController';
+import {
+    index as packagesIndex,
+    show as showPackage,
+} from '@/actions/App/Domains/Package/Http/Controllers/PackageController';
 import { isPackagistUrl } from '@/components/add-mirror-dialog';
 import { CopyButton } from '@/components/copy-button';
 import HeadingSmall from '@/components/heading-small';
@@ -218,14 +221,27 @@ export default function MirrorShow({
                 )}
 
                 <div className="space-y-4">
-                    <HeadingSmall
-                        title="Packages"
-                        description={
-                            packages.length > 0
-                                ? `${packages.length} package${packages.length === 1 ? '' : 's'} imported from this mirror`
-                                : 'Packages imported from this mirror will appear here'
-                        }
-                    />
+                    <div className="flex items-end justify-between gap-4">
+                        <HeadingSmall
+                            title="Packages"
+                            description={
+                                mirror.packagesCount > 0
+                                    ? `${mirror.packagesCount} package${mirror.packagesCount === 1 ? '' : 's'} imported from this mirror${mirror.packagesCount > packages.length ? ', most recently updated first' : ''}`
+                                    : 'Packages imported from this mirror will appear here'
+                            }
+                        />
+                        {mirror.packagesCount > packages.length && (
+                            <Button variant="outline" size="sm" asChild>
+                                <Link
+                                    href={packagesIndex.url(organization.slug, {
+                                        query: { mirror: mirror.uuid },
+                                    })}
+                                >
+                                    View all packages
+                                </Link>
+                            </Button>
+                        )}
+                    </div>
                     {packages.length > 0 ? (
                         <CardList>
                             {packages.map((pkg) => (

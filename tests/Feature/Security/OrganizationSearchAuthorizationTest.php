@@ -9,7 +9,6 @@ use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
-use Inertia\Testing\AssertableInertia;
 
 uses()->group('security', 'authorization');
 
@@ -40,7 +39,7 @@ beforeEach(function () {
     ]);
 });
 
-it('omits private search data from forbidden responses for non-members and removed members', function (bool $inertia, bool $removedMember) {
+it('denies search to non-members and removed members', function (bool $removedMember) {
     if ($removedMember) {
         $this->organization->members()->attach($this->user->uuid, [
             'uuid' => Str::uuid()->toString(),
@@ -49,26 +48,14 @@ it('omits private search data from forbidden responses for non-members and remov
         $this->organization->members()->detach($this->user->uuid);
     }
 
-    $response = $this->actingAs($this->user)->get(
-        route('organizations.show', $this->organization),
-        $inertia ? $this->inertiaHeaders : [],
-    );
+    $this->actingAs($this->user)
+        ->getJson(route('organizations.search', [$this->organization, 'query' => 'search']))
+        ->assertForbidden()
+        ->assertDontSee($this->package->uuid)
+        ->assertDontSee($this->repository->uuid);
+})->with([false, true]);
 
-    $response->assertForbidden();
-    $page = $inertia ? $response->json() : json_decode(json_encode($response->viewData('page')), true);
-
-    expect($page['component'])->toBe('error')
-        ->and($page['props']['status'])->toBe(403)
-        ->and($page['props']['search']['packages'])->toBe([])
-        ->and($page['props']['search']['repositories'])->toBe([]);
-
-    $response->assertDontSee($this->package->uuid)
-        ->assertDontSee($this->repository->uuid)
-        ->assertDontSee('Private package description')
-        ->assertDontSee('Private repository search fixture');
-})->with([false, true])->with([false, true]);
-
-it('preserves search data for organization members', function (bool $inertia) {
+it('no longer shares package and repository lists with every page', function (bool $inertia) {
     $this->organization->members()->attach($this->user->uuid, [
         'uuid' => Str::uuid()->toString(),
         'role' => OrganizationRole::Member->value,
@@ -79,28 +66,22 @@ it('preserves search data for organization members', function (bool $inertia) {
     $response->assertOk();
     $page = $inertia ? $response->json() : json_decode(json_encode($response->viewData('page')), true);
 
-    expect($page['props']['search']['packages'])->toHaveCount(1)
-        ->and($page['props']['search']['packages'][0]['uuid'])->toBe($this->package->uuid)
-        ->and($page['props']['search']['packages'][0]['name'])->toBe($this->package->name)
-        ->and($page['props']['search']['repositories'])->toHaveCount(1)
-        ->and($page['props']['search']['repositories'][0]['uuid'])->toBe($this->repository->uuid)
-        ->and($page['props']['search']['repositories'][0]['name'])->toBe($this->repository->name);
+    expect($page['props'])->not->toHaveKey('search');
 })->with([false, true]);
 
-it('preserves permitted search data when a member cannot access organization settings', function () {
+it('returns matching packages and repositories to members', function () {
     $this->organization->members()->attach($this->user->uuid, [
         'uuid' => Str::uuid()->toString(),
         'role' => OrganizationRole::Member->value,
     ]);
 
     $this->actingAs($this->user)
-        ->get(route('organizations.settings.members', $this->organization))
-        ->assertForbidden()
-        ->assertInertia(fn (AssertableInertia $page) => $page
-            ->component('error')
-            ->has('search.packages', 1)
-            ->where('search.packages.0.uuid', $this->package->uuid)
-            ->has('search.repositories', 1)
-            ->where('search.repositories.0.uuid', $this->repository->uuid)
-        );
+        ->getJson(route('organizations.search', [$this->organization, 'query' => 'search']))
+        ->assertOk()
+        ->assertJsonCount(1, 'packages')
+        ->assertJsonPath('packages.0.uuid', $this->package->uuid)
+        ->assertJsonPath('packages.0.name', $this->package->name)
+        ->assertJsonCount(1, 'repositories')
+        ->assertJsonPath('repositories.0.uuid', $this->repository->uuid)
+        ->assertJsonPath('repositories.0.organizationSlug', $this->organization->slug);
 });

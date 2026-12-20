@@ -599,7 +599,6 @@ export type SharedData = {
 name: string,
 version: string | null,
 auth: App.Http.Data.AuthData,
-search: App.Http.Data.SearchData | null,
 recentlyVisited: App.Http.Data.RecentlyVisitedData | null,
 sidebarOpen: boolean,
 flash: App.Http.Data.FlashData | null,

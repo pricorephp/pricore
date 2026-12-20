@@ -225,8 +225,16 @@ class PackageVersion extends Model
     {
         /** @var Connection $connection */
         $connection = $query->getConnection();
-        $driver = $connection->getDriverName();
 
+        return $query->orderByRaw(static::semanticVersionOrderSql($connection->getDriverName(), $direction)); // @phpstan-ignore argument.type
+    }
+
+    /**
+     * The ORDER BY clause behind orderBySemanticVersion(), also usable in a
+     * window function to rank versions within each package.
+     */
+    public static function semanticVersionOrderSql(string $driver, string $direction = 'desc'): string
+    {
         $direction = strtolower($direction) === 'asc' ? 'asc' : 'desc';
 
         if ($driver === 'sqlite') {
@@ -238,45 +246,38 @@ class PackageVersion extends Model
 
             $part = fn (string $substr): string => "CASE WHEN {$isSemver} THEN CAST({$substr} AS INTEGER) ELSE NULL END";
 
-            return $query->orderByRaw(
-                "({$isSemver}) DESC, ". // @phpstan-ignore argument.type
+            return "({$isSemver}) DESC, ".
                 "{$part($substr1)} {$direction}, ".
                 "{$part($substr2)} {$direction}, ".
                 "{$part($substr3)} {$direction}, ".
                 "released_at {$direction}, ".
-                "version {$direction}"
-            );
+                "version {$direction}";
         }
 
         if (in_array($driver, ['mysql', 'mariadb'])) {
             $isSemver = "normalized_version REGEXP '^[0-9]+(\\.[0-9]+){0,3}$'";
             $part = fn (int $index): string => "CASE WHEN {$isSemver} THEN CAST(SUBSTRING_INDEX(SUBSTRING_INDEX(normalized_version, '.', {$index}), '.', -1) AS UNSIGNED) ELSE NULL END";
 
-            return $query->orderByRaw(
-                "({$isSemver}) DESC, ". // @phpstan-ignore argument.type
+            return "({$isSemver}) DESC, ".
                 "{$part(1)} {$direction}, ".
                 "{$part(2)} {$direction}, ".
                 "{$part(3)} {$direction}, ".
                 "released_at {$direction}, ".
-                "version {$direction}"
-            );
+                "version {$direction}";
         }
 
         if ($driver === 'pgsql') {
             $isSemver = "normalized_version ~ '^[0-9]+(\\.[0-9]+){0,3}$'";
             $part = fn (int $index): string => "CASE WHEN {$isSemver} THEN COALESCE(NULLIF(SPLIT_PART(normalized_version, '.', {$index}), ''), '0')::int ELSE NULL END";
 
-            return $query->orderByRaw(
-                "({$isSemver}) DESC, ". // @phpstan-ignore argument.type
+            return "({$isSemver}) DESC, ".
                 "{$part(1)} {$direction} NULLS LAST, ".
                 "{$part(2)} {$direction} NULLS LAST, ".
                 "{$part(3)} {$direction} NULLS LAST, ".
                 "released_at {$direction} NULLS LAST, ".
-                "version {$direction}"
-            );
+                "version {$direction}";
         }
 
-        // Fallback: simple string sort
-        return $query->orderBy('normalized_version', $direction);
+        return "normalized_version {$direction}";
     }
 }

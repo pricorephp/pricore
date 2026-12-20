@@ -5,16 +5,11 @@ namespace App\Http\Middleware;
 use App\Domains\Organization\Contracts\Data\OrganizationData;
 use App\Domains\Organization\Contracts\Data\OrganizationPermissionsData;
 use App\Domains\Search\Actions\BuildRecentlyVisitedAction;
-use App\Domains\Search\Contracts\Data\SearchPackageData;
-use App\Domains\Search\Contracts\Data\SearchRepositoryData;
 use App\Http\Data\AuthData;
 use App\Http\Data\FlashData;
 use App\Http\Data\RecentlyVisitedData;
-use App\Http\Data\SearchData;
 use App\Http\Data\UserData;
 use App\Models\Organization;
-use App\Models\Package;
-use App\Models\Repository;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 use PricoreCloud\PricoreCloudServiceProvider;
@@ -68,7 +63,6 @@ class HandleInertiaRequests extends Middleware
                     })->all()
                     : [],
             ),
-            'search' => $user ? fn () => $this->searchData($request) : new SearchData(packages: [], repositories: []),
             'recentlyVisited' => fn () => $this->recentlyVisitedData($request),
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
             'cloud' => class_exists(PricoreCloudServiceProvider::class),
@@ -109,31 +103,5 @@ class HandleInertiaRequests extends Middleware
         }
 
         return app(BuildRecentlyVisitedAction::class)->handle($user, $organization);
-    }
-
-    private function searchData(Request $request): SearchData
-    {
-        $organization = $request->route('organization');
-
-        // Shared props are also serialized on forbidden organization pages.
-        if (! $organization instanceof Organization || ! $request->user()?->can('view', $organization)) {
-            return new SearchData(packages: [], repositories: []);
-        }
-
-        $packages = $organization->packages()
-            ->get()
-            ->map(fn (Package $package) => SearchPackageData::fromModel($package, $organization))
-            ->all();
-
-        $repositories = $organization->repositories()
-            ->with('organization:uuid,name,slug')
-            ->get()
-            ->map(fn (Repository $repository) => SearchRepositoryData::fromModel($repository))
-            ->all();
-
-        return new SearchData(
-            packages: $packages,
-            repositories: $repositories,
-        );
     }
 }
