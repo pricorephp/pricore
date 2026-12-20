@@ -53,7 +53,8 @@ composer worktree:setup
 This copies `.env` from the main checkout and gives the worktree its own SQLite
 database (migrated and seeded, log in with `test@example.com` / `password`), its own
 ports for the web server, Vite and Reverb, and its own Redis, cache, Horizon and
-session prefixes, so worktrees don't share queues or sessions. `composer run dev`
+session prefixes, so worktrees don't share queues or sessions. It also builds the
+frontend, so the tests pass without the Vite dev server. `composer run dev`
 then serves it on the printed URL. Run `bin/worktree-setup --force` to start over
 with a fresh `.env` and database.
 

@@ -8,7 +8,8 @@
 #   - composer and npm dependencies installed
 #   - Passport keys copied from the main checkout (or generated)
 #   - database migrated (and seeded on first run)
-#   - Wayfinder routes generated
+#   - frontend built, so pages and tests work without the Vite dev server
+#     (the build also generates the Wayfinder routes)
 #
 # Usage: bin/worktree-setup [--force] [--quiet-if-ready]
 #
@@ -47,7 +48,8 @@ fi
 if [ "$quiet_if_ready" = 1 ] && [ "$force" = 0 ] && [ -f "$ready_file" ] \
     && [ -f .env ] && grep -qxF "$marker" .env \
     && [ -f vendor/autoload.php ] && [ -d node_modules ] \
-    && [ -f storage/oauth-private.key ] && [ -f database/database.sqlite ]; then
+    && [ -f storage/oauth-private.key ] && [ -f database/database.sqlite ] \
+    && [ -f public/build/manifest.json ]; then
     exit 0
 fi
 
@@ -195,8 +197,8 @@ else
     php artisan migrate --force --no-interaction >&2
 fi
 
-step "Generating Wayfinder routes"
-php artisan wayfinder:generate --with-form >&2
+step "Building frontend"
+npm run build >&2
 
 # Point the Claude Code preview configurations at this worktree's ports.
 if [ -f .claude/launch.json ]; then
