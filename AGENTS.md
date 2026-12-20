@@ -21,7 +21,7 @@ php artisan pricore:install # Create the first user and organization (registrati
 composer worktree:setup     # In a git worktree: own .env, seeded SQLite database, ports and Redis prefixes
 ```
 
-Claude Code runs `composer worktree:setup` automatically when a session starts in a worktree (`.claude/settings.json`). The seeded login is `test@example.com` / `password`; the app URL is `APP_URL` in the worktree's `.env`. Use `bin/worktree-setup --force` to start over.
+Personal startup hooks can run `bin/worktree-setup --quiet-if-ready` automatically (see [CONTRIBUTING.md](CONTRIBUTING.md)). The seeded login is `test@example.com` / `password`; the app URL is `APP_URL` in the worktree's `.env`. Use `bin/worktree-setup --force` to start over.
 
 ### Development Server
 
