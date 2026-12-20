@@ -9,6 +9,7 @@ use App\Models\OrganizationUser;
 use App\Models\Package;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -131,6 +132,19 @@ it('checks scopes against the role of the token user per organization', function
         ->and($accessToken->hasScopeIn($this->organization, TokenScope::WritePackages))->toBeFalse()
         ->and($accessToken->hasScopeIn($this->organization, TokenScope::DeletePackages))->toBeFalse()
         ->and($accessToken->hasScopeIn($otherOrganization, TokenScope::DeletePackages))->toBeTrue();
+});
+
+it('looks up the role of the token user once per organization', function () {
+    $accessToken = AccessToken::factory()->forUser($this->viewer)->withScopes(TokenScope::cases())->create();
+    $otherOrganization = Organization::factory()->create();
+    joinOrganization($otherOrganization, $this->viewer);
+
+    DB::enableQueryLog();
+
+    expect($accessToken->hasAnyScopeIn($this->organization, TokenScope::WritePackages, TokenScope::DeletePackages, TokenScope::WriteRepositories))->toBeFalse()
+        ->and($accessToken->hasAnyScopeIn($otherOrganization, TokenScope::WritePackages))->toBeTrue()
+        ->and($accessToken->isReadOnlyIn($this->organization))->toBeTrue()
+        ->and(DB::getQueryLog())->toHaveCount(2);
 });
 
 it('does not clamp organization tokens', function () {

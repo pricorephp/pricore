@@ -20,7 +20,7 @@ class OrganizationSettingsNavigation
     /**
      * @param  string  $group  The sidebar group, such as "Organization" or "Security"; a new label adds a group
      * @param  string  $path  Relative to /organizations/{slug}/settings/
-     * @param  string  $icon  A lucide icon name, such as "credit-card"
+     * @param  string  $icon  A lucide icon name, such as "settings"
      * @param  (Closure(Organization, User): bool)|null  $visible
      * @param  (Closure(Organization, User): ?string)|null  $badge  A short label shown next to the title, or null for none
      */

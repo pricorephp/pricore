@@ -18,7 +18,7 @@ function askForEmailFirst(): void
 
         public function redirectFor(string $email, Request $request): ?string
         {
-            return str_ends_with($email, '@redirected.test') ? 'https://idp.example.com/start' : null;
+            return str_ends_with($email, '@redirected.test') ? 'https://login.example.com/start' : null;
         }
     });
 }
@@ -59,12 +59,12 @@ test('the email step sends the user to the redirect url', function () {
     askForEmailFirst();
 
     $this->post(route('login.email'), ['email' => 'jane@redirected.test'])
-        ->assertRedirect('https://idp.example.com/start');
+        ->assertRedirect('https://login.example.com/start');
 
     $this->withHeaders(['X-Inertia' => 'true'])
         ->post(route('login.email'), ['email' => 'jane@redirected.test'])
         ->assertStatus(409)
-        ->assertHeader('X-Inertia-Location', 'https://idp.example.com/start');
+        ->assertHeader('X-Inertia-Location', 'https://login.example.com/start');
 
     $this->assertGuest();
 });
@@ -120,4 +120,14 @@ test('the email step is rate limited', function () {
     }
 
     $this->post(route('login.email'), ['email' => 'user@example.com'])->assertTooManyRequests();
+});
+
+test('the redirect is advisory and does not block the password login', function () {
+    askForEmailFirst();
+    $user = User::factory()->withoutTwoFactor()->create(['email' => 'jane@redirected.test']);
+
+    $this->post(route('login.store'), ['email' => $user->email, 'password' => 'password'])
+        ->assertRedirect(route('dashboard', absolute: false));
+
+    $this->assertAuthenticatedAs($user);
 });

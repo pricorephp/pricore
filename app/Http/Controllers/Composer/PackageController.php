@@ -2,8 +2,7 @@
 
 namespace App\Http\Controllers\Composer;
 
-use App\Domains\Composer\Actions\ResolveBaseUrlFirstServedAction;
-use App\Domains\Composer\Actions\ResolveOnDemandMirrorsToggledAtAction;
+use App\Domains\Composer\Actions\ResolvePackagesJsonLastModifiedAction;
 use App\Domains\Mirror\Contracts\Enums\MirrorSyncMode;
 use App\Domains\Package\Contracts\Interfaces\PackageAccessResolverInterface;
 use App\Http\Controllers\Controller;
@@ -17,13 +16,12 @@ class PackageController extends Controller
     public function index(
         Request $request,
         Organization $organization,
-        ResolveBaseUrlFirstServedAction $resolveBaseUrlFirstServedAction,
-        ResolveOnDemandMirrorsToggledAtAction $resolveOnDemandMirrorsToggledAtAction,
+        ResolvePackagesJsonLastModifiedAction $resolvePackagesJsonLastModifiedAction,
         PackageAccessResolverInterface $packageAccessResolver,
     ): JsonResponse {
         $accessToken = $request->attributes->get('accessToken');
 
-        $visiblePackagesQuery = fn () => $packageAccessResolver->visiblePackagesQuery(
+        $visiblePackagesQuery = $packageAccessResolver->visiblePackagesQuery(
             $accessToken instanceof AccessToken ? $accessToken : null,
             $organization,
         );
@@ -31,7 +29,7 @@ class PackageController extends Controller
         $baseUrl = url("/{$organization->slug}/p2");
         $notifyBatchUrl = url("/{$organization->slug}/notify-batch");
 
-        $availablePackages = $visiblePackagesQuery()
+        $availablePackages = $visiblePackagesQuery
             ->pluck('name')
             ->sort()
             ->values()
@@ -47,40 +45,48 @@ class PackageController extends Controller
             ],
         ];
 
-        $onDemandMirrorAddedAt = $organization->mirrors()
+        $onDemandMirrorExists = $organization->mirrors()
             ->where('sync_mode', MirrorSyncMode::OnDemand)
-            ->max('created_at');
+            ->exists();
 
         // Composer only asks for listed packages, so with an on-demand mirror
         // the list is left out and every dependency is requested here.
-        if ($onDemandMirrorAddedAt && MirrorSyncMode::onDemandEnabled()) {
+        if ($onDemandMirrorExists && MirrorSyncMode::onDemandEnabled()) {
             unset($rootMetadata['available-packages']);
         }
 
         $response = response()->json($rootMetadata);
+        $bodyHash = md5((string) $response->getContent());
 
-        $packagesUpdatedAt = $visiblePackagesQuery()->max('updated_at');
-
-        // The metadata URLs follow the base URL, which no package timestamp
-        // reflects; neither does dropping the package list for a new mirror.
-        $lastModified = collect([
-            $packagesUpdatedAt ? new \DateTimeImmutable($packagesUpdatedAt) : null,
-            $onDemandMirrorAddedAt ? new \DateTimeImmutable($onDemandMirrorAddedAt) : null,
-            $onDemandMirrorAddedAt ? $resolveOnDemandMirrorsToggledAtAction->handle() : null,
-            $resolveBaseUrlFirstServedAction->handle(),
-        ])->filter()->max();
-
-        $response->setLastModified($lastModified);
-
-        $response->setPrivate()
+        $response->setLastModified($resolvePackagesJsonLastModifiedAction->handle($organization, $bodyHash))
+            ->setEtag($bodyHash)
+            ->setPrivate()
             ->setMaxAge(300);
 
-        $response->setEtag(md5((string) $response->getContent()));
-
-        if ($response->isNotModified($request)) {
-            return $response;
+        if ($this->isNotModified($request, $response)) {
+            $response->setNotModified();
         }
 
         return $response;
+    }
+
+    /**
+     * Unlike Response::isNotModified(), If-Modified-Since must match exactly:
+     * an earlier or later date belongs to a different body.
+     */
+    private function isNotModified(Request $request, JsonResponse $response): bool
+    {
+        $ifNoneMatch = $request->getETags();
+
+        if ($ifNoneMatch !== []) {
+            return in_array('*', $ifNoneMatch, true)
+                || in_array($response->getEtag(), $ifNoneMatch, true)
+                || in_array('W/'.$response->getEtag(), $ifNoneMatch, true);
+        }
+
+        $ifModifiedSince = $request->headers->get('If-Modified-Since');
+
+        return $ifModifiedSince !== null
+            && strtotime($ifModifiedSince) === $response->getLastModified()?->getTimestamp();
     }
 }

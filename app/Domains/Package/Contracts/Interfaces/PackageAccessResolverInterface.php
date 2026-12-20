@@ -12,7 +12,13 @@ use Illuminate\Database\Eloquent\Builder;
  * Decides which packages of an organization an actor may see. Every place that
  * shows, lists, counts, serves or downloads packages goes through it, so an
  * installed package can rebind it to narrow what each actor sees. A package an
- * actor may not see behaves as if it did not exist.
+ * actor may not see behaves as if it did not exist, and so do its versions,
+ * Composer metadata, dist archives and download stats.
+ *
+ * It governs packages only: repositories and mirrors are still listed to every
+ * member as before, with package lists and counts narrowed to what the actor
+ * may see. Removing a repository or a mirror's packages is refused when it
+ * would take packages the actor can't see along.
  */
 interface PackageAccessResolverInterface
 {

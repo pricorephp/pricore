@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Domains\Activity\Actions\RecordActivityTask;
 use App\Domains\Activity\Contracts\Enums\ActivityType;
 use App\Domains\Package\Actions\BuildVisiblePackagesConstraintAction;
+use App\Domains\Package\Actions\HasHiddenPackagesAction;
 use App\Domains\Repository\Actions\BulkCreateRepositoriesAction;
 use App\Domains\Repository\Actions\CreateRepositoryAction;
 use App\Domains\Repository\Actions\DeleteWebhookAction;
@@ -142,10 +143,16 @@ class RepositoryController extends ApiController
         return RepositoryData::fromModel($repository->refresh()->loadCount($this->visiblePackagesCount($request, $organization)), includeWebhookSecret: true);
     }
 
-    public function destroy(Request $request, Organization $organization, Repository $repository): Response
+    public function destroy(Request $request, Organization $organization, Repository $repository, HasHiddenPackagesAction $hasHiddenPackagesAction): Response
     {
         $this->authorize('deleteRepository', $organization);
         $this->ensureBelongsToOrganization($organization, $repository);
+
+        abort_if(
+            $hasHiddenPackagesAction->handle($this->accessToken($request), $organization, $repository->packages()),
+            403,
+            "This repository has packages you can't access, so it can't be deleted.",
+        );
 
         $this->recordActivity->handle(
             organization: $organization,

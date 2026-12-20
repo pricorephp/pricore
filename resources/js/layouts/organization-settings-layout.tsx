@@ -7,13 +7,19 @@ import { cn } from '@/lib/utils';
 import { Link, usePage } from '@inertiajs/react';
 import {
     ArrowRight,
+    Bell,
     Building,
     Copy,
     CreditCard,
+    FileText,
     Fingerprint,
+    Globe,
     Key,
     KeyRound,
+    Layers,
     Lock,
+    Mail,
+    Plug,
     ScrollText,
     Settings,
     ShieldAlert,
@@ -33,13 +39,23 @@ const navigationIcons: Record<
     string,
     React.ComponentType<{ className?: string }>
 > = {
+    bell: Bell,
     building: Building,
     'credit-card': CreditCard,
+    'file-text': FileText,
     fingerprint: Fingerprint,
+    globe: Globe,
+    key: Key,
     'key-round': KeyRound,
+    layers: Layers,
     lock: Lock,
+    mail: Mail,
+    plug: Plug,
     'scroll-text': ScrollText,
+    settings: Settings,
+    'shield-alert': ShieldAlert,
     'shield-check': ShieldCheck,
+    users: Users,
     'users-round': UsersRound,
 };
 

@@ -17,7 +17,7 @@ class BuildOrganizationStatsAction
 
     public function handle(Organization $organization, User|AccessToken|null $actor): OrganizationStatsData
     {
-        $downloads = $this->downloadStats->handle($organization);
+        $downloads = $this->downloadStats->handle($organization, $actor);
 
         return new OrganizationStatsData(
             packagesCount: $this->packageAccessResolver->visiblePackagesQuery($actor, $organization)->count(),

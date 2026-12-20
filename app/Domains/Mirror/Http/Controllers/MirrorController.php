@@ -12,6 +12,7 @@ use App\Domains\Mirror\Http\Requests\StoreMirrorRequest;
 use App\Domains\Mirror\Jobs\SyncMirrorJob;
 use App\Domains\Organization\Contracts\Data\OrganizationData;
 use App\Domains\Package\Actions\BuildVisiblePackagesConstraintAction;
+use App\Domains\Package\Actions\HasHiddenPackagesAction;
 use App\Domains\Package\Contracts\Data\PackageData;
 use App\Domains\Package\Contracts\Interfaces\PackageAccessResolverInterface;
 use App\Domains\Repository\Contracts\Enums\RepositorySyncStatus;
@@ -119,7 +120,7 @@ class MirrorController
             ->with('status', 'Registry mirror added. Sync has started.');
     }
 
-    public function destroy(Request $request, Organization $organization, Mirror $mirror): RedirectResponse
+    public function destroy(Request $request, Organization $organization, Mirror $mirror, HasHiddenPackagesAction $hasHiddenPackagesAction): RedirectResponse
     {
         if ($mirror->organization_uuid !== $organization->uuid) {
             abort(404);
@@ -131,6 +132,10 @@ class MirrorController
 
         if ($deletePackages) {
             $this->authorize('deleteRepository', $organization);
+
+            if ($hasHiddenPackagesAction->handle($request->user(), $organization, $mirror->packages())) {
+                return back()->with('error', "This mirror has packages you can't access, so they can't be deleted. Remove the mirror and keep its packages instead.");
+            }
         }
 
         $this->recordActivityTask->handle(

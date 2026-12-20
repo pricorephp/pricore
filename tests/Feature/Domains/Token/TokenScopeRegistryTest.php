@@ -1,5 +1,7 @@
 <?php
 
+use App\Domains\Mcp\Servers\PricoreServer;
+use App\Domains\Mcp\Tools\CreateAccessTokenTool;
 use App\Domains\Organization\Contracts\Enums\OrganizationRole;
 use App\Domains\Token\Contracts\Enums\TokenScope;
 use App\Domains\Token\Services\TokenScopeRegistry;
@@ -7,6 +9,7 @@ use App\Models\AccessToken;
 use App\Models\Organization;
 use App\Models\User;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Testing\Fluent\AssertableJson;
 use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(function () {
@@ -79,6 +82,19 @@ it('accepts registered scopes in the REST API and rejects unknown ones', functio
     $this->withToken($plainToken)
         ->postJson('/api/v1/user/tokens', ['name' => 'CI', 'scopes' => ['write:gadgets']])
         ->assertUnprocessable();
+});
+
+it('accepts registered scopes in the MCP token tool and rejects unknown ones', function () {
+    PricoreServer::actingAs($this->user)
+        ->tool(CreateAccessTokenTool::class, ['organization' => 'acme', 'name' => 'CI', 'scopes' => ['composer', 'read:widgets']])
+        ->assertOk()
+        ->assertStructuredContent(fn (AssertableJson $json) => $json->where('scopes', ['composer', 'read:widgets'])->etc());
+
+    PricoreServer::actingAs($this->user)
+        ->tool(CreateAccessTokenTool::class, ['organization' => 'acme', 'name' => 'CI', 'scopes' => ['write:gadgets']])
+        ->assertHasErrors();
+
+    expect(AccessToken::query()->where('name', 'CI')->value('scopes'))->toBe(['composer', 'read:widgets']);
 });
 
 it('enforces registered scopes in the scope middleware', function () {

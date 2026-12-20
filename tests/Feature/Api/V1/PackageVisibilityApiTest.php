@@ -90,3 +90,35 @@ it('counts only visible packages of mirrors', function () {
         ->postJson("/api/v1/organizations/acme/mirrors/{$this->mirror->uuid}/sync")
         ->assertJsonPath('packagesCount', 1);
 });
+
+it('refuses to delete a repository with packages hidden from the token', function () {
+    $this->withToken($this->token)
+        ->deleteJson("/api/v1/organizations/acme/repositories/{$this->repository->uuid}")
+        ->assertForbidden()
+        ->assertJsonPath('message', "This repository has packages you can't access, so it can't be deleted.");
+
+    expect($this->repository->fresh())->not->toBeNull()
+        ->and($this->hidden->fresh())->not->toBeNull();
+
+    $this->fakePackageAccessResolver->hiddenPackageNames = ['vendor/hidden'];
+
+    $this->withToken($this->token)
+        ->deleteJson("/api/v1/organizations/acme/repositories/{$this->repository->uuid}")
+        ->assertNoContent();
+});
+
+it('refuses to delete the packages of a mirror when some are hidden from the token', function () {
+    $this->withToken($this->token)
+        ->deleteJson("/api/v1/organizations/acme/mirrors/{$this->mirror->uuid}?delete_packages=1")
+        ->assertForbidden()
+        ->assertJsonPath('message', "This mirror has packages you can't access, so they can't be deleted. Remove the mirror and keep its packages instead.");
+
+    expect($this->mirror->fresh())->not->toBeNull()
+        ->and(Package::query()->where('name', 'vendor/hidden')->exists())->toBeTrue();
+
+    $this->withToken($this->token)
+        ->deleteJson("/api/v1/organizations/acme/mirrors/{$this->mirror->uuid}")
+        ->assertNoContent();
+
+    expect(Package::query()->where('name', 'vendor/hidden')->exists())->toBeTrue();
+});

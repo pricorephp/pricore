@@ -5,6 +5,7 @@ namespace App\Domains\Mcp\Tools;
 use App\Domains\Mcp\Tools\Concerns\InteractsWithOrganization;
 use App\Domains\Token\Actions\CreateAccessTokenAction;
 use App\Domains\Token\Contracts\Enums\TokenScope;
+use App\Domains\Token\Services\TokenScopeRegistry;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\JsonSchema\Types\Type;
 use Illuminate\Validation\Rule;
@@ -25,6 +26,7 @@ class CreateAccessTokenTool extends Tool
 
     public function __construct(
         protected CreateAccessTokenAction $createAccessTokenAction,
+        protected TokenScopeRegistry $tokenScopeRegistry,
     ) {}
 
     public function handle(Request $request): Response|ResponseFactory
@@ -35,7 +37,7 @@ class CreateAccessTokenTool extends Tool
             'name' => ['required', 'string', 'max:255'],
             'expires_in_days' => ['nullable', 'integer', 'min:1', 'max:3650'],
             'scopes' => ['nullable', 'array'],
-            'scopes.*' => [Rule::enum(TokenScope::class)],
+            'scopes.*' => ['string', Rule::in($this->tokenScopeRegistry->values())],
         ]);
 
         $tokenCreatedData = $this->createAccessTokenAction->handle(
@@ -69,7 +71,7 @@ class CreateAccessTokenTool extends Tool
             'name' => $schema->string()->description('A name that says where the token is used, e.g. "GitHub Actions".')->required(),
             'expires_in_days' => $schema->integer()->min(1)->max(3650)->description('Days until the token expires. Leave out for a token that never expires.'),
             'scopes' => $schema->array()
-                ->items($schema->string()->enum(array_column(TokenScope::cases(), 'value')))
+                ->items($schema->string()->enum($this->tokenScopeRegistry->values()))
                 ->description('What the token may do. "composer" installs packages, "write:packages" publishes uploaded versions and the other scopes grant access to the REST API. Defaults to ["composer"].'),
         ];
     }

@@ -10,6 +10,7 @@ use App\Domains\Mirror\Contracts\Enums\MirrorSyncMode;
 use App\Domains\Mirror\Http\Requests\StoreMirrorRequest;
 use App\Domains\Mirror\Jobs\SyncMirrorJob;
 use App\Domains\Package\Actions\BuildVisiblePackagesConstraintAction;
+use App\Domains\Package\Actions\HasHiddenPackagesAction;
 use App\Domains\Repository\Contracts\Enums\RepositorySyncStatus;
 use App\Domains\Token\Contracts\Enums\TokenScope;
 use App\Models\Mirror;
@@ -95,7 +96,7 @@ class MirrorController extends ApiController
      * Delete a mirror. Its packages are kept unless `delete_packages` is set,
      * which also requires the `delete:packages` scope.
      */
-    public function destroy(Request $request, Organization $organization, Mirror $mirror): Response
+    public function destroy(Request $request, Organization $organization, Mirror $mirror, HasHiddenPackagesAction $hasHiddenPackagesAction): Response
     {
         $this->authorize('viewSettings', $organization);
         $this->ensureBelongsToOrganization($organization, $mirror);
@@ -117,6 +118,12 @@ class MirrorController extends ApiController
             );
 
             $this->authorize('deleteRepository', $organization);
+
+            abort_if(
+                $hasHiddenPackagesAction->handle($this->accessToken($request), $organization, $mirror->packages()),
+                403,
+                "This mirror has packages you can't access, so they can't be deleted. Remove the mirror and keep its packages instead.",
+            );
         }
 
         $this->recordActivity->handle(

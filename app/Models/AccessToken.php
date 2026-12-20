@@ -56,6 +56,14 @@ class AccessToken extends Model
 
     protected $guarded = ['uuid'];
 
+    /**
+     * Whether the token's user is read-only per organization uuid, looked up
+     * once per token instance.
+     *
+     * @var array<string, bool>
+     */
+    protected array $readOnlyInOrganizations = [];
+
     protected $hidden = [
         'token_hash',
     ];
@@ -161,11 +169,13 @@ class AccessToken extends Model
             return false;
         }
 
-        /** @var User|null $member */
-        $member = $organization->members()->where('user_uuid', $this->user_uuid)->first();
-        $pivot = $member?->pivot;
+        return $this->readOnlyInOrganizations[$organization->uuid] ??= (function () use ($organization): bool {
+            /** @var User|null $member */
+            $member = $organization->members()->where('user_uuid', $this->user_uuid)->first();
+            $pivot = $member?->pivot;
 
-        return $pivot instanceof OrganizationUserPivot && $pivot->role->isReadOnly();
+            return $pivot instanceof OrganizationUserPivot && $pivot->role->isReadOnly();
+        })();
     }
 
     /**

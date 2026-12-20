@@ -142,7 +142,8 @@ it('reports organization settings changed through the REST API with the token as
 it('does not report unrelated organization changes', function () {
     Event::fake([SecurityEventOccurred::class]);
 
-    $this->organization->update(['trial_ends_at' => now()->addWeek()]);
+    $this->travel(1)->minute();
+    $this->organization->touch();
 
     expect(securityEvents(SecurityEventType::OrganizationSettingsChanged))->toBeEmpty();
 });

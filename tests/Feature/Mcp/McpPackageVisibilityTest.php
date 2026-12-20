@@ -14,6 +14,7 @@ use App\Models\Repository;
 use App\Models\SecurityAdvisory;
 use App\Models\SecurityAdvisoryMatch;
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\Fluent\AssertableJson;
 use Tests\Fakes\FakePackageAccessResolver;
 
@@ -82,4 +83,27 @@ it('counts only visible packages of organizations', function () {
         ->assertStructuredContent(fn (AssertableJson $json) => $json
             ->where('organizations.0.packages_count', 1)
             ->etc());
+});
+
+it('counts visible packages of several organizations in one query', function () {
+    foreach (['beta', 'gamma'] as $slug) {
+        $organization = Organization::factory()->create(['slug' => $slug, 'name' => ucfirst($slug)]);
+        joinOrganization($organization, $this->user);
+        Package::factory()->count(2)->forOrganization($organization)->create();
+        Package::factory()->forOrganization($organization)->create(['name' => "{$slug}/hidden"]);
+        $this->fakePackageAccessResolver->hiddenPackageNames[] = "{$slug}/hidden";
+    }
+
+    DB::enableQueryLog();
+
+    PricoreServer::actingAs($this->user)
+        ->tool(ListOrganizationsTool::class)
+        ->assertOk()
+        ->assertStructuredContent(fn (AssertableJson $json) => $json
+            ->where('organizations', fn ($organizations) => collect($organizations)->pluck('packages_count', 'slug')->sortKeys()->all() == ['acme' => 1, 'beta' => 2, 'gamma' => 2])
+            ->etc());
+
+    $packageQueries = collect(DB::getQueryLog())->filter(fn (array $query) => str_contains($query['query'], 'from "packages"'));
+
+    expect($packageQueries)->toHaveCount(1);
 });

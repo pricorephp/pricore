@@ -36,3 +36,20 @@ it('shares the first badge a resolver returns for each organization', function (
         ->get('/organizations/first')
         ->assertInertia(fn (Assert $page) => expect(sharedOrganizationBadges($page))->toBe(['first' => 'Beta', 'second' => 'Fallback']));
 });
+
+it('does not resolve badges for responses that are not pages', function () {
+    $resolved = 0;
+    app(OrganizationBadges::class)->add(function () use (&$resolved) {
+        $resolved++;
+
+        return null;
+    });
+
+    $this->actingAs($this->user)->get('/')->assertRedirect('/organizations/first');
+
+    expect($resolved)->toBe(0);
+
+    $this->actingAs($this->user)->get('/organizations/first')->assertOk();
+
+    expect($resolved)->toBe(2);
+});

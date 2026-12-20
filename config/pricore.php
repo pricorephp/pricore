@@ -55,7 +55,7 @@ return [
     'registration' => [
         'title' => null,
         'description' => null,
-        // Short selling points listed above the form.
+        // Short points listed above the form.
         'highlights' => [],
         // Where the logo links to.
         'home_url' => null,

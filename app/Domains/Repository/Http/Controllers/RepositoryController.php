@@ -8,6 +8,7 @@ use App\Domains\Organization\Contracts\Data\GitCredentialData;
 use App\Domains\Organization\Contracts\Data\OrganizationData;
 use App\Domains\Organization\Contracts\Data\OrganizationSshKeyData;
 use App\Domains\Package\Actions\BuildVisiblePackagesConstraintAction;
+use App\Domains\Package\Actions\HasHiddenPackagesAction;
 use App\Domains\Package\Contracts\Data\PackageData;
 use App\Domains\Package\Contracts\Interfaces\PackageAccessResolverInterface;
 use App\Domains\Repository\Actions\BulkCreateRepositoriesAction;
@@ -230,7 +231,7 @@ class RepositoryController extends Controller
             ->with('status', $message);
     }
 
-    public function destroy(Request $request, Organization $organization, Repository $repository): RedirectResponse
+    public function destroy(Request $request, Organization $organization, Repository $repository, HasHiddenPackagesAction $hasHiddenPackagesAction): RedirectResponse
     {
         if ($repository->organization_uuid !== $organization->uuid) {
             abort(404);
@@ -238,6 +239,10 @@ class RepositoryController extends Controller
 
         if (! $request->user()?->can('deleteRepository', $organization)) {
             abort(403);
+        }
+
+        if ($hasHiddenPackagesAction->handle($request->user(), $organization, $repository->packages())) {
+            return back()->with('error', "This repository has packages you can't access, so it can't be deleted.");
         }
 
         $this->recordActivity->handle(

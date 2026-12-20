@@ -9,6 +9,7 @@ use App\Models\ActivityLog;
 use App\Models\Mirror;
 use App\Models\Organization;
 use App\Models\Package;
+use App\Models\PackageDownload;
 use App\Models\PackageVersion;
 use App\Models\Repository;
 use App\Models\SecurityAdvisory;
@@ -154,6 +155,19 @@ it('shows only visible packages on the organization dashboard', function () {
                 ->where('securityStats.totalVulnerabilities', 0)));
 });
 
+it('counts only downloads of visible and deleted packages on the organization dashboard', function () {
+    PackageDownload::factory()->count(3)->forOrganization($this->organization)->forPackage($this->visible)->create();
+    PackageDownload::factory()->count(5)->forOrganization($this->organization)->forPackage($this->hidden)->create();
+    PackageDownload::factory()->count(2)->forOrganization($this->organization)->create();
+
+    actingAs($this->user)
+        ->get('/organizations/acme')
+        ->assertOk()
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('stats.totalDownloads', 5)
+            ->where('stats.dailyDownloads', fn ($dailyDownloads) => collect($dailyDownloads)->sum('downloads') === 5));
+});
+
 it('leaves hidden packages out of the security overview', function () {
     foreach ([$this->visible, $this->hidden] as $package) {
         $version = PackageVersion::factory()->forPackage($package)->create(['version' => '1.0.0', 'normalized_version' => '1.0.0.0']);
@@ -199,4 +213,33 @@ it('lists and counts only visible packages on mirror settings pages', function (
         ->assertInertia(fn (AssertableInertia $page) => $page
             ->where('mirror.packagesCount', 1)
             ->where('packages', fn ($packages) => visibilityTestNames($packages->all()) === ['vendor/visible']));
+});
+
+it('refuses to delete a repository with packages hidden from the user', function () {
+    actingAs($this->user)
+        ->from("/organizations/acme/repositories/{$this->repository->uuid}")
+        ->delete("/organizations/acme/repositories/{$this->repository->uuid}")
+        ->assertRedirect("/organizations/acme/repositories/{$this->repository->uuid}")
+        ->assertSessionHas('error', "This repository has packages you can't access, so it can't be deleted.");
+
+    expect($this->repository->fresh())->not->toBeNull()
+        ->and($this->hidden->fresh())->not->toBeNull();
+});
+
+it('refuses to delete the packages of a mirror when some are hidden from the user', function () {
+    actingAs($this->user)
+        ->from('/organizations/acme/settings/mirrors')
+        ->delete("/organizations/acme/settings/mirrors/{$this->mirror->uuid}", ['delete_packages' => true])
+        ->assertRedirect('/organizations/acme/settings/mirrors')
+        ->assertSessionHas('error');
+
+    expect($this->mirror->fresh())->not->toBeNull()
+        ->and($this->hiddenMirrored->fresh())->not->toBeNull();
+
+    actingAs($this->user)
+        ->delete("/organizations/acme/settings/mirrors/{$this->mirror->uuid}")
+        ->assertRedirect('/organizations/acme/settings/mirrors');
+
+    expect($this->mirror->fresh())->toBeNull()
+        ->and($this->hiddenMirrored->fresh())->not->toBeNull();
 });

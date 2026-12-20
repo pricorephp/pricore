@@ -79,8 +79,10 @@ class MetadataController extends Controller
             ->first();
 
         // Requests without a token, allowed by anonymous access, only see what
-        // is already there: importing from a mirror would let anyone grow it
-        if (! $package && $accessToken) {
+        // is already there: importing from a mirror would let anyone grow it.
+        // A package that exists but is hidden skips the mirrors, which would
+        // only hand it back, and is answered like a missing one.
+        if (! $package && $accessToken && ! $organization->packages()->where('name', $packageName)->exists()) {
             try {
                 $package = $this->resolveOnDemandMirrorPackageAction->handle($organization, $packageName);
             } catch (MirrorSyncException) {
@@ -89,7 +91,7 @@ class MetadataController extends Controller
                 return response()->json(['error' => 'The package is still being loaded, try again shortly'], 503);
             }
 
-            // The mirror also returns packages that already exist, hidden ones included
+            // A package imported meanwhile may be hidden from this token
             if ($package && ! $this->packageAccessResolver->canAccess($accessToken, $package)) {
                 $package = null;
             }

@@ -51,23 +51,15 @@ class HandleInertiaRequests extends Middleware
     public function share(Request $request): array
     {
         $user = $request->user();
-        $organizationBadges = app(OrganizationBadges::class);
 
         return [
             ...parent::share($request),
             'name' => config('app.name'),
             'version' => config('app.version'),
-            'auth' => new AuthData(
+            // Resolved only for page responses, not for redirects and the like.
+            'auth' => fn () => new AuthData(
                 user: $user ? UserData::fromModel($user) : null,
-                organizations: $user
-                    ? $user->organizations()->get()->map(function ($org) use ($user, $organizationBadges) {
-                        $data = OrganizationData::fromModel($org);
-                        $data->permissions = OrganizationPermissionsData::fromUserAndOrganization($user, $org);
-                        $data->badge = $organizationBadges->for($org, $user);
-
-                        return $data;
-                    })->all()
-                    : [],
+                organizations: $user ? $this->organizationsData($user) : [],
             ),
             'recentlyVisited' => fn () => $this->recentlyVisitedData($request),
             'organizationSettingsNavigation' => fn () => $this->organizationSettingsNavigation($request),
@@ -81,6 +73,22 @@ class HandleInertiaRequests extends Middleware
                 error: $request->session()->get('error'),
             ),
         ];
+    }
+
+    /**
+     * @return array<int, OrganizationData>
+     */
+    private function organizationsData(User $user): array
+    {
+        $organizationBadges = app(OrganizationBadges::class);
+
+        return $user->organizations()->get()->map(function (Organization $organization) use ($user, $organizationBadges) {
+            $data = OrganizationData::fromModel($organization);
+            $data->permissions = OrganizationPermissionsData::fromUserAndOrganization($user, $organization);
+            $data->badge = $organizationBadges->for($organization, $user);
+
+            return $data;
+        })->all();
     }
 
     /**
