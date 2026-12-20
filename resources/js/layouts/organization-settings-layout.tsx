@@ -135,6 +135,10 @@ function SettingsContent({ children }: PropsWithChildren) {
         return null;
     }
 
+    const hasBadges = sidebarNavGroups.some((group) =>
+        group.items.some((item) => item.badge),
+    );
+
     return (
         <div className="mx-auto w-full max-w-7xl min-w-0 space-y-6 p-6">
             <div>
@@ -149,17 +153,25 @@ function SettingsContent({ children }: PropsWithChildren) {
             <Separator />
 
             <div className="flex flex-col space-y-8 lg:flex-row lg:space-y-0 lg:space-x-12">
-                <aside className="w-full shrink-0 lg:w-48">
+                <aside
+                    className={cn(
+                        'w-full shrink-0',
+                        hasBadges ? 'lg:w-56' : 'lg:w-48',
+                    )}
+                >
                     <nav className="flex flex-col space-y-6">
                         {sidebarNavGroups.map((group) => (
                             <div key={group.label}>
                                 <p className="mb-1 px-3 text-xs font-medium tracking-wide text-muted-foreground uppercase">
                                     {group.label}
                                 </p>
-                                <div className="flex space-x-2 lg:flex-col lg:space-y-1 lg:space-x-0">
+                                <div className="flex flex-wrap gap-1 lg:flex-col lg:flex-nowrap">
                                     {group.items.map((item) => {
                                         const isActive =
-                                            currentPath === item.href;
+                                            currentPath === item.href ||
+                                            currentPath.startsWith(
+                                                `${item.href}/`,
+                                            );
                                         return (
                                             <Button
                                                 key={item.href}
@@ -167,7 +179,7 @@ function SettingsContent({ children }: PropsWithChildren) {
                                                 variant="ghost"
                                                 asChild
                                                 className={cn(
-                                                    'w-full justify-start',
+                                                    'justify-start lg:w-full',
                                                     {
                                                         'bg-muted': isActive,
                                                     },
