@@ -44,7 +44,7 @@ test('users can not sign in with an invalid passkey signature', function () {
 
     $this->postJson(route('passkey.login'), ['credential' => $credential])
         ->assertUnprocessable()
-        ->assertJsonValidationErrors(['credential' => 'This passkey could not be verified.']);
+        ->assertJsonValidationErrors(['credential' => 'Unable to verify passkey. Please try again.']);
 
     $this->assertGuest();
 });
