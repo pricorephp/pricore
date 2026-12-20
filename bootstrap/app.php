@@ -80,6 +80,7 @@ return Application::configure(basePath: dirname(__DIR__))
         __DIR__.'/../app/Domains/Token/Commands',
         __DIR__.'/../app/Domains/Mirror/Commands',
         __DIR__.'/../app/Domains/Security/Commands',
+        __DIR__.'/../app/Domains/Telemetry/Commands',
     ])
     ->withExceptions(function (Exceptions $exceptions): void {
         Integration::handles($exceptions);

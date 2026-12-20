@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Domains\Organization\Actions\CreateOrganizationAction;
 use App\Domains\Security\Actions\FetchAdvisoriesAction;
+use App\Domains\Telemetry\Actions\IsTelemetryEnabledAction;
 use App\Models\User;
 use Illuminate\Console\Command;
 
@@ -24,8 +25,11 @@ class InstallCommand extends Command
      */
     protected $description = 'Set up the first user and organization for Pricore';
 
-    public function handle(CreateOrganizationAction $createOrganizationAction, FetchAdvisoriesAction $fetchAdvisoriesAction): int
-    {
+    public function handle(
+        CreateOrganizationAction $createOrganizationAction,
+        FetchAdvisoriesAction $fetchAdvisoriesAction,
+        IsTelemetryEnabledAction $isTelemetryEnabledAction,
+    ): int {
         $this->renderLogo();
         $this->components->info('Let\'s set up your first user and organization.');
 
@@ -100,6 +104,13 @@ class InstallCommand extends Command
         $this->newLine();
 
         $this->components->info('Pricore has been set up successfully! You can now sign in at the URL above.');
+
+        if ($isTelemetryEnabledAction->handle()) {
+            $this->line('  Pricore sends an anonymous report once a day: its version, PHP version, database and enabled');
+            $this->line('  features, and rough counts of users, packages and downloads. No names, URLs or e-mail addresses.');
+            $this->line('  See <href=https://docs.pricore.dev/self-hosting/telemetry>https://docs.pricore.dev/self-hosting/telemetry</>, and set <options=bold>PRICORE_TELEMETRY=false</> to turn it off.');
+            $this->newLine();
+        }
 
         if (confirm('Would you like to sync security advisories?', default: true)) {
             $advisorySyncResultData = spin(

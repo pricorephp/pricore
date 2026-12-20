@@ -2,6 +2,7 @@
 
 use App\Domains\Composer\Actions\ResolveBaseUrlFirstServedAction;
 use App\Domains\Organization\Contracts\Enums\OrganizationRole;
+use App\Domains\Telemetry\Actions\IsTelemetryEnabledAction;
 use App\Domains\Token\Contracts\Enums\TokenScope;
 use App\Models\AccessToken;
 use App\Models\Organization;
@@ -162,4 +163,21 @@ function readTestZip(string $path): array
 function testZipFileNames(string $path): array
 {
     return array_keys(array_filter(readTestZip($path), fn (?string $contents) => $contents !== null));
+}
+
+/**
+ * Pretend Pricore Cloud is or isn't installed for telemetry. Defining the real
+ * provider class would leak into every later test in the process.
+ */
+function fakeTelemetryCloud(bool $installed): void
+{
+    app()->instance(IsTelemetryEnabledAction::class, new class($installed) extends IsTelemetryEnabledAction
+    {
+        public function __construct(private bool $installed) {}
+
+        protected function isCloud(): bool
+        {
+            return $this->installed;
+        }
+    });
 }

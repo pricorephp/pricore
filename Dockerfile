@@ -78,6 +78,7 @@ FROM dunglas/frankenphp:1-php${PHP_VERSION}-alpine AS application
 
 ARG APP_VERSION=dev
 ENV APP_VERSION=${APP_VERSION}
+ENV PRICORE_INSTALL_METHOD=docker
 
 # Install system dependencies and PHP extensions
 RUN apk add --no-cache \

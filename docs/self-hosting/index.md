@@ -10,7 +10,7 @@ Pricore is a Laravel application. A complete installation runs four processes:
 |---------|---------|---------|
 | Web server | FrankenPHP, or nginx with PHP-FPM | The web interface, the Composer API and webhooks |
 | Queue worker | `php artisan horizon` | Repository syncs, archive builds, mirror imports and security scans |
-| Scheduler | `php artisan schedule:run`, every minute | Mirror syncs, advisory updates and OAuth token cleanup |
+| Scheduler | `php artisan schedule:run`, every minute | Mirror syncs, advisory updates, OAuth token cleanup and the [telemetry](/self-hosting/telemetry) report |
 | Reverb (optional) | `php artisan reverb:start` | Live sync status in the browser |
 
 They share a database (SQLite, MySQL or PostgreSQL), Redis, and the storage directory or S3 bucket that holds the package archives.
@@ -32,6 +32,7 @@ Either way, create the first account with `php artisan pricore:install`. Sign-up
 - Make Pricore reachable from your Git provider, or webhooks won't arrive.
 - Configure [mail](/getting-started/configuration#mail), so invitations and notifications are delivered.
 - Set `HORIZON_ALLOWED_EMAILS` to reach the queue dashboard at `/horizon`.
+- Decide on [telemetry](/self-hosting/telemetry). Pricore sends an anonymous daily report; set `PRICORE_TELEMETRY=false` to turn it off.
 
 ## Backups
 
