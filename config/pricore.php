@@ -2,6 +2,12 @@
 
 return [
 
+    'composer' => [
+        // Lets organization admins allow installing their packages without a
+        // token. Hosted installs can turn the option off.
+        'anonymous_access_enabled' => (bool) env('COMPOSER_ANONYMOUS_ACCESS_ENABLED', true),
+    ],
+
     'mirrors' => [
         // Mirrors that import packages when Composer first asks for them, as
         // needed for Packagist. Hosted installs can turn them off.

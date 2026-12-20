@@ -22,6 +22,7 @@ use App\Domains\Security\Http\Controllers\ScanSecurityController;
 use App\Domains\Security\Http\Controllers\SecurityOverviewController;
 use App\Domains\Security\Http\Controllers\SecuritySettingsController;
 use App\Domains\Token\Http\Controllers\TokenController;
+use App\Domains\Token\Http\Controllers\UpdateAnonymousAccessController;
 use App\Http\Controllers\AcceptInvitationController;
 use App\Http\Controllers\Auth\GitHubAuthController;
 use App\Http\Controllers\Auth\GitLabAuthController;
@@ -96,6 +97,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::post('tokens', [TokenController::class, 'store'])->name('tokens.store');
             Route::patch('tokens/{token}', [TokenController::class, 'update'])->name('tokens.update');
             Route::delete('tokens/{token}', [TokenController::class, 'destroy'])->name('tokens.destroy');
+            Route::patch('anonymous-access', UpdateAnonymousAccessController::class)->name('anonymous-access.update');
 
             Route::get('ssh-keys', [SshKeyController::class, 'index'])->name('ssh-keys');
             Route::post('ssh-keys', [SshKeyController::class, 'store'])->name('ssh-keys.store');

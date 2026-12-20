@@ -28,6 +28,8 @@ enum ActivityType: string
     case MirrorSynced = 'mirror.synced';
     case MirrorSyncFailed = 'mirror.sync_failed';
     case VulnerabilitiesDetected = 'security.vulnerabilities_detected';
+    case AnonymousAccessEnabled = 'settings.anonymous_access_enabled';
+    case AnonymousAccessDisabled = 'settings.anonymous_access_disabled';
 
     public function label(): string
     {
@@ -53,6 +55,8 @@ enum ActivityType: string
             self::MirrorSynced => 'Mirror synced',
             self::MirrorSyncFailed => 'Mirror sync failed',
             self::VulnerabilitiesDetected => 'Vulnerabilities detected',
+            self::AnonymousAccessEnabled => 'Anonymous access enabled',
+            self::AnonymousAccessDisabled => 'Anonymous access disabled',
         };
     }
 
@@ -80,6 +84,8 @@ enum ActivityType: string
             self::MirrorSynced => 'refresh-cw',
             self::MirrorSyncFailed => 'alert-circle',
             self::VulnerabilitiesDetected => 'shield-alert',
+            self::AnonymousAccessEnabled => 'globe',
+            self::AnonymousAccessDisabled => 'lock',
         };
     }
 
@@ -90,7 +96,7 @@ enum ActivityType: string
             self::PackageCreated, self::PackageRemoved, self::PackageVersionUploaded => 'package',
             self::MemberAdded, self::MemberRemoved, self::MemberRoleChanged, self::InvitationSent => 'member',
             self::TokenCreated, self::TokenUpdated, self::TokenRevoked => 'token',
-            self::SshKeyGenerated, self::SshKeyDeleted => 'settings',
+            self::SshKeyGenerated, self::SshKeyDeleted, self::AnonymousAccessEnabled, self::AnonymousAccessDisabled => 'settings',
             self::MirrorAdded, self::MirrorRemoved, self::MirrorSynced, self::MirrorSyncFailed => 'mirror',
             self::VulnerabilitiesDetected => 'security',
         };

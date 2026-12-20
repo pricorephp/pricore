@@ -42,6 +42,7 @@ class TokenController extends Controller
         return Inertia::render('organizations/settings/tokens', [
             'organization' => OrganizationData::fromModel($organization),
             'tokens' => $tokens,
+            'anonymousAccessAvailable' => Organization::anonymousAccessAvailable(),
         ]);
     }
 
@@ -66,6 +67,7 @@ class TokenController extends Controller
         return Inertia::render('organizations/settings/tokens', [
             'organization' => OrganizationData::fromModel($organization),
             'tokens' => $tokens,
+            'anonymousAccessAvailable' => Organization::anonymousAccessAvailable(),
             'tokenCreated' => $result,
         ]);
     }

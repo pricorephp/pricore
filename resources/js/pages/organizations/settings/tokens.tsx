@@ -3,15 +3,20 @@ import {
     store,
     update,
 } from '@/actions/App/Domains/Token/Http/Controllers/TokenController';
+import UpdateAnonymousAccessController from '@/actions/App/Domains/Token/Http/Controllers/UpdateAnonymousAccessController';
 import { CopyButton } from '@/components/copy-button';
 import CreateTokenDialog from '@/components/create-token-dialog';
 import EditTokenDialog from '@/components/edit-token-dialog';
+import EnableAnonymousAccessDialog from '@/components/enable-anonymous-access-dialog';
 import InfoBox from '@/components/info-box';
 import RevokeTokenDialog from '@/components/revoke-token-dialog';
 import TokenCreatedDialog from '@/components/token-created-dialog';
 import TokenList from '@/components/token-list';
 import { Button } from '@/components/ui/button';
+import { Label } from '@/components/ui/label';
+import { Switch } from '@/components/ui/switch';
 import { withOrganizationSettingsLayout } from '@/layouts/organization-settings-layout';
+import { router } from '@inertiajs/react';
 import { Plus } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
@@ -24,12 +29,14 @@ interface TokensPageProps {
     organization: OrganizationData;
     tokens: AccessTokenData[];
     tokenCreated?: TokenCreatedData;
+    anonymousAccessAvailable: boolean;
 }
 
 export default function Tokens({
     organization,
     tokens,
     tokenCreated,
+    anonymousAccessAvailable,
 }: TokensPageProps) {
     const [createDialogOpen, setCreateDialogOpen] = useState(false);
     const [revokeDialogOpen, setRevokeDialogOpen] = useState(false);
@@ -37,6 +44,8 @@ export default function Tokens({
     const [editingToken, setEditingToken] = useState<AccessTokenData | null>(
         null,
     );
+    const [anonymousAccessDialogOpen, setAnonymousAccessDialogOpen] =
+        useState(false);
     const [tokenCreatedDialogOpen, setTokenCreatedDialogOpen] =
         useState(!!tokenCreated);
     const [selectedToken, setSelectedToken] = useState<{
@@ -79,6 +88,24 @@ export default function Tokens({
         setEditDialogOpen(true);
     };
 
+    const anonymousAccessUrl = UpdateAnonymousAccessController.url(
+        organization.slug,
+    );
+
+    const handleAnonymousAccessToggle = (enabled: boolean) => {
+        if (enabled) {
+            setAnonymousAccessDialogOpen(true);
+
+            return;
+        }
+
+        router.patch(
+            anonymousAccessUrl,
+            { anonymous_access_enabled: false },
+            { preserveScroll: true },
+        );
+    };
+
     const composerRepoCommand = `composer config repositories.${organization.slug} composer ${organization.composerRepositoryUrl}`;
 
     return (
@@ -111,6 +138,26 @@ export default function Tokens({
                     </code>
                     <CopyButton text={composerRepoCommand} />
                 </div>
+
+                {anonymousAccessAvailable && (
+                    <div className="flex items-center justify-between gap-4 border-t pt-4">
+                        <div className="space-y-0.5">
+                            <Label htmlFor="anonymous-access">
+                                Anonymous access
+                            </Label>
+                            <p className="text-sm text-muted-foreground">
+                                {organization.anonymousAccessEnabled
+                                    ? 'Anyone who can reach this registry can install these packages without a token. Publishing still requires one.'
+                                    : 'Let Composer install these packages without a token. Publishing still requires one.'}
+                            </p>
+                        </div>
+                        <Switch
+                            id="anonymous-access"
+                            checked={organization.anonymousAccessEnabled}
+                            onCheckedChange={handleAnonymousAccessToggle}
+                        />
+                    </div>
+                )}
             </div>
 
             <div className="rounded-lg border bg-card px-4 py-2">
@@ -132,6 +179,13 @@ export default function Tokens({
                 isOrganizationToken
                 isOpen={createDialogOpen}
                 onClose={() => setCreateDialogOpen(false)}
+            />
+
+            <EnableAnonymousAccessDialog
+                organizationName={organization.name}
+                updateUrl={anonymousAccessUrl}
+                isOpen={anonymousAccessDialogOpen}
+                onClose={() => setAnonymousAccessDialogOpen(false)}
             />
 
             {editingToken && (

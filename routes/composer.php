@@ -9,7 +9,7 @@ use App\Http\Controllers\Composer\SecurityAdvisoryApiController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('{organization:slug}')
-    ->middleware('composer.token')
+    ->middleware('composer.token:allow-anonymous')
     ->group(function () {
         // Root packages.json - returns metadata-url template
         Route::get('packages.json', [PackageController::class, 'index'])
@@ -34,12 +34,16 @@ Route::prefix('{organization:slug}')
         Route::post('notify-batch', NotifyBatchController::class)
             ->name('composer.notify-batch');
 
-        // Publish a version of an uploaded package (requires a token that can publish)
-        Route::post('api/packages/upload', ArtifactUploadController::class)
-            ->middleware(['json', 'composer.publish', 'throttle:artifact-uploads'])
-            ->name('composer.packages.upload');
-
         // Security advisories endpoint (Composer audit support)
         Route::post('api/security-advisories', [SecurityAdvisoryApiController::class, 'index'])
             ->name('composer.security-advisories');
+    });
+
+// Publishing always requires a token, even when anonymous access is allowed
+Route::prefix('{organization:slug}')
+    ->middleware('composer.token')
+    ->group(function () {
+        Route::post('api/packages/upload', ArtifactUploadController::class)
+            ->middleware(['json', 'composer.publish', 'throttle:artifact-uploads'])
+            ->name('composer.packages.upload');
     });
