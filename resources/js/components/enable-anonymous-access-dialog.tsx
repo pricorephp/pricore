@@ -82,10 +82,8 @@ export default function EnableAnonymousAccessDialog({
         <Dialog open={isOpen} onOpenChange={onClose}>
             <DialogContent className="gap-5">
                 <DialogHeader className="items-center sm:items-start">
-                    <div className="mb-1 rounded-full border bg-card p-0.5 shadow-xs">
-                        <div className="flex size-9 items-center justify-center rounded-full border bg-muted">
-                            <Globe className="size-4.5 text-foreground" />
-                        </div>
+                    <div className="mb-1 flex size-10 items-center justify-center rounded-full bg-muted">
+                        <Globe className="size-5 text-foreground" />
                     </div>
                     <DialogTitle>Allow anonymous access?</DialogTitle>
                     <DialogDescription>
