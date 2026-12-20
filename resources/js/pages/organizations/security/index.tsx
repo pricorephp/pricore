@@ -244,7 +244,11 @@ export default function SecurityIndex({
                     <div className="flex items-center justify-between">
                         <HeadingSmall
                             title="Affected Packages"
-                            description={`${stats.affectedPackages} package${stats.affectedPackages === 1 ? '' : 's'} with vulnerabilities in latest or dev version`}
+                            description={
+                                filters.severity || filters.source
+                                    ? `Showing ${packages.length} of ${stats.affectedPackages} package${stats.affectedPackages === 1 ? '' : 's'} with vulnerabilities in latest or dev version`
+                                    : `${stats.affectedPackages} package${stats.affectedPackages === 1 ? '' : 's'} with vulnerabilities in latest or dev version`
+                            }
                         />
                         <div className="flex items-center gap-2">
                             {hasMirrors && (
