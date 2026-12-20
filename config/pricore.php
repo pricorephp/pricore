@@ -45,4 +45,12 @@ return [
         'rate_limit_per_minute' => (int) env('MCP_RATE_LIMIT', 120),
     ],
 
+    // An anonymous daily report of instance-level facts and bucketed counts.
+    // See docs/self-hosting/telemetry.md for what it contains.
+    'telemetry' => [
+        'enabled' => (bool) env('PRICORE_TELEMETRY', true),
+        'endpoint' => env('PRICORE_TELEMETRY_URL', 'https://telemetry.pricore.dev/v1/report'),
+        'install_method' => env('PRICORE_INSTALL_METHOD', 'source'),
+    ],
+
 ];

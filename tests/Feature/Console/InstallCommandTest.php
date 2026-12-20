@@ -120,3 +120,25 @@ it('hashes the user password', function () {
     expect($user->password)->not->toBe('password123');
     expect(password_verify('password123', $user->password))->toBeTrue();
 });
+
+it('explains telemetry and how to turn it off', function (bool $enabled) {
+    config(['pricore.telemetry.enabled' => $enabled]);
+    fakeTelemetryCloud(false);
+
+    $command = $this->artisan('pricore:install')
+        ->expectsQuestion('Your Name', 'John Doe')
+        ->expectsQuestion('Email', 'john@example.com')
+        ->expectsQuestion('Password', 'password123')
+        ->expectsQuestion('Confirm Password', 'password123')
+        ->expectsQuestion('Organization name', 'My Organization')
+        ->expectsConfirmation('Would you like to sync security advisories?', 'no');
+
+    $enabled
+        ? $command->expectsOutputToContain('PRICORE_TELEMETRY=false')
+        : $command->doesntExpectOutputToContain('PRICORE_TELEMETRY=false');
+
+    $command->assertSuccessful();
+})->with([
+    'telemetry on' => true,
+    'telemetry off' => false,
+]);

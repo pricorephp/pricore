@@ -48,6 +48,7 @@ export default defineConfig({
             { text: 'Overview', link: '/self-hosting/' },
             { text: 'Docker', link: '/self-hosting/docker' },
             { text: 'Requirements', link: '/self-hosting/requirements' },
+            { text: 'Telemetry', link: '/self-hosting/telemetry' },
           ],
         },
         {

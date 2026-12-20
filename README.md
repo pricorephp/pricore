@@ -74,6 +74,10 @@ docker compose exec app php artisan pricore:install
 
 For manual installation, configuration, and production deployment guides, see the [documentation](https://docs.pricore.dev).
 
+## Telemetry
+
+Self-hosted Pricore sends an anonymous report once a day: the Pricore and PHP versions, the database and enabled features, and rough counts such as "11-25 packages". It never contains package names, URLs, e-mail addresses or tokens. Run `php artisan pricore:telemetry` to see exactly what is sent, and set `PRICORE_TELEMETRY=false` to turn it off. See [Telemetry](https://docs.pricore.dev/self-hosting/telemetry) for details.
+
 ## Contributing
 
 We welcome contributions! See [CONTRIBUTING.md](CONTRIBUTING.md) for development setup, guidelines, and how to get started.

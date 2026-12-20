@@ -20,6 +20,7 @@ services:
       - CACHE_STORE=redis
       - SESSION_DRIVER=redis
       - QUEUE_CONNECTION=redis
+      - PRICORE_TELEMETRY=${PRICORE_TELEMETRY:-true}
       - BROADCAST_CONNECTION=${BROADCAST_CONNECTION:-reverb}
       - REVERB_APP_ID=${REVERB_APP_ID:-pricore-local}
       - REVERB_APP_KEY=${REVERB_APP_KEY:-pricore-key}
@@ -60,6 +61,7 @@ services:
       - REDIS_PORT=6379
       - CACHE_STORE=redis
       - QUEUE_CONNECTION=redis
+      - PRICORE_TELEMETRY=${PRICORE_TELEMETRY:-true}
       - BROADCAST_CONNECTION=${BROADCAST_CONNECTION:-reverb}
       - REVERB_APP_ID=${REVERB_APP_ID:-pricore-local}
       - REVERB_APP_KEY=${REVERB_APP_KEY:-pricore-key}
@@ -98,6 +100,7 @@ services:
       - REDIS_PORT=6379
       - CACHE_STORE=redis
       - QUEUE_CONNECTION=redis
+      - PRICORE_TELEMETRY=${PRICORE_TELEMETRY:-true}
     networks:
       - pricore-network
     depends_on:
