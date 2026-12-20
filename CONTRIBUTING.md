@@ -58,7 +58,8 @@ frontend, so the tests pass without the Vite dev server. `composer run dev`
 then serves it on the printed URL. Run `bin/worktree-setup --force` to start over
 with a fresh `.env` and database.
 
-Claude Code sessions run this setup automatically when they start in a worktree.
+Claude Code sessions run this setup automatically when they start in a worktree,
+and show a warning when it fails; the output is in `storage/logs/worktree-setup.log`.
 
 ### Code Quality
 
