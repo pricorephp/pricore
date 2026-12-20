@@ -36,16 +36,17 @@ function Consequence({
     children: React.ReactNode;
 }) {
     return (
-        <li className="flex gap-3">
-            <Icon
-                className={cn(
-                    'mt-0.5 size-4 shrink-0',
-                    emphasis ? 'text-foreground' : 'text-muted-foreground',
-                )}
-            />
+        <li className="flex gap-3 leading-relaxed">
+            <span className="flex h-[1lh] shrink-0 items-center">
+                <Icon
+                    className={cn(
+                        'size-4',
+                        emphasis ? 'text-foreground' : 'text-muted-foreground',
+                    )}
+                />
+            </span>
             <span
                 className={cn(
-                    'leading-relaxed',
                     emphasis
                         ? 'font-medium text-foreground'
                         : 'text-muted-foreground',
