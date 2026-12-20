@@ -21,6 +21,14 @@ use Illuminate\Support\Facades\DB;
  */
 class BuildTelemetryReportAction
 {
+    /**
+     * Connection and disk names are chosen by the installation and may identify
+     * it, so only Laravel's own driver names are reported.
+     */
+    private const array QUEUE_DRIVERS = ['sync', 'database', 'beanstalkd', 'sqs', 'redis', 'null', 'deferred', 'background', 'failover'];
+
+    private const array DISK_DRIVERS = ['local', 's3', 'ftp', 'sftp', 'scoped'];
+
     public function __construct(
         protected ResolveInstanceIdAction $resolveInstanceIdAction,
     ) {}
@@ -34,10 +42,10 @@ class BuildTelemetryReportAction
             phpVersion: PHP_MAJOR_VERSION.'.'.PHP_MINOR_VERSION,
             installMethod: config('pricore.telemetry.install_method') === 'docker' ? 'docker' : 'source',
             os: strtolower(PHP_OS_FAMILY),
-            arch: $this->slug(php_uname('m'), '/[^a-z0-9_]/', 16),
+            arch: $this->arch(),
             database: DB::connection()->getDriverName(),
-            queue: $this->slug(config('queue.default'), '/[^a-z0-9_-]/', 32),
-            distDisk: $this->slug(config('pricore.dist.disk'), '/[^a-z0-9_-]/', 32),
+            queue: $this->knownDriver(config('queue.connections.'.config('queue.default').'.driver'), self::QUEUE_DRIVERS),
+            distDisk: $this->knownDriver(config('filesystems.disks.'.config('pricore.dist.disk').'.driver'), self::DISK_DRIVERS),
             features: [
                 'dist' => (bool) config('pricore.dist.enabled'),
                 'mcp' => (bool) config('pricore.mcp.enabled'),
@@ -92,10 +100,18 @@ class BuildTelemetryReportAction
         ];
     }
 
-    private function slug(mixed $value, string $disallowed, int $maxLength): string
+    private function arch(): string
     {
-        $slug = substr(preg_replace($disallowed, '', strtolower((string) $value)) ?? '', 0, $maxLength);
+        $arch = substr(preg_replace('/[^a-z0-9_]/', '', strtolower(php_uname('m'))) ?? '', 0, 16);
 
-        return $slug !== '' ? $slug : 'unknown';
+        return $arch !== '' ? $arch : 'unknown';
+    }
+
+    /**
+     * @param  array<int, string>  $drivers
+     */
+    private function knownDriver(mixed $driver, array $drivers): string
+    {
+        return in_array($driver, $drivers, true) ? $driver : 'unknown';
     }
 }

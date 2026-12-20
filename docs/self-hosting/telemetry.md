@@ -48,7 +48,7 @@ Pricore Cloud doesn't send reports.
 | `install_method` | `docker` for the official image, otherwise `source` |
 | `os`, `arch` | Operating system family and CPU architecture |
 | `database` | `sqlite`, `mysql`, `mariadb`, `pgsql` or `sqlsrv` |
-| `queue`, `dist_disk` | The queue driver and the disk archives are stored on |
+| `queue`, `dist_disk` | The queue driver, and the storage driver archives are kept on, such as `local` or `s3`. Names you configured them under are never sent, and drivers Laravel doesn't ship are reported as `unknown` |
 | `features` | Whether dist archives, the MCP server, Reverb, mail, GitHub and GitLab sign-in, and on-demand mirrors are enabled |
 | `counts` | Users, organizations, repositories per provider, packages per source, package versions, downloads in the last 30 days, and access tokens that haven't expired |
 

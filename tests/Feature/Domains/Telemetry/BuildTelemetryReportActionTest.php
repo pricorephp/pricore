@@ -214,6 +214,32 @@ it('reports the version, install method and features from the configuration', fu
         ->and($report['features']['reverb'])->toBeTrue();
 });
 
+it('reports the queue and disk drivers, not the names they are configured under', function () {
+    config([
+        'queue.default' => 'acme-secret-queue',
+        'queue.connections.acme-secret-queue' => ['driver' => 'redis'],
+        'pricore.dist.disk' => 'acme-secret-disk',
+        'filesystems.disks.acme-secret-disk' => ['driver' => 's3'],
+    ]);
+
+    $report = telemetryReport();
+
+    expect($report['queue'])->toBe('redis')
+        ->and($report['dist_disk'])->toBe('s3');
+});
+
+it('reports unknown for drivers Laravel does not ship', function () {
+    config([
+        'queue.connections.'.config('queue.default').'.driver' => 'acme-custom-queue',
+        'filesystems.disks.'.config('pricore.dist.disk').'.driver' => 'acme-custom-disk',
+    ]);
+
+    $report = telemetryReport();
+
+    expect($report['queue'])->toBe('unknown')
+        ->and($report['dist_disk'])->toBe('unknown');
+});
+
 it('reports dev when the version is unknown', function () {
     config(['app.version' => '']);
 
