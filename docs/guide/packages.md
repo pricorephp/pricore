@@ -26,7 +26,7 @@ The package page shows the README, requirements, download counts and [vulnerabil
 
 ## Installing packages
 
-Add the organization as a repository in your project and authenticate with an [access token](/guide/tokens):
+Add the organization as a repository in your project and authenticate with an [access token](/guide/tokens). With [anonymous access](/guide/tokens#anonymous-access) on, skip the second command:
 
 ```bash
 composer config repositories.acme composer https://pricore.example.com/acme

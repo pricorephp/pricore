@@ -30,7 +30,7 @@ Pricore reads registries that serve a `packages.json` in one of these forms:
 Add a mirror with **Registry URL** `https://repo.packagist.org` and **Packages** set to **On demand**. Pricore then serves every public package your projects use, alongside your private ones:
 
 - Once an organization has an on-demand mirror, its `packages.json` no longer lists its packages, so Composer asks Pricore for every dependency.
-- A package Pricore doesn't have yet is imported from the mirror on the first request. Names the mirror doesn't have either are remembered for 10 minutes.
+- A package Pricore doesn't have yet is imported from the mirror on the first request with a token. Requests without one, allowed by [anonymous access](/guide/tokens#anonymous-access), only get packages that were already imported. Names the mirror doesn't have either are remembered for 10 minutes.
 - A package is checked against upstream in the background when it is requested again after 5 minutes, and with every mirror sync.
 - With **Mirror dist archives** on, an archive is downloaded on its first install and served from Pricore after that.
 

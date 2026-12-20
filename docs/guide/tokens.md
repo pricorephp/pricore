@@ -67,7 +67,13 @@ composer install
 
 If your registry is already protected another way, such as a private network or a VPN, or your packages aren't confidential, you can let Composer install an organization's packages without a token. Admins and the owner turn it on with the **Anonymous access** switch under **Organization Settings** > **Access Tokens**.
 
-With anonymous access on, anyone who can reach Pricore can read the organization's package metadata and download its archives. Publishing new versions and the REST API still require a token. [On-demand mirrors](/guide/registry-mirrors#mirroring-packagist) only import new packages for requests with a token; without one, Composer gets the packages that were already imported. Tokens keep working: a valid token is still recorded as used, and a missing, expired or revoked one is no longer rejected.
+With anonymous access on, anyone who can reach Pricore can read the organization's package metadata and download its archives. Requests without a token are limited:
+
+- Publishing new versions and the REST API still require a token.
+- [On-demand mirrors](/guide/registry-mirrors#mirroring-packagist) don't import new packages for them; they get the packages that were already imported.
+- Download notifications count only the organization's own packages, and one IP address can send at most 60 per minute.
+
+Tokens keep working and are still recorded as used. An expired or revoked token is no longer rejected; the request is served as if it had no token.
 
 Self-hosters can remove the option for every organization with `COMPOSER_ANONYMOUS_ACCESS_ENABLED=false`. See [Configuration](/getting-started/configuration#application).
 

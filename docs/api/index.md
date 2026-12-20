@@ -73,7 +73,7 @@ See the [OpenAPI specification](/openapi.json) for request/response schemas of e
 
 ## Composer API Authentication
 
-The Composer API requires authentication via an access token that carries the `composer` scope. Two methods are supported:
+The Composer API requires authentication via an access token that carries the `composer` scope, unless the organization has [anonymous access](/guide/tokens#anonymous-access) on. Publishing always requires a token. Two methods are supported:
 
 ### HTTP Basic Auth
 
@@ -190,7 +190,9 @@ POST /{organization}/notify-batch
 
 **Response:** `204 No Content`
 
-Composer calls this endpoint automatically when the `notify-batch` URL is present in the root `packages.json`. Download counts are tracked per package version.
+Composer calls this endpoint automatically when the `notify-batch` URL is present in the root `packages.json`. Download counts are tracked per package version. A request holds at most 1000 downloads.
+
+Without a token, allowed by anonymous access, only the organization's own packages are counted, and one IP address can send 60 requests per minute to an organization before receiving `429 Too Many Requests`.
 
 ### Security Advisories
 
@@ -397,4 +399,5 @@ All errors return a consistent format:
 | `401` | Unauthorized — invalid or missing token |
 | `403` | Forbidden — token lacks access to this organization |
 | `404` | Not found |
+| `429` | Too many requests |
 | `500` | Server error |
