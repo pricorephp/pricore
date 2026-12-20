@@ -7,6 +7,7 @@ use App\Domains\Repository\Actions\CreateSyncLogAction;
 use App\Domains\Repository\Actions\FilterChangedRefsAction;
 use App\Domains\Repository\Actions\PruneEmptyRefsAction;
 use App\Domains\Repository\Actions\RemoveStaleVersionsAction;
+use App\Domains\Repository\Actions\RequestRepositorySyncAction;
 use App\Domains\Repository\Jobs\SyncRepositoryJob;
 use App\Models\Organization;
 use App\Models\Package;
@@ -15,7 +16,9 @@ use App\Models\Repository;
 use App\Models\User;
 use App\Models\UserGitCredential;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 
 beforeEach(function () {
@@ -25,7 +28,9 @@ beforeEach(function () {
     Http::fake([
         'api.github.com/repos/*/tags*' => function (Request $request) {
             // A push arriving after the refs were listed, while the job still runs
-            if ($this->requestWhileListingRefs) {
+            if ($this->requestWhileListingRefs instanceof Closure) {
+                ($this->requestWhileListingRefs)();
+            } elseif ($this->requestWhileListingRefs) {
                 $this->repository->newQuery()->whereKey($this->repository->uuid)->update(['sync_requested_at' => now()]);
             }
 
@@ -78,15 +83,27 @@ it('clears a request made before the refs were listed', function () {
     expect($this->repository->fresh()?->sync_requested_at)->toBeNull();
 });
 
-it('runs again for a request made after the refs were listed', function () {
+it('queues a sync requested while one runs, after the refs were listed', function () {
     ($this->syncUpToDate)();
-    $this->repository->update(['sync_requested_at' => now()]);
-    $this->requestWhileListingRefs = true;
+    config(['queue.default' => 'database']);
 
-    $job = ($this->runJob)((new SyncRepositoryJob($this->repository))->withFakeQueueInteractions());
+    $this->requestWhileListingRefs = fn () => app(RequestRepositorySyncAction::class)->handle($this->repository);
 
-    $job->assertReleased();
-    expect($this->repository->fresh()?->sync_requested_at)->not->toBeNull();
+    $queuedSyncs = fn (): int => DB::table('jobs')
+        ->pluck('payload')
+        ->filter(fn (string $payload) => json_decode($payload, true)['displayName'] === SyncRepositoryJob::class)
+        ->count();
+
+    SyncRepositoryJob::dispatch($this->repository);
+
+    // A sync requested while this one is queued is covered by it
+    SyncRepositoryJob::dispatch($this->repository);
+    expect($queuedSyncs())->toBe(1);
+
+    Artisan::call('queue:work', ['connection' => 'database', '--once' => true]);
+
+    expect($queuedSyncs())->toBe(1)
+        ->and($this->repository->fresh()?->sync_requested_at)->not->toBeNull();
 });
 
 it('keeps a full sync requested while it ran for the next sync', function () {
@@ -119,15 +136,6 @@ it('leaves a request made while the refs were listed to the batch completion', f
 
     Bus::assertBatched(fn ($batch) => $batch->jobs->count() === 1);
     $job->assertNotReleased();
-    expect($this->repository->fresh()?->sync_requested_at)->not->toBeNull();
-});
-
-it('does not run again when run outside the queue', function () {
-    ($this->syncUpToDate)();
-    $this->requestWhileListingRefs = true;
-
-    ($this->runJob)(new SyncRepositoryJob($this->repository));
-
     expect($this->repository->fresh()?->sync_requested_at)->not->toBeNull();
 });
 

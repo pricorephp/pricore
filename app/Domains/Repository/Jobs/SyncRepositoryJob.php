@@ -22,7 +22,7 @@ use App\Models\RepositorySyncLog;
 use Carbon\CarbonInterface;
 use Illuminate\Bus\Batch;
 use Illuminate\Bus\BatchRepository;
-use Illuminate\Contracts\Queue\ShouldBeUnique;
+use Illuminate\Contracts\Queue\ShouldBeUniqueUntilProcessing;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Queue\Jobs\SyncJob;
@@ -34,7 +34,12 @@ use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
-class SyncRepositoryJob implements ShouldBeUnique, ShouldQueue
+/**
+ * Unique only while queued: a queued sync lists the refs when it runs, so it
+ * covers any sync requested meanwhile. Once it runs, a push can no longer be
+ * covered by it, so a sync requested then is queued and runs after it.
+ */
+class SyncRepositoryJob implements ShouldBeUniqueUntilProcessing, ShouldQueue
 {
     use Queueable;
 
@@ -76,8 +81,9 @@ class SyncRepositoryJob implements ShouldBeUnique, ShouldQueue
 
     /**
      * A sync run inline, such as from the console, has no queue to wait on and
-     * fails on a rate limit instead. The unique lock expires long before a rate
-     * limit resets, so several syncs may be waiting for it: they run one at a
+     * fails on a rate limit instead. Several syncs may be waiting to run: one
+     * requested while another ran, and more while one waits out a rate limit,
+     * as the unique lock expires long before it resets. They run one at a
      * time, and each sees the batch the one before it dispatched.
      *
      * @return array<int, object>
@@ -164,7 +170,6 @@ class SyncRepositoryJob implements ShouldBeUnique, ShouldQueue
             if ($filteredRefs->all->count() === 0) {
                 $this->completeSyncLogEmpty($syncLog);
                 $this->clearFullSyncRequest($fullSyncRequestedAt);
-                $this->runAgainIfRequested();
 
                 return;
             }
@@ -316,9 +321,10 @@ class SyncRepositoryJob implements ShouldBeUnique, ShouldQueue
     /**
      * Takes on the requests made so far, before the refs are listed: a request
      * made while this job was queued could not queue a job of its own, as this
-     * one holds the unique lock. A sync request is cleared right away, so one
-     * still set when this run ends came after the refs were listed. Timestamps
-     * are stored to the second, too coarse to tell that apart afterwards.
+     * one held the unique lock. A sync request is cleared right away, as the
+     * refs listed next cover it; one made later stays for the sync it queued,
+     * or for the batch completion. Timestamps are stored to the second, too
+     * coarse to tell those apart afterwards.
      *
      * A full sync request is cleared only once its sync has started, so it
      * survives a failure; returns when it was made.
@@ -348,31 +354,6 @@ class SyncRepositoryJob implements ShouldBeUnique, ShouldQueue
             ->whereKey($this->repository->uuid)
             ->where('full_sync_requested_at', '<=', $fullSyncRequestedAt)
             ->update(['full_sync_requested_at' => null]);
-    }
-
-    /**
-     * A batch completion starts the sync for requests made while it ran. Without
-     * a batch, this job is put back on the queue for them: it still holds the
-     * unique lock, so a job dispatched now would be dropped.
-     */
-    protected function runAgainIfRequested(): void
-    {
-        if (! $this->isQueued()) {
-            return;
-        }
-
-        $requested = Repository::query()
-            ->whereKey($this->repository->uuid)
-            ->where(fn ($query) => $query->whereNotNull('sync_requested_at')->orWhereNotNull('full_sync_requested_at'))
-            ->exists();
-
-        if ($requested) {
-            Log::info('Repository sync requested again while it ran', [
-                'repository' => $this->repository->name,
-            ]);
-
-            $this->release();
-        }
     }
 
     protected function completeSyncLogEmpty(RepositorySyncLog $syncLog): void
