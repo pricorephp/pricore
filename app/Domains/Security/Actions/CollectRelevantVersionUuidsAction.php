@@ -14,9 +14,13 @@ class CollectRelevantVersionUuidsAction
     /**
      * Latest stable version per package (what's in production) plus the dev
      * versions (active branches) of the organization's own packages, as a
-     * subquery for whereIn(): mirrored packages can bring tens of thousands
-     * of versions, too many to load. Dev branches of mirrored packages are
-     * upstream's, not the team's, so they don't count.
+     * query to join as a derived table: mirrored packages can bring tens of
+     * thousands of versions, too many to load. Dev branches of mirrored
+     * packages are upstream's, not the team's, so they don't count.
+     *
+     * Join it with joinSub() rather than filtering with whereIn(): MySQL
+     * won't start from an IN subquery with a UNION, so it would read every
+     * advisory match and its version row first.
      *
      * @return Builder<PackageVersion>
      */
@@ -25,6 +29,8 @@ class CollectRelevantVersionUuidsAction
         $packageUuids = Package::query()
             ->select('uuid')
             ->where('organization_uuid', $organization->uuid);
+
+        $ownPackageUuids = (clone $packageUuids)->whereNull('mirror_uuid');
 
         /** @var Connection $connection */
         $connection = (new PackageVersion)->getConnection();
@@ -41,18 +47,10 @@ class CollectRelevantVersionUuidsAction
             ->select('uuid')
             ->where('version_rank', 1);
 
-        $ownPackageUuids = Package::query()
-            ->select('uuid')
-            ->where('organization_uuid', $organization->uuid)
-            ->whereNull('mirror_uuid');
-
         return PackageVersion::query()
             ->select('uuid')
-            ->whereIn('package_uuid', $packageUuids)
-            ->where(fn (Builder $query) => $query
-                ->where(fn (Builder $query) => $query
-                    ->whereIn('package_uuid', $ownPackageUuids)
-                    ->dev())
-                ->orWhereIn('uuid', $latestStableVersions));
+            ->whereIn('package_uuid', $ownPackageUuids)
+            ->dev()
+            ->union($latestStableVersions);
     }
 }

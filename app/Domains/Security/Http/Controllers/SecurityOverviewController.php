@@ -32,19 +32,18 @@ class SecurityOverviewController extends Controller
         $severityFilter = $request->query('severity', '');
         $sourceFilter = in_array($request->query('source'), ['own', 'mirror'], true) ? $request->query('source') : '';
 
-        // Latest stable version + all dev versions per package
         $relevantVersionUuids = $this->collectRelevantVersionUuidsAction->handle($organization);
 
         $stats = $this->buildSecurityStatsAction->handle($organization, $relevantVersionUuids);
 
         // Per-package summaries — only for latest versions
         $packageSummaries = DB::table('security_advisory_matches')
+            ->joinSub($relevantVersionUuids, 'relevant_versions', 'relevant_versions.uuid', '=', 'security_advisory_matches.package_version_uuid')
             ->join('package_versions', 'security_advisory_matches.package_version_uuid', '=', 'package_versions.uuid')
             ->join('packages', 'package_versions.package_uuid', '=', 'packages.uuid')
             ->join('security_advisories', 'security_advisory_matches.security_advisory_uuid', '=', 'security_advisories.uuid')
             ->leftJoin('mirrors', 'packages.mirror_uuid', '=', 'mirrors.uuid')
             ->where('packages.organization_uuid', $organization->uuid)
-            ->whereIn('package_versions.uuid', $relevantVersionUuids)
             ->when($severityFilter && AdvisorySeverity::tryFrom($severityFilter), function ($q) use ($severityFilter) {
                 $q->where('security_advisories.severity', $severityFilter);
             })
