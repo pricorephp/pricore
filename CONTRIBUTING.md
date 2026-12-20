@@ -58,12 +58,25 @@ frontend, so the tests pass without the Vite dev server. `composer run dev`
 then serves it on the printed URL. Run `bin/worktree-setup --force` to start over
 with a fresh `.env` and database.
 
-Claude Code and Codex run setup automatically when a new session starts in a
-worktree. Codex loads `.codex/hooks.json` from the main checkout for linked
-worktrees, so a hook added only in a worktree may not appear. In Codex CLI,
-trust the project and use `/hooks` to review and trust the startup hook,
-then start a new session. Both hooks skip the main checkout
-and prepared worktrees. If setup fails, check `storage/logs/worktree-setup.log`.
+#### Optional automatic setup
+
+To run setup when you start a session, add a personal `SessionStart` command
+hook with the `startup` matcher and a 600-second timeout in
+`~/.claude/settings.json` or `~/.codex/hooks.json`. Keep project settings local.
+Personal hooks run across projects, so restrict the command to your own
+checkout. Replace `$HOME/Sites/pricore` below with the path to your main clone.
+
+```sh
+main="$HOME/Sites/pricore"
+[ "$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" = "$main/.git" ] || exit 0
+root=$(git rev-parse --show-toplevel) || exit 0
+[ "$root" != "$main" ] && [ -x "$root/bin/worktree-setup" ] || exit 0
+cd "$root" && bin/worktree-setup --quiet-if-ready 2>>storage/logs/worktree-setup.log
+```
+
+In Codex CLI, review and trust the command with `/hooks`, then start a new
+session. The command runs the worktree's own setup script, so use it only
+with branches you trust. Prepared worktrees skip setup.
 
 ### Code Quality
 

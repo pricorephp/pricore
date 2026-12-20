@@ -3,7 +3,12 @@
 set -euo pipefail
 
 cd "$(git rev-parse --show-toplevel)"
-hook="$(php -r 'echo json_decode(file_get_contents(".codex/hooks.json"), true, flags: JSON_THROW_ON_ERROR)["hooks"]["SessionStart"][0]["hooks"][0]["command"];')"
+run_setup() {
+    local root
+    root="$(git rev-parse --show-toplevel)"
+    "$root/bin/worktree-setup" --quiet-if-ready 2>>"$root/storage/logs/worktree-setup.log"
+}
+
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 main="$tmp/main"
@@ -28,13 +33,13 @@ chmod +x "$tmp/tools/"*
 export PATH="$tmp/tools:$PATH"
 
 cd "$main"
-[[ -z "$(sh -c "$hook")" && ! -e .env ]]
+[[ -z "$(run_setup)" && ! -e .env ]]
 for dir in first second; do
     tree="$tmp/$dir/pricore"
     git -C "$main" worktree add -q --detach "$tree" HEAD
     cd "$tree/bin"
-    [[ "$(sh -c "$hook")" == *"is ready."* ]]
-    [[ -z "$(sh -c "$hook")" ]]
+    [[ "$(run_setup)" == *"is ready."* ]]
+    [[ -z "$(run_setup)" ]]
 done
 
 for key in SERVER_PORT VITE_PORT REVERB_PORT REDIS_PREFIX CACHE_PREFIX HORIZON_PREFIX SESSION_COOKIE; do
@@ -50,7 +55,7 @@ sed -i.bak -e 's/^SESSION_COOKIE=.*/SESSION_COOKIE="pricore-pricore-session"/' \
     -e 's/^CACHE_PREFIX=.*/CACHE_PREFIX="custom"/' .env
 rm storage/logs/pricore-worktree-ready
 echo existing > database/database.sqlite
-[[ "$(sh -c "$hook")" == *"is ready."* ]]
+[[ "$(run_setup)" == *"is ready."* ]]
 [[ "$(grep '^SESSION_COOKIE=' .env)" == "$cookie" ]]
 grep -qx 'CACHE_PREFIX="custom"' .env
 grep -qx existing database/database.sqlite
