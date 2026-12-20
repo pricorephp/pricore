@@ -8,6 +8,8 @@ A package in Pricore comes from one of three sources:
 
 A package keeps its source. Repositories and mirrors never take over an uploaded package, and a synced package can't receive uploads.
 
+The **Packages** page lists packages from repositories and uploads before mirrored ones, and can be filtered by source, including each mirror.
+
 ## Versions
 
 Pricore follows Composer's rules for turning refs into versions:

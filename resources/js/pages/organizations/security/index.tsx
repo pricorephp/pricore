@@ -16,6 +16,7 @@ import { createOrganizationBreadcrumb } from '@/lib/breadcrumbs';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import {
     ChevronRight,
+    Copy,
     LoaderCircle,
     RefreshCw,
     Shield,
@@ -44,7 +45,9 @@ interface SecurityIndexProps {
     packages: PackageSecuritySummaryData[];
     filters: {
         severity: string;
+        source: '' | 'own' | 'mirror';
     };
+    hasMirrors: boolean;
     lastSyncedAt: string | null;
 }
 
@@ -111,6 +114,7 @@ export default function SecurityIndex({
     stats,
     packages,
     filters,
+    hasMirrors,
     lastSyncedAt,
 }: SecurityIndexProps) {
     const { auth } = usePage<{
@@ -154,10 +158,14 @@ export default function SecurityIndex({
         router.post(ScanSecurityController.url(organization.slug));
     };
 
-    const handleSeverityChange = (value: string) => {
+    const applyFilters = (next: Partial<SecurityIndexProps['filters']>) => {
+        const { severity, source } = { ...filters, ...next };
         const params: Record<string, string> = {};
-        if (value && value !== 'all') {
-            params.severity = value;
+        if (severity) {
+            params.severity = severity;
+        }
+        if (source) {
+            params.source = source;
         }
         router.get(`/organizations/${organization.slug}/security`, params, {
             preserveScroll: true,
@@ -238,25 +246,62 @@ export default function SecurityIndex({
                             title="Affected Packages"
                             description={`${stats.affectedPackages} package${stats.affectedPackages === 1 ? '' : 's'} with vulnerabilities in latest or dev version`}
                         />
-                        <Select
-                            value={filters.severity || 'all'}
-                            onValueChange={handleSeverityChange}
-                        >
-                            <SelectTrigger className="w-40">
-                                <SelectValue placeholder="All severities" />
-                            </SelectTrigger>
-                            <SelectContent>
-                                <SelectItem value="all">
-                                    All severities
-                                </SelectItem>
-                                <SelectItem value="critical">
-                                    Critical
-                                </SelectItem>
-                                <SelectItem value="high">High</SelectItem>
-                                <SelectItem value="medium">Medium</SelectItem>
-                                <SelectItem value="low">Low</SelectItem>
-                            </SelectContent>
-                        </Select>
+                        <div className="flex items-center gap-2">
+                            {hasMirrors && (
+                                <Select
+                                    value={filters.source || 'all'}
+                                    onValueChange={(value) =>
+                                        applyFilters({
+                                            source:
+                                                value === 'all'
+                                                    ? ''
+                                                    : (value as
+                                                          'own' | 'mirror'),
+                                        })
+                                    }
+                                >
+                                    <SelectTrigger className="w-44">
+                                        <SelectValue placeholder="All packages" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="all">
+                                            All packages
+                                        </SelectItem>
+                                        <SelectItem value="own">
+                                            Own packages
+                                        </SelectItem>
+                                        <SelectItem value="mirror">
+                                            Mirrored packages
+                                        </SelectItem>
+                                    </SelectContent>
+                                </Select>
+                            )}
+                            <Select
+                                value={filters.severity || 'all'}
+                                onValueChange={(value) =>
+                                    applyFilters({
+                                        severity: value === 'all' ? '' : value,
+                                    })
+                                }
+                            >
+                                <SelectTrigger className="w-40">
+                                    <SelectValue placeholder="All severities" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="all">
+                                        All severities
+                                    </SelectItem>
+                                    <SelectItem value="critical">
+                                        Critical
+                                    </SelectItem>
+                                    <SelectItem value="high">High</SelectItem>
+                                    <SelectItem value="medium">
+                                        Medium
+                                    </SelectItem>
+                                    <SelectItem value="low">Low</SelectItem>
+                                </SelectContent>
+                            </Select>
+                        </div>
                     </div>
 
                     {packages.length === 0 ? (
@@ -267,8 +312,8 @@ export default function SecurityIndex({
                                     No vulnerabilities found
                                 </p>
                                 <p className="mt-1 text-muted-foreground">
-                                    {filters.severity
-                                        ? 'No packages match the selected severity filter.'
+                                    {filters.severity || filters.source
+                                        ? 'No packages match the selected filters.'
                                         : 'All packages are clear of known security advisories.'}
                                 </p>
                             </CardContent>
@@ -286,6 +331,12 @@ export default function SecurityIndex({
                                             <span className="truncate font-medium">
                                                 {pkg.packageName}
                                             </span>
+                                            {pkg.mirrorName && (
+                                                <Badge variant="outline">
+                                                    <Copy />
+                                                    {pkg.mirrorName}
+                                                </Badge>
+                                            )}
                                             <Badge variant="destructive">
                                                 {pkg.totalCount} vulnerabilit
                                                 {pkg.totalCount === 1

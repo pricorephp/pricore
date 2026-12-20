@@ -2,6 +2,7 @@
 
 use App\Domains\Security\Contracts\Enums\AdvisoryMatchType;
 use App\Domains\Security\Contracts\Enums\AdvisorySeverity;
+use App\Models\Mirror;
 use App\Models\Organization;
 use App\Models\Package;
 use App\Models\PackageVersion;
@@ -124,4 +125,37 @@ it('only shows vulnerabilities for the current organization', function () {
         ->where('stats.totalVulnerabilities', 0)
         ->has('packages', 0)
     );
+});
+
+it('filters by own or mirrored packages and labels mirrored ones', function () {
+    $mirror = Mirror::factory()->create(['organization_uuid' => $this->organization->uuid, 'name' => 'Packagist']);
+    $own = Package::factory()->create(['organization_uuid' => $this->organization->uuid, 'name' => 'acme/own']);
+    $mirrored = Package::factory()->create([
+        'organization_uuid' => $this->organization->uuid,
+        'mirror_uuid' => $mirror->uuid,
+        'name' => 'vendor/mirrored',
+    ]);
+
+    foreach ([$own, $mirrored] as $package) {
+        SecurityAdvisoryMatch::factory()->create([
+            'security_advisory_uuid' => SecurityAdvisory::factory()->create(['package_name' => $package->name])->uuid,
+            'package_version_uuid' => PackageVersion::factory()->create(['package_uuid' => $package->uuid])->uuid,
+            'match_type' => AdvisoryMatchType::Direct,
+        ]);
+    }
+
+    $packages = fn (array $query) => $this->actingAs($this->user)
+        ->get(route('organizations.security.index', [$this->organization, ...$query]))
+        ->assertOk()
+        ->viewData('page')['props']['packages'];
+
+    expect(collect($packages([]))->pluck('mirrorName', 'packageName')->all())
+        ->toEqualCanonicalizing(['acme/own' => null, 'vendor/mirrored' => 'Packagist'])
+        ->and(collect($packages(['source' => 'own']))->pluck('packageName')->all())->toBe(['acme/own'])
+        ->and(collect($packages(['source' => 'mirror']))->pluck('packageName')->all())->toBe(['vendor/mirrored'])
+        ->and($packages(['source' => 'bogus']))->toHaveCount(2);
+
+    $this->actingAs($this->user)
+        ->get(route('organizations.security.index', $this->organization))
+        ->assertInertia(fn ($page) => $page->where('hasMirrors', true));
 });

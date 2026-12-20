@@ -1,6 +1,7 @@
 <?php
 
 use App\Domains\Package\Actions\RecordPackageViewTask;
+use App\Models\Mirror;
 use App\Models\Organization;
 use App\Models\Package;
 use App\Models\PackageView;
@@ -134,5 +135,31 @@ describe('frequent packages on dashboard', function () {
         $response->assertInertia(fn ($page) => $page
             ->component('organizations/show')
         );
+    });
+
+    it('lists own packages before mirrored ones the user has not viewed', function () {
+        $this->package->update(['name' => 'zzz/own']);
+        $mirror = Mirror::factory()->create(['organization_uuid' => $this->organization->uuid]);
+        $viewedMirrored = Package::factory()->create([
+            'organization_uuid' => $this->organization->uuid,
+            'mirror_uuid' => $mirror->uuid,
+            'name' => 'yyy/viewed',
+        ]);
+        Package::factory()->create([
+            'organization_uuid' => $this->organization->uuid,
+            'mirror_uuid' => $mirror->uuid,
+            'name' => 'aaa/mirrored',
+        ]);
+        app(RecordPackageViewTask::class)->handle($this->user, $viewedMirrored);
+
+        actingAs($this->user)
+            ->get("/organizations/{$this->organization->slug}")
+            ->assertInertia(fn ($page) => $page
+                ->loadDeferredProps(fn ($page) => $page
+                    ->where('frequentPackages.0.name', 'yyy/viewed')
+                    ->where('frequentPackages.1.name', 'zzz/own')
+                    ->where('frequentPackages.2.name', 'aaa/mirrored')
+                )
+            );
     });
 });
