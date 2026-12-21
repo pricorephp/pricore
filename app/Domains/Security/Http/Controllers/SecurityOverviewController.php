@@ -16,6 +16,7 @@ use App\Domains\Security\Contracts\Enums\AdvisorySeverity;
 use App\Domains\Security\Contracts\Enums\DismissalReason;
 use App\Http\Controllers\Controller;
 use App\Models\Organization;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\Request;
@@ -117,7 +118,10 @@ class SecurityOverviewController extends Controller
                 'source' => $sourceFilter,
             ],
             'dismissals' => fn () => $this->listSecurityDismissalsAction->handle(
-                $this->packageAccessResolver->visiblePackagesQuery($request->user(), $organization),
+                $this->packageAccessResolver->visiblePackagesQuery($request->user(), $organization)
+                    ->when($sourceFilter === 'own', fn (Builder $query) => $query->whereNull('packages.mirror_uuid'))
+                    ->when($sourceFilter === 'mirror', fn (Builder $query) => $query->whereNotNull('packages.mirror_uuid')),
+                $severity,
             ),
             'dismissalReasons' => DismissalReason::options(),
             'canDismiss' => $request->user()?->can('managePackages', $organization) ?? false,

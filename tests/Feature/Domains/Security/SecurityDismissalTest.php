@@ -3,7 +3,9 @@
 use App\Domains\Activity\Contracts\Enums\SecurityEventType;
 use App\Domains\Activity\Events\SecurityEventOccurred;
 use App\Domains\Organization\Contracts\Enums\OrganizationRole;
+use App\Domains\Security\Contracts\Enums\AdvisorySeverity;
 use App\Domains\Security\Jobs\SendVulnerabilityNotificationJob;
+use App\Models\Mirror;
 use App\Models\Organization;
 use App\Models\Package;
 use App\Models\PackageVersion;
@@ -61,7 +63,7 @@ it('leaves dismissed advisories out everywhere until they are restored', functio
         ->where('dismissals.0.dismissedBy', $this->owner->name)
         ->where('dismissals.0.advisoryTitles', [$dismissed->title]));
     $this->get("/organizations/acme/packages/{$this->package->uuid}")->assertInertia(fn ($page) => $page
-        ->where('versions.data.0.vulnerabilityCount', 2)
+        ->where('versions.data.0.vulnerabilityCount', 1)
         ->where('versions.data.0.affectedCount', 1));
 
     $this->delete('/organizations/acme/security/dismissals', ['dismissals' => [SecurityDismissal::sole()->uuid]])->assertRedirect();
@@ -72,6 +74,28 @@ it('leaves dismissed advisories out everywhere until they are restored', functio
         && $event->changes['after']['advisories'] === [$dismissed->advisory_id]);
     Event::assertDispatched(SecurityEventOccurred::class, fn (SecurityEventOccurred $event) => $event->type === SecurityEventType::VulnerabilitiesRestored);
 });
+
+it('filters dismissed advisories by severity and source', function (string $filter, array $packageNames) {
+    $mirrored = Package::factory()->withoutRepository()->forOrganization($this->organization)->create([
+        'name' => 'vendor/mirrored',
+        'mirror_uuid' => Mirror::factory()->forOrganization($this->organization)->create()->uuid,
+    ]);
+    foreach ([[$this->package, AdvisorySeverity::High], [$mirrored, AdvisorySeverity::Low]] as [$package, $severity]) {
+        SecurityDismissal::create([
+            'package_uuid' => $package->uuid,
+            'security_advisory_uuid' => SecurityAdvisory::factory()->severity($severity)->create()->uuid,
+            'reason' => 'accepted_risk',
+        ]);
+    }
+
+    $this->actingAs($this->owner)->get("/organizations/acme/security?show=dismissed{$filter}")->assertInertia(fn ($page) => $page
+        ->where('dismissals', fn ($dismissals) => $dismissals->pluck('packageName')->sort()->values()->all() === $packageNames));
+})->with([
+    'no filter' => ['', ['acme/app', 'vendor/mirrored']],
+    'severity' => ['&severity=high', ['acme/app']],
+    'own packages' => ['&source=own', ['acme/app']],
+    'mirrored packages' => ['&source=mirror', ['vendor/mirrored']],
+]);
 
 it('applies to new versions, but not to other dependencies or new advisories', function () {
     $advisory = ($this->affect)();
