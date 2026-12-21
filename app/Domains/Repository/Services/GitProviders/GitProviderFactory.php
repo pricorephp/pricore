@@ -14,12 +14,13 @@ class GitProviderFactory
     public static function make(Repository $repository): GitProviderInterface
     {
         $credentials = static::getCredentials($repository);
+        $shareRootArchive = count($repository->package_paths ?? []) > 1;
 
         return match ($repository->provider) {
-            GitProvider::GitHub => new GitHubProvider($repository->repo_identifier, $credentials),
+            GitProvider::GitHub => new GitHubProvider($repository->repo_identifier, $credentials, $shareRootArchive),
             GitProvider::Git => new GenericGitProvider($repository->repo_identifier, $credentials),
-            GitProvider::GitLab => new GitLabProvider($repository->repo_identifier, $credentials),
-            GitProvider::Bitbucket => new BitbucketProvider($repository->repo_identifier, $credentials),
+            GitProvider::GitLab => new GitLabProvider($repository->repo_identifier, $credentials, $shareRootArchive),
+            GitProvider::Bitbucket => new BitbucketProvider($repository->repo_identifier, $credentials, $shareRootArchive),
         };
     }
 

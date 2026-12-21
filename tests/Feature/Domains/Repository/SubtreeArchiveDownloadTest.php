@@ -15,8 +15,9 @@ class FixtureArchiveProvider extends AbstractGitProvider
     public function __construct(
         protected string $fixturePath,
         protected bool $succeeds = true,
+        bool $shareRootArchive = true,
     ) {
-        parent::__construct('acme/monorepo', []);
+        parent::__construct('acme/monorepo', [], $shareRootArchive);
     }
 
     protected function configureHttpClient(): PendingRequest
@@ -133,18 +134,30 @@ it('returns false without an output file when the full download fails', function
 
     expect($provider->downloadArchive('abc123def4567890', $output, 'packages/billing'))->toBeFalse()
         ->and(file_exists($output))->toBeFalse()
+        ->and($provider->downloadArchive('abc123def4567890', $output, 'packages/crm'))->toBeFalse()
+        ->and($provider->downloads)->toBe(1)
+        ->and($provider->downloadArchive('fed321cba0987654', $output, 'packages/crm'))->toBeFalse()
+        ->and($provider->downloads)->toBe(2)
         ->and($provider->cachedArchives())->toBe([]);
 });
 
-it('downloads the whole repository when no path is given', function () {
+it('does not make a temporary copy for a root-only repository', function () {
+    $provider = new FixtureArchiveProvider($this->fixture, shareRootArchive: false);
+    $output = $this->directory.'/root.zip';
+
+    expect($provider->downloadArchive('abc123def4567890', $output, '/'))->toBeTrue()
+        ->and(sha1_file($output))->toBe(sha1_file($this->fixture))
+        ->and($provider->cachedArchives())->toBe([]);
+});
+
+it('shares the root download with subdirectory packages', function () {
     $provider = new FixtureArchiveProvider($this->fixture);
     $output = $this->directory.'/copy.zip';
 
     expect($provider->downloadArchive('abc123def4567890', $output))->toBeTrue()
         ->and(sha1_file($output))->toBe(sha1_file($this->fixture))
-        ->and($provider->downloadArchive('abc123def4567890', $this->directory.'/root.zip', '/'))->toBeTrue()
-        ->and($provider->downloads)->toBe(2)
-        ->and($provider->cachedArchives())->toBe([]);
+        ->and($provider->downloadArchive('abc123def4567890', $this->directory.'/billing.zip', 'packages/billing'))->toBeTrue()
+        ->and($provider->downloads)->toBe(1);
 });
 
 it('returns false when the subdirectory is missing from the archive', function () {
@@ -152,7 +165,9 @@ it('returns false when the subdirectory is missing from the archive', function (
     $output = $this->directory.'/missing.zip';
 
     expect($provider->downloadArchive('abc123def4567890', $output, 'packages/missing'))->toBeFalse()
-        ->and(file_exists($output))->toBeFalse();
+        ->and(file_exists($output))->toBeFalse()
+        ->and($provider->downloadArchive('abc123def4567890', $output, 'packages/crm'))->toBeTrue()
+        ->and($provider->downloads)->toBe(1);
 });
 
 it('removes the cached full archive when the provider is released', function () {
