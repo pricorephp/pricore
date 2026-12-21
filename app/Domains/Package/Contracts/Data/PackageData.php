@@ -4,7 +4,6 @@ namespace App\Domains\Package\Contracts\Data;
 
 use App\Domains\Repository\Contracts\Enums\RepositorySyncStatus;
 use App\Models\Package;
-use App\Models\PackageVersion;
 use Carbon\CarbonInterface;
 use Spatie\LaravelData\Data;
 use Spatie\TypeScriptTransformer\Attributes\TypeScript;
@@ -36,12 +35,6 @@ class PackageData extends Data
 
     public static function fromModel(Package $package): self
     {
-        /** @var PackageVersion|null $latestVersion */
-        $latestVersion = $package->versions()
-            ->stable()
-            ->orderBySemanticVersion('desc')
-            ->first();
-
         $updatedAt = $package->updated_at;
 
         if ($updatedAt === null) {
@@ -57,7 +50,7 @@ class PackageData extends Data
             isProxy: $package->is_proxy,
             isArtifact: $package->is_artifact,
             versionsCount: $package->versions_count ?? 0,
-            latestVersion: $latestVersion?->version,
+            latestVersion: $package->latestStableVersionName(),
             updatedAt: $updatedAt,
             repositoryName: $package->repository?->name,
             repositoryIdentifier: $package->repository?->repo_identifier,

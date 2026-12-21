@@ -41,6 +41,7 @@ class SearchPackagesTool extends Tool
         $packages = $this->packageAccessResolver->visiblePackagesQuery($this->user($request), $organization)
             ->with('repository')
             ->withCount('versions')
+            ->withLatestStableVersion()
             ->when($query, fn (Builder $builder) => $builder->where(function (Builder $builder) use ($query) {
                 $builder->whereLike('name', "%{$query}%")
                     ->orWhereLike('description', "%{$query}%");
@@ -59,7 +60,7 @@ class SearchPackagesTool extends Tool
                 'description' => $package->description,
                 'type' => $package->type,
                 'visibility' => $package->visibility,
-                'latest_version' => $package->versions()->stable()->orderBySemanticVersion('desc')->value('version'),
+                'latest_version' => $package->latestStableVersionName(),
                 'versions_count' => $package->versions_count,
                 'source' => match (true) {
                     $package->is_artifact => 'upload',

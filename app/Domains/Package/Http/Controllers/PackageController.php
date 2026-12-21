@@ -48,6 +48,7 @@ class PackageController extends Controller
         $packages = $this->filterPackagesAction->handle($organization, $packageFiltersData, $request->user())
             ->with(['repository', 'mirror'])
             ->withCount('versions')
+            ->withLatestStableVersion()
             ->orderByRaw('mirror_uuid is not null')
             ->orderBy('name')
             ->paginate(50)

@@ -159,8 +159,9 @@ class RepositoryController extends Controller
 
         $packages = $this->packageAccessResolver->visiblePackagesQuery($user, $organization)
             ->where('packages.repository_uuid', $repository->uuid)
-            ->with('repository')
+            ->with(['repository', 'mirror'])
             ->withCount('versions')
+            ->withLatestStableVersion()
             ->orderBy('name')
             ->get()
             ->map(fn ($package) => PackageData::fromModel($package));
