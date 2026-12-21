@@ -18,6 +18,7 @@ class ImportMirrorPackageAction
         protected FindOrCreateMirrorPackageAction $findOrCreateMirrorPackageAction,
         protected SyncMirrorPackageVersionAction $syncMirrorPackageVersionAction,
         protected RemoveStaleMirrorVersionsAction $removeStaleMirrorVersionsAction,
+        protected ResolveMirrorReferenceTask $resolveMirrorReferenceTask,
     ) {}
 
     /**
@@ -61,22 +62,33 @@ class ImportMirrorPackageAction
                 return null;
             }
 
+            $references = $package->wasRecentlyCreated ? [] : $package->versions()->pluck('source_reference', 'version')->all();
             foreach ($versions as $version => $composerJson) {
-                $result = $this->syncMirrorPackageVersionAction->handle($package, (string) $version, $composerJson);
+                $version = (string) $version;
+                if (isset($references[$version]) && $references[$version] === $this->resolveMirrorReferenceTask->handle($composerJson, $version)) {
+                    continue;
+                }
+
+                $result = $this->syncMirrorPackageVersionAction->handle($package, $version, $composerJson);
 
                 $changed = $changed || $result !== SyncVersionResult::Skipped;
             }
 
-            $this->removeStaleMirrorVersionsAction->handle($mirror, [$packageName => $versions], $listedAt);
+            $removed = array_diff_key($references, $versions) !== []
+                ? $this->removeStaleMirrorVersionsAction->handle($mirror, [$packageName => $versions], $listedAt)
+                : 0;
 
-            $package->touch();
+            // The timestamp is part of Composer's Last-Modified validator.
+            if ($changed || $removed > 0) {
+                $package->touch();
+            }
 
             return $package;
         });
 
         // Scheduled advisory checks only look at packages again when the
         // advisory feed changes, so new versions are scanned right away.
-        if ($package && $changed) {
+        if ($package && $changed && $mirror->organization()->where('security_audits_enabled', true)->exists()) {
             ScanPackageVersionsJob::dispatch($package);
         }
 
