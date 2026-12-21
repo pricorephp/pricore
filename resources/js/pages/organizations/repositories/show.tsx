@@ -116,7 +116,10 @@ export default function RepositoryShow({
         auth: { organizations: OrganizationData[] };
     }>().props;
 
-    useOrganizationChannel(organization.uuid);
+    useOrganizationChannel(organization.uuid, {
+        page: 'repository',
+        uuid: repository.uuid,
+    });
 
     const [selectedLog, setSelectedLog] = useState<SyncLogData | null>(null);
 

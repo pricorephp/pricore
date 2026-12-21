@@ -108,7 +108,10 @@ export default function MirrorShow({
         auth: { organizations: OrganizationData[] };
     }>().props;
 
-    useOrganizationChannel(organization.uuid);
+    useOrganizationChannel(organization.uuid, {
+        page: 'mirror',
+        uuid: mirror.uuid,
+    });
 
     const [selectedLog, setSelectedLog] = useState<MirrorSyncLogData | null>(
         null,
