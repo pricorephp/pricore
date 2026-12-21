@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Domains\Security\Contracts\Enums\AdvisoryExposure;
 use App\Domains\Security\Contracts\Enums\AdvisoryMatchType;
 use App\Models\PackageVersion;
 use App\Models\SecurityAdvisory;
@@ -29,6 +30,7 @@ class SecurityAdvisoryMatchFactory extends Factory
             'package_version_uuid' => PackageVersion::factory(),
             'match_type' => AdvisoryMatchType::Direct,
             'dependency_name' => null,
+            'exposure' => AdvisoryExposure::Affected,
         ];
     }
 
@@ -38,5 +40,10 @@ class SecurityAdvisoryMatchFactory extends Factory
             'match_type' => AdvisoryMatchType::Dependency,
             'dependency_name' => $dependencyName,
         ]);
+    }
+
+    public function exposure(AdvisoryExposure $exposure): static
+    {
+        return $this->state(fn () => ['exposure' => $exposure]);
     }
 }

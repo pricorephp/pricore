@@ -18,11 +18,11 @@ class AdvisorySyncResultData extends Data
     }
 
     /**
-     * Whether packages can have new matches. Removed advisories take their
-     * matches with them, so they need no scan.
+     * Whether matches can have changed. Removed advisories take their own
+     * matches with them, but can also change which version resolves others.
      */
     public function requiresScan(): bool
     {
-        return $this->advisoriesAdded > 0 || $this->advisoriesUpdated > 0;
+        return $this->total() > 0 || $this->advisoriesRemoved > 0;
     }
 }

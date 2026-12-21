@@ -5,6 +5,7 @@ namespace App\Domains\Mcp\Tools;
 use App\Domains\Mcp\Tools\Concerns\InteractsWithOrganization;
 use App\Domains\Package\Contracts\Interfaces\PackageAccessResolverInterface;
 use App\Domains\Security\Actions\CollectRelevantVersionUuidsAction;
+use App\Domains\Security\Contracts\Enums\AdvisoryExposure;
 use App\Domains\Security\Contracts\Enums\AdvisorySeverity;
 use App\Models\SecurityAdvisoryMatch;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
@@ -20,7 +21,7 @@ use Laravel\Mcp\Server\Tool;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('list-vulnerabilities')]
-#[Description('List the security advisories affecting an organization\'s packages, either directly or through their dependencies. Only the latest stable version of each package and the dev branches of packages that are not mirrored are checked, like the Security page.')]
+#[Description('List the security advisories affecting an organization\'s packages, either directly or through their dependencies. Only the latest stable version of each package and the dev branches of packages that are not mirrored are checked, like the Security page. Exposure tells what a result means: "affected" needs action, as the version itself is vulnerable or allows no fixed version of a dependency; "avoidable" also allows versions past the affected ones, so updating the dependency is usually enough; "development" concerns a require-dev dependency.')]
 #[IsReadOnly]
 class ListVulnerabilitiesTool extends Tool
 {
@@ -40,6 +41,7 @@ class ListVulnerabilitiesTool extends Tool
         $validated = $request->validate([
             'package' => ['nullable', 'string', 'max:255'],
             'severity' => ['nullable', Rule::enum(AdvisorySeverity::class)],
+            'exposure' => ['nullable', Rule::enum(AdvisoryExposure::class)],
         ]);
 
         $relevantVersionUuids = $this->collectRelevantVersionUuidsAction->handle(
@@ -47,7 +49,7 @@ class ListVulnerabilitiesTool extends Tool
             $this->packageAccessResolver->visiblePackagesQuery($this->user($request), $organization),
         );
 
-        // Sort before limiting so the most severe advisories are never the ones cut off
+        // Sort before limiting so the most urgent advisories are never the ones cut off
         $matches = SecurityAdvisoryMatch::query()
             ->select('security_advisory_matches.*')
             ->joinSub($relevantVersionUuids, 'relevant_versions', 'relevant_versions.uuid', '=', 'security_advisory_matches.package_version_uuid')
@@ -57,7 +59,11 @@ class ListVulnerabilitiesTool extends Tool
                 ->whereHas('packageVersion.package', fn (Builder $query) => $query->where('name', $package)))
             ->when($validated['severity'] ?? null, fn (Builder $query, string $severity) => $query
                 ->where('security_advisories.severity', $severity))
+            ->when($validated['exposure'] ?? null, fn (Builder $query, string $exposure) => $query
+                ->where('security_advisory_matches.exposure', $exposure))
             ->tap(function (Builder $query) {
+                $query->orderByRaw('security_advisory_matches.exposure = ? DESC', [AdvisoryExposure::Affected->value]);
+
                 $severities = collect(AdvisorySeverity::cases())->sortByDesc(fn (AdvisorySeverity $severity) => $severity->weight());
 
                 foreach ($severities as $severity) {
@@ -81,6 +87,8 @@ class ListVulnerabilitiesTool extends Tool
                 'match_type' => $match->match_type->value,
                 'affected_package' => $match->dependency_name ?? $match->advisory->package_name,
                 'affected_versions' => $match->advisory->affected_versions,
+                'exposure' => $match->exposure->value,
+                'fixed_in' => $match->fixed_in,
                 'advisory_id' => $match->advisory->advisory_id,
                 'title' => $match->advisory->title,
                 'severity' => $match->advisory->severity->value,
@@ -89,7 +97,7 @@ class ListVulnerabilitiesTool extends Tool
             ])->values()->all(),
             'truncated' => $truncated,
             'note' => $truncated
-                ? 'Only the '.self::LIMIT.' most severe matches are shown. Filter by package or severity to see the rest.'
+                ? 'Only the '.self::LIMIT.' most urgent matches are shown. Filter by package, severity or exposure to see the rest.'
                 : null,
         ], fn (mixed $value): bool => $value !== null));
     }
@@ -103,6 +111,7 @@ class ListVulnerabilitiesTool extends Tool
             'organization' => $this->organizationSchema($schema),
             'package' => $schema->string()->description('Only show advisories for this package, e.g. acme/billing.'),
             'severity' => $schema->string()->enum(array_column(AdvisorySeverity::cases(), 'value'))->description('Only show advisories of this severity.'),
+            'exposure' => $schema->string()->enum(array_column(AdvisoryExposure::cases(), 'value'))->description('Only show advisories with this exposure.'),
         ];
     }
 }

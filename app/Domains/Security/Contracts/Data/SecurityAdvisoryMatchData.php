@@ -2,6 +2,7 @@
 
 namespace App\Domains\Security\Contracts\Data;
 
+use App\Domains\Security\Contracts\Enums\AdvisoryExposure;
 use App\Domains\Security\Contracts\Enums\AdvisoryMatchType;
 use App\Models\SecurityAdvisoryMatch;
 use Spatie\LaravelData\Data;
@@ -15,6 +16,8 @@ class SecurityAdvisoryMatchData extends Data
         public SecurityAdvisoryData $advisory,
         public AdvisoryMatchType $matchType,
         public ?string $dependencyName,
+        public AdvisoryExposure $exposure,
+        public ?string $fixedIn,
     ) {}
 
     public static function fromModel(SecurityAdvisoryMatch $match): self
@@ -24,6 +27,8 @@ class SecurityAdvisoryMatchData extends Data
             advisory: SecurityAdvisoryData::fromModel($match->advisory),
             matchType: $match->match_type,
             dependencyName: $match->dependency_name,
+            exposure: $match->exposure,
+            fixedIn: $match->fixed_in,
         );
     }
 }

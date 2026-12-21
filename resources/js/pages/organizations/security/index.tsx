@@ -46,6 +46,7 @@ interface SecurityIndexProps {
     filters: {
         severity: string;
         source: '' | 'own' | 'mirror';
+        show: '' | 'all';
     };
     hasMirrors: boolean;
     advisorySyncStatus: AdvisorySyncStatusData;
@@ -215,6 +216,56 @@ function MalwareSection({
     );
 }
 
+function remedyText(
+    remedy: PackageSecuritySummaryData['remedies'][number],
+    isMirrored: boolean,
+): string {
+    const { dependencyName, fixedIn } = remedy;
+
+    if (!dependencyName) {
+        return fixedIn
+            ? `The package itself is vulnerable. Fixed in ${fixedIn}.`
+            : 'The package itself is vulnerable, and no fixed version is known.';
+    }
+
+    if (!fixedIn) {
+        return `Replace ${dependencyName}: no fixed version is known.`;
+    }
+
+    // Only the maintainers of a mirrored package can change what it requires.
+    return isMirrored
+        ? `Requires a vulnerable version of ${dependencyName}, fixed in ${fixedIn}. Check for a newer release or an alternative.`
+        : `Raise ${dependencyName} to ${fixedIn} or later.`;
+}
+
+const MAX_REMEDIES = 5;
+
+function Remedies({ pkg }: { pkg: PackageSecuritySummaryData }) {
+    if (pkg.remedies.length === 0) return null;
+
+    const hidden = pkg.remedies.length - MAX_REMEDIES;
+
+    return (
+        <ul className="mt-2 space-y-1 text-sm">
+            {pkg.remedies.slice(0, MAX_REMEDIES).map((remedy) => (
+                <li key={`${remedy.dependencyName}|${remedy.fixedIn}`}>
+                    {remedyText(remedy, pkg.mirrorName !== null)}{' '}
+                    <span className="text-muted-foreground">
+                        {remedy.advisoryCount}{' '}
+                        {remedy.advisoryCount === 1 ? 'advisory' : 'advisories'}{' '}
+                        in {remedy.versions.slice(0, 3).join(', ')}
+                        {remedy.versions.length > 3 &&
+                            ` and ${remedy.versions.length - 3} more`}
+                    </span>
+                </li>
+            ))}
+            {hidden > 0 && (
+                <li className="text-muted-foreground">and {hidden} more</li>
+            )}
+        </ul>
+    );
+}
+
 export default function SecurityIndex({
     organization,
     stats,
@@ -269,13 +320,16 @@ export default function SecurityIndex({
     };
 
     const applyFilters = (next: Partial<SecurityIndexProps['filters']>) => {
-        const { severity, source } = { ...filters, ...next };
+        const { severity, source, show } = { ...filters, ...next };
         const params: Record<string, string> = {};
         if (severity) {
             params.severity = severity;
         }
         if (source) {
             params.source = source;
+        }
+        if (show) {
+            params.show = show;
         }
         router.get(`/organizations/${organization.slug}/security`, params, {
             only: ['packages', 'filters'],
@@ -326,7 +380,7 @@ export default function SecurityIndex({
 
                 <div className="grid gap-4 sm:grid-cols-2">
                     <StatCard
-                        title="Vulnerabilities"
+                        title="Needs action"
                         value={stats.totalVulnerabilities}
                         icon={ShieldAlert}
                         variant={
@@ -378,16 +432,36 @@ export default function SecurityIndex({
                 )}
 
                 <div className="space-y-4">
-                    <div className="flex items-center justify-between">
+                    <div className="flex flex-wrap items-center justify-between gap-4">
                         <HeadingSmall
                             title="Affected Packages"
                             description={
-                                filters.severity || filters.source
-                                    ? `Showing ${packages.length} of ${stats.affectedPackages} package${stats.affectedPackages === 1 ? '' : 's'} with vulnerabilities in latest or dev version`
-                                    : `${stats.affectedPackages} package${stats.affectedPackages === 1 ? '' : 's'} with vulnerabilities in latest or dev version`
+                                filters.show
+                                    ? 'Every advisory for the latest or dev version, including those that updating dependencies avoids'
+                                    : 'The latest or dev version is vulnerable, or allows no fixed version of a dependency'
                             }
                         />
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                            <Select
+                                value={filters.show || 'affected'}
+                                onValueChange={(value) =>
+                                    applyFilters({
+                                        show: value === 'all' ? 'all' : '',
+                                    })
+                                }
+                            >
+                                <SelectTrigger className="w-40">
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="affected">
+                                        Needs action
+                                    </SelectItem>
+                                    <SelectItem value="all">
+                                        All advisories
+                                    </SelectItem>
+                                </SelectContent>
+                            </Select>
                             {(hasMirrors || filters.source) && (
                                 <Select
                                     value={filters.source || 'all'}
@@ -455,15 +529,31 @@ export default function SecurityIndex({
                                 <p className="text-lg font-medium">
                                     {isUnchecked
                                         ? 'Not checked'
-                                        : 'No vulnerabilities found'}
+                                        : stats.otherCount > 0
+                                          ? 'Nothing needs action'
+                                          : 'No vulnerabilities found'}
                                 </p>
                                 <p className="mt-1 text-muted-foreground">
                                     {filters.severity || filters.source
                                         ? 'No packages match the selected filters.'
                                         : isUnchecked
                                           ? 'Results appear here once packages have been checked against security advisories.'
-                                          : 'All packages are clear of known security advisories.'}
+                                          : stats.otherCount > 0
+                                            ? `${stats.otherCount} ${stats.otherCount === 1 ? 'advisory is' : 'advisories are'} avoided by updating dependencies, or only ${stats.otherCount === 1 ? 'concerns' : 'concern'} development.`
+                                            : 'All packages are clear of known security advisories.'}
                                 </p>
+                                {stats.otherCount > 0 && !filters.show && (
+                                    <Button
+                                        variant="outline"
+                                        size="sm"
+                                        className="mt-4"
+                                        onClick={() =>
+                                            applyFilters({ show: 'all' })
+                                        }
+                                    >
+                                        Show all advisories
+                                    </Button>
+                                )}
                             </CardContent>
                         </Card>
                     ) : (
@@ -485,21 +575,8 @@ export default function SecurityIndex({
                                                     {pkg.mirrorName}
                                                 </Badge>
                                             )}
-                                            <Badge variant="destructive">
-                                                {pkg.totalCount} vulnerabilit
-                                                {pkg.totalCount === 1
-                                                    ? 'y'
-                                                    : 'ies'}
-                                            </Badge>
-                                            <span className="text-sm text-muted-foreground">
-                                                {pkg.affectedVersionCount}{' '}
-                                                {pkg.affectedVersionCount === 1
-                                                    ? 'version'
-                                                    : 'versions'}{' '}
-                                                affected
-                                            </span>
                                         </div>
-                                        <div className="mt-1.5 flex items-center gap-2">
+                                        <div className="mt-1.5 flex flex-wrap items-center gap-2">
                                             <SeverityBadge
                                                 severity="critical"
                                                 count={pkg.criticalCount}
@@ -520,7 +597,14 @@ export default function SecurityIndex({
                                                 severity="unknown"
                                                 count={pkg.unknownCount}
                                             />
+                                            {pkg.otherCount > 0 && (
+                                                <span className="text-sm text-muted-foreground">
+                                                    {pkg.otherCount} avoidable
+                                                    or development only
+                                                </span>
+                                            )}
                                         </div>
+                                        <Remedies pkg={pkg} />
                                     </div>
                                     <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
                                 </Link>

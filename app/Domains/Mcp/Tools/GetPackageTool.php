@@ -111,6 +111,8 @@ class GetPackageTool extends Tool
                     'cve' => $match->advisory->cve,
                     'affected_package' => $match->dependency_name ?? $match->advisory->package_name,
                     'affected_versions' => $match->advisory->affected_versions,
+                    'exposure' => $match->exposure->value,
+                    'fixed_in' => $match->fixed_in,
                     'link' => $match->advisory->link,
                 ])
                 ->all(),

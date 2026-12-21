@@ -1,5 +1,6 @@
 import { storeVersion } from '@/actions/App/Domains/Package/Http/Controllers/ArtifactController';
 import { show } from '@/actions/App/Domains/Repository/Http/Controllers/RepositoryController';
+import { AdvisoryMatchCard } from '@/components/advisory-match-card';
 import { CopyButton } from '@/components/copy-button';
 import { EmptyState } from '@/components/empty-state';
 import GitProviderIcon, {
@@ -105,8 +106,6 @@ type PackageDownloadStatsData =
     App.Domains.Package.Contracts.Data.PackageDownloadStatsData;
 type PackageVersionDetailData =
     App.Domains.Package.Contracts.Data.PackageVersionDetailData;
-type SecurityAdvisoryMatchData =
-    App.Domains.Security.Contracts.Data.SecurityAdvisoryMatchData;
 
 interface PackageShowProps {
     organization: OrganizationData;
@@ -718,18 +717,25 @@ function VersionRow({
                 </span>
             </div>
             <div className="hidden w-28 md:block">
-                {version.vulnerabilityCount > 0 ? (
+                {version.affectedCount > 0 ? (
                     <span
                         className={cn(
                             'inline-flex items-center gap-1.5 font-medium',
                             severityTextClasses[
-                                version.highestSeverity ?? 'low'
+                                version.highestAffectedSeverity ?? 'low'
                             ],
                         )}
                     >
                         <ShieldAlert className="size-3.5" />
+                        {version.affectedCount}{' '}
+                        {version.highestAffectedSeverity ?? 'issue'}
+                    </span>
+                ) : version.vulnerabilityCount > 0 ? (
+                    <span className="text-muted-foreground">
                         {version.vulnerabilityCount}{' '}
-                        {version.highestSeverity ?? 'issue'}
+                        {version.vulnerabilityCount === 1
+                            ? 'advisory'
+                            : 'advisories'}
                     </span>
                 ) : (
                     <span className="text-muted-foreground/50">&mdash;</span>
@@ -1627,93 +1633,11 @@ export default function PackageShow({
                                                 </div>
                                                 <div className="space-y-2">
                                                     {activeVersion.advisoryMatches.map(
-                                                        (
-                                                            match: SecurityAdvisoryMatchData,
-                                                        ) => (
-                                                            <div
+                                                        (match) => (
+                                                            <AdvisoryMatchCard
                                                                 key={match.uuid}
-                                                                className="rounded-lg border p-3"
-                                                            >
-                                                                <div className="flex items-start justify-between gap-2">
-                                                                    <div className="min-w-0 flex-1">
-                                                                        <div className="flex items-center gap-2">
-                                                                            {match
-                                                                                .advisory
-                                                                                .link ? (
-                                                                                <a
-                                                                                    href={
-                                                                                        match
-                                                                                            .advisory
-                                                                                            .link
-                                                                                    }
-                                                                                    target="_blank"
-                                                                                    rel="noopener noreferrer"
-                                                                                    className="text-sm font-medium text-primary hover:underline"
-                                                                                >
-                                                                                    {
-                                                                                        match
-                                                                                            .advisory
-                                                                                            .title
-                                                                                    }
-                                                                                </a>
-                                                                            ) : (
-                                                                                <span className="text-sm font-medium">
-                                                                                    {
-                                                                                        match
-                                                                                            .advisory
-                                                                                            .title
-                                                                                    }
-                                                                                </span>
-                                                                            )}
-                                                                        </div>
-                                                                        <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                                                                            <Badge
-                                                                                variant={
-                                                                                    match
-                                                                                        .advisory
-                                                                                        .severity ===
-                                                                                        'critical' ||
-                                                                                    match
-                                                                                        .advisory
-                                                                                        .severity ===
-                                                                                        'high'
-                                                                                        ? 'destructive'
-                                                                                        : 'secondary'
-                                                                                }
-                                                                            >
-                                                                                {match.advisory.severity
-                                                                                    .charAt(
-                                                                                        0,
-                                                                                    )
-                                                                                    .toUpperCase() +
-                                                                                    match.advisory.severity.slice(
-                                                                                        1,
-                                                                                    )}
-                                                                            </Badge>
-                                                                            {match
-                                                                                .advisory
-                                                                                .cve && (
-                                                                                <Badge variant="outline">
-                                                                                    {
-                                                                                        match
-                                                                                            .advisory
-                                                                                            .cve
-                                                                                    }
-                                                                                </Badge>
-                                                                            )}
-                                                                            {match.matchType ===
-                                                                                'dependency' && (
-                                                                                <Badge variant="secondary">
-                                                                                    via{' '}
-                                                                                    {
-                                                                                        match.dependencyName
-                                                                                    }
-                                                                                </Badge>
-                                                                            )}
-                                                                        </div>
-                                                                    </div>
-                                                                </div>
-                                                            </div>
+                                                                match={match}
+                                                            />
                                                         ),
                                                     )}
                                                 </div>
