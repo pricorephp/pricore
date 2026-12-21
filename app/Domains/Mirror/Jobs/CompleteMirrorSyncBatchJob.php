@@ -106,10 +106,14 @@ class CompleteMirrorSyncBatchJob implements ShouldQueue
             ? RepositorySyncStatus::Failed
             : RepositorySyncStatus::Ok;
 
-        $mirror->update([
-            'sync_status' => $status,
-            'last_synced_at' => now(),
-        ]);
+        // A superseded batch still owns its log, but not the mirror's status.
+        $updated = Mirror::query()->whereKey($mirror->uuid)
+            ->where(fn ($query) => $query->whereNull('current_sync_uuid')->orWhere('current_sync_uuid', $this->syncLogUuid))
+            ->update(['sync_status' => $status, 'last_synced_at' => now()]);
+
+        if (! $updated) {
+            return;
+        }
 
         $mirror->refresh();
 
