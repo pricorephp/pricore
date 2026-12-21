@@ -14,8 +14,11 @@ Schedule::call(function () {
 
 Schedule::command('security:sync-advisories')->everyFourHours()->name('sync-advisories');
 
-// Packagist asks to stay away from the whole hour.
-Schedule::job(new SyncMalwareListJob)->cron('7,22,37,52 * * * *')->name('sync-malware-list');
+// Packagist asks to stay away from the whole hour. The minute differs per
+// installation, so they don't all fetch the list at once.
+$malwareListMinute = 1 + crc32((string) config('app.key')) % 14;
+
+Schedule::job(new SyncMalwareListJob)->cron("{$malwareListMinute}-59/15 * * * *")->name('sync-malware-list');
 
 Schedule::command('passport:purge')->daily()->name('purge-oauth-tokens');
 

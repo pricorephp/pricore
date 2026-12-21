@@ -14,6 +14,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $last_failed_at
  * @property bool $scan_pending
  * @property Carbon|null $malware_synced_at
+ * @property string|null $malware_last_modified The Last-Modified header of the stored malware list
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  *
