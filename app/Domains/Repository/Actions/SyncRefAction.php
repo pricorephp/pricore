@@ -7,9 +7,6 @@ use App\Domains\Repository\Contracts\Data\RefData;
 use App\Domains\Repository\Contracts\Data\RefTargetData;
 use App\Domains\Repository\Contracts\Data\SyncRefResultData;
 use App\Domains\Repository\Contracts\Interfaces\GitProviderInterface;
-use App\Domains\Repository\Exceptions\GitProviderRateLimitedException;
-use App\Domains\Repository\Jobs\Middleware\ReleaseWhenRateLimited;
-use App\Domains\Repository\Jobs\RetryDistArchivesJob;
 use App\Domains\Repository\Services\PackagePaths\PackagePathPattern;
 use App\Domains\Repository\Services\TagFormats\TagFormat;
 use App\Exceptions\ComposerMetadataException;
@@ -26,8 +23,7 @@ class SyncRefAction
         protected ResolvePackagePathsAction $resolvePackagePathsAction,
         protected FindOrCreatePackageAction $findOrCreatePackageAction,
         protected FetchReadmeAction $fetchReadmeAction,
-        protected CreateDistArchiveAction $createDistArchiveAction,
-        protected RecordDistArchiveAction $recordDistArchiveAction,
+        protected SyncDistArchiveAction $syncDistArchiveAction,
         protected DetachDistArchivesTask $detachDistArchivesTask,
     ) {}
 
@@ -229,7 +225,7 @@ class SyncRefAction
             // Retry an archive that failed to build. One removed on purpose,
             // such as by release retention, is not marked and stays removed.
             if (config('pricore.dist.enabled') && $existingVersion->dist_failed_at) {
-                $this->createDistForVersion($provider, $existingVersion, $package, $repository);
+                $this->syncDistArchiveAction->handle($provider, $existingVersion, $package, $repository);
             }
 
             return 'skipped';
@@ -280,48 +276,10 @@ class SyncRefAction
         });
 
         if (config('pricore.dist.enabled')) {
-            $this->createDistForVersion($provider, $result['version'], $package, $repository);
+            $this->syncDistArchiveAction->handle($provider, $result['version'], $package, $repository);
         }
 
         return $result['status'];
-    }
-
-    protected function createDistForVersion(
-        GitProviderInterface $provider,
-        PackageVersion $version,
-        Package $package,
-        Repository $repository,
-    ): void {
-        try {
-            $version->setRelation('package', $package);
-            $organizationSlug = $repository->organization->slug;
-
-            $dist = $this->createDistArchiveAction->handle($provider, $version, $organizationSlug);
-
-            if ($dist) {
-                $this->recordDistArchiveAction->handle($version, $dist, $organizationSlug);
-
-                return;
-            }
-        } catch (GitProviderRateLimitedException $e) {
-            $version->update(['dist_failed_at' => now()]);
-            ReleaseWhenRateLimited::remember($repository->uuid, $e->retryAfter);
-
-            if ($version->source_reference) {
-                RetryDistArchivesJob::dispatch($repository->uuid, $version->source_reference)->delay($e->retryAfter);
-            }
-
-            return;
-        } catch (\Throwable $e) {
-            Log::warning('Failed to create dist archive', [
-                'package' => $package->name,
-                'version' => $version->version,
-                'error' => $e->getMessage(),
-            ]);
-        }
-
-        // Marks the version for a retry on the next sync.
-        $version->update(['dist_failed_at' => now()]);
     }
 
     /**
