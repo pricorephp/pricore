@@ -52,3 +52,23 @@ it('takes the publication time of mirrored versions from upstream', function (ar
     'appeared after the first sync' => [['time' => '2020-01-01'], '2025-01-01', 'now'],
     'unreadable date' => [['published-time' => 'nonsense'], '2025-01-01', 'now'],
 ]);
+
+it('keeps the publication time from upstream for versions mirrored before the upgrade', function () {
+    $mirror = Mirror::factory()->create(['organization_uuid' => $this->organization->uuid]);
+    $create = fn (?string $mirrorUuid, array $composerJson) => PackageVersion::factory()
+        ->forPackage(Package::factory()->withoutRepository()->forOrganization($this->organization)->create(['mirror_uuid' => $mirrorUuid]))
+        ->create(['released_at' => '2020-01-01', 'published_at' => '2020-01-01', 'composer_json' => $composerJson]);
+
+    $reported = $create($mirror->uuid, ['published-time' => '2024-05-01T10:00:00+02:00']);
+    $unreadable = $create($mirror->uuid, ['published-time' => 'nonsense']);
+    $unreported = $create($mirror->uuid, []);
+    $own = $create(null, ['published-time' => '2024-05-01T10:00:00+02:00']);
+
+    $migration = require database_path('migrations/2026_12_21_210000_add_malware_protection.php');
+    (fn () => $this->restoreUpstreamPublicationTimes())->call($migration);
+
+    expect($reported->refresh()->published_at->toIso8601String())->toBe('2024-05-01T08:00:00+00:00')
+        ->and($unreadable->refresh()->published_at->toDateString())->toBe('2020-01-01')
+        ->and($unreported->refresh()->published_at->toDateString())->toBe('2020-01-01')
+        ->and($own->refresh()->published_at->toDateString())->toBe('2020-01-01');
+});

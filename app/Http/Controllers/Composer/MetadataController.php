@@ -143,7 +143,7 @@ class MetadataController extends Controller
             return $this->withCacheHeaders(new JsonResponse, $lastModified, $maxAge)->setNotModified();
         }
 
-        $malwareListing = MalwareListing::forPackage($package);
+        $malwareListing = $organization->malware_blocking_enabled ? MalwareListing::forPackage($package) : null;
 
         // Everything the body is built from, so a change is served under a new
         // key instead of every write path having to forget the old one.
@@ -159,7 +159,6 @@ class MetadataController extends Controller
             (int) config('pricore.dist.enabled'),
             self::FORMAT_VERSION,
             $malwareListing?->affected_versions,
-            (int) $organization->malware_blocking_enabled,
         ]));
 
         $content = Cache::get($cacheKey);
@@ -175,8 +174,7 @@ class MetadataController extends Controller
                     ])
                     // Composer versions without support for malware lists only
                     // avoid what is not offered to them
-                    ->reject(fn (PackageVersion $version) => $organization->malware_blocking_enabled
-                        && $malwareListing?->affects($version->normalized_version))
+                    ->reject(fn (PackageVersion $version) => (bool) $malwareListing?->affects($version->normalized_version))
                     ->map(fn (PackageVersion $version) => VersionMetadataData::fromPackageVersion($version)->toArray())
                     ->all()
             );

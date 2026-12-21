@@ -33,8 +33,10 @@ class PackageController extends Controller
             ],
         ];
 
-        // Only packages from another registry can be on the malware list.
-        if ($organization->mirrors()->exists()) {
+        // Composer blocks what is on the list by default, so an organization
+        // that turned blocking off must not advertise it. Only packages from
+        // another registry can be on it.
+        if ($organization->malware_blocking_enabled && $organization->mirrors()->exists()) {
             $rootMetadata['filter'] = [
                 'metadata' => true,
                 'lists' => ['malware' => ['enabled' => true]],

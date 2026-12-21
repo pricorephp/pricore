@@ -48,7 +48,7 @@ A repository you just added is therefore new to Composer as well. Add your packa
 
 ## Settings
 
-Under **Organization Settings** > **Security**, admins and the owner can turn off scanning, only the emails, or blocking malware. All are on by default.
+Under **Organization Settings** > **Security**, admins and the owner can turn off scanning, only the emails, or blocking malware. All are on by default. With malware blocking off, Pricore also stops passing the list on to Composer, so Composer no longer blocks these versions from your registry either.
 
 ## When scans run
 

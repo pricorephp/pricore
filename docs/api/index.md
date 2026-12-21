@@ -196,7 +196,7 @@ Without a token, allowed by anonymous access, only the organization's own packag
 
 ### Malware List
 
-Returns the package versions listed as malware, for Composer 2.10 and later. The root `packages.json` refers to it under `filter` when the organization has a registry mirror. Metadata of a listed package has the same information in its own `filter` key.
+Returns the package versions listed as malware, for Composer 2.10 and later. The root `packages.json` refers to it under `filter` when the organization has a registry mirror and blocks malware. Metadata of a listed package has the same information in its own `filter` key.
 
 ```
 GET /{organization}/malware-summary.json
