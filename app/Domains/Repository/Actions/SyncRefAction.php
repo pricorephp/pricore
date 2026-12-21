@@ -7,6 +7,9 @@ use App\Domains\Repository\Contracts\Data\RefData;
 use App\Domains\Repository\Contracts\Data\RefTargetData;
 use App\Domains\Repository\Contracts\Data\SyncRefResultData;
 use App\Domains\Repository\Contracts\Interfaces\GitProviderInterface;
+use App\Domains\Repository\Exceptions\GitProviderRateLimitedException;
+use App\Domains\Repository\Jobs\Middleware\ReleaseWhenRateLimited;
+use App\Domains\Repository\Jobs\RetryDistArchivesJob;
 use App\Domains\Repository\Services\PackagePaths\PackagePathPattern;
 use App\Domains\Repository\Services\TagFormats\TagFormat;
 use App\Exceptions\ComposerMetadataException;
@@ -290,6 +293,7 @@ class SyncRefAction
         Repository $repository,
     ): void {
         try {
+            $version->setRelation('package', $package);
             $organizationSlug = $repository->organization->slug;
 
             $dist = $this->createDistArchiveAction->handle($provider, $version, $organizationSlug);
@@ -299,6 +303,15 @@ class SyncRefAction
 
                 return;
             }
+        } catch (GitProviderRateLimitedException $e) {
+            $version->update(['dist_failed_at' => now()]);
+            ReleaseWhenRateLimited::remember($repository->uuid, $e->retryAfter);
+
+            if ($version->source_reference) {
+                RetryDistArchivesJob::dispatch($repository->uuid, $version->source_reference)->delay($e->retryAfter);
+            }
+
+            return;
         } catch (\Throwable $e) {
             Log::warning('Failed to create dist archive', [
                 'package' => $package->name,
