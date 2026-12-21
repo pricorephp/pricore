@@ -17,6 +17,9 @@
     "devDependencies": {
         "@babel/core": "^7.26.0",
         "@eslint/js": "^10.0.1",
+        "@fontsource-variable/dm-sans": "^5.3.1",
+        "@fontsource-variable/domine": "^5.3.1",
+        "@fontsource-variable/jetbrains-mono": "^5.3.1",
         "@laravel/vite-plugin-wayfinder": "^0.1.11",
         "@rolldown/plugin-babel": "^0.3.2",
         "@tailwindcss/typography": "^0.5.20",

@@ -1,4 +1,10 @@
+---
+description: Install Pricore with Docker or from source.
+---
+
 # Installation
+
+To try Pricore on your own machine, follow the [quickstart](/getting-started/quickstart). This page is the short version for people who know their way around.
 
 ## Docker
 
@@ -15,11 +21,11 @@ The first boot generates an `APP_KEY`, creates a SQLite database and runs the mi
 docker compose exec app php artisan pricore:install
 ```
 
-Pricore is now running at `http://localhost:8000`. Before you put it on a real domain, read the [Docker guide](/self-hosting/docker): you'll want to set `APP_URL`, provide your own `APP_KEY` and put a reverse proxy with TLS in front of it.
+Pricore is now running at `http://localhost:8000`. Before you put it on a real domain, read the [Docker guide](/self-hosting/docker): you'll want to set `APP_URL`, provide your own `APP_KEY` and Reverb credentials, and put a reverse proxy with TLS in front of it.
 
 ## From source
 
-To work on Pricore itself, or to run it without Docker, you need PHP 8.4, Node.js 22, Composer and Redis. See [Requirements](/self-hosting/requirements) for the full list.
+To work on Pricore itself, or to run it without Docker, you need PHP 8.4, Node.js 22, Composer and Redis. See [Without Docker](/self-hosting/requirements) for the full list.
 
 ```bash
 git clone https://github.com/pricorephp/pricore.git

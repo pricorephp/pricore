@@ -1,4 +1,8 @@
-# Security Auditing
+---
+description: How Pricore finds vulnerable packages, and how to use composer audit with your registry.
+---
+
+# Security auditing
 
 Pricore downloads the security advisories that [Packagist publishes](https://packagist.org/apidoc#list-security-advisories) and checks your packages against them. It also serves those advisories to `composer audit`.
 
@@ -22,6 +26,8 @@ An advisory only names the affected versions. When it says "up to and including 
 These results describe what your packages allow, not what a project has installed. Run `composer audit` in the project to check that.
 
 ## Where to see results
+
+<Screenshot name="security" alt="The Security page with counts per severity and the packages that need action, each with the change that resolves it" />
 
 The **Security** page of an organization lists the packages that need action, with counts per severity and what resolves them, such as "Raise guzzlehttp/guzzle to a fixed version, such as 7.4.5". One change often resolves several advisories. A problem that occurs in several branches of a package counts once. Choose **All advisories** to include the avoidable and development ones.
 
@@ -88,4 +94,4 @@ Pricore's `packages.json` tells Composer where to find advisories, so `composer 
 composer audit
 ```
 
-See the [API reference](/api/#security-advisories) for the endpoint.
+See the [Composer API](/api/composer#security-advisories) for the endpoint.

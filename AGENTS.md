@@ -63,7 +63,7 @@ Commit `resources/types/generated.d.ts` when DTOs or enums marked `#[TypeScript]
 
 ### Documentation
 
-User-facing docs live in `docs/` (VitePress): `npm run docs:dev`. Update them when a change affects users or self-hosters. Regenerate the OpenAPI spec with `composer api:docs` after changing the REST API.
+User-facing docs live in `docs/` (VitePress): `npm run docs:dev`. Update them when a change affects users or self-hosters. Regenerate the OpenAPI spec with `composer api:docs` after changing the REST API. The REST reference under `docs/api/rest` is generated from that spec, so describe endpoints in the docblocks of the API controllers. New pages need a `description` in their frontmatter and a place in the sidebar (`docs/.vitepress/config.ts`).
 
 ## Architecture
 

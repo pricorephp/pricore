@@ -1,8 +1,12 @@
-# Requirements
+---
+description: Requirements, web server and background processes for running Pricore without Docker.
+---
 
-What you need to run Pricore without Docker. The [Docker image](/self-hosting/docker) contains all of this.
+# Without Docker
 
-## Software
+Run Pricore on your own PHP stack. The [Docker image](/self-hosting/docker) contains everything on this page, and is less work to keep up to date.
+
+## Requirements
 
 | | Version | Notes |
 |---|---|---|
@@ -23,6 +27,38 @@ sudo apt install git openssh-client redis-server \
 ```
 
 A small team fits on 1 CPU and 1 GB of RAM. Disk usage depends on your packages; every version and every branch push adds an archive. See [Dist Archives](/guide/dist-mirroring#cleaning-up) to keep it in check.
+
+## Installing
+
+```bash
+git clone https://github.com/pricorephp/pricore.git /var/www/pricore
+cd /var/www/pricore
+git checkout "$(git describe --tags --abbrev=0)"
+composer install --no-dev --optimize-autoloader
+cp .env.example .env
+php artisan key:generate
+php artisan passport:keys
+```
+
+Set at least these in `.env`, and see [Configuration](/getting-started/configuration#example) for a complete example:
+
+```bash
+APP_ENV=production
+APP_DEBUG=false
+APP_URL=https://pricore.example.com
+```
+
+Then build the frontend, create the database and add the first account:
+
+```bash
+npm ci
+npm run build
+php artisan migrate --force
+php artisan optimize
+php artisan pricore:install
+```
+
+Run `php artisan optimize` again after every change to `.env`.
 
 ## Web server
 
@@ -103,4 +139,4 @@ Then enable the services:
 sudo systemctl enable --now pricore-horizon pricore-reverb
 ```
 
-After deploying a new version, run `php artisan horizon:terminate` so Horizon restarts with the new code.
+To install a new version later, follow [Updating](/self-hosting/updating#from-source).

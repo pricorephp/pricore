@@ -1,3 +1,7 @@
+---
+description: Where packages come from, how versions work, and how to install or upload them.
+---
+
 # Packages
 
 A package in Pricore comes from one of three sources:
@@ -62,6 +66,6 @@ curl --fail-with-body \
   https://pricore.example.com/acme/api/packages/upload
 ```
 
-The [API reference](/api/#upload-a-package-version) lists the responses and errors.
+[CI and update bots](/guide/ci#publishing-a-package) has a complete GitHub Actions workflow, and the [Composer API](/api/composer#upload-a-package-version) lists the responses and errors.
 
 The upload endpoint only adds versions to packages that already exist. A leaked CI token therefore can't introduce a new package, for example one with the name of a public package that your projects would then install from Pricore instead.

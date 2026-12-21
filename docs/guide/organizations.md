@@ -1,8 +1,14 @@
+---
+description: Organizations, roles and members in Pricore, and what each role can do.
+---
+
 # Organizations
 
 An organization is a Composer repository with its own packages, repositories, members and access tokens. Nothing is shared between organizations: a token for one organization can't install packages from another.
 
 Most teams need a single organization. Create more when groups should not see each other's packages, for example separate clients.
+
+<Screenshot name="overview" alt="The overview of an organization with its repositories, vulnerabilities and downloads" />
 
 ## Creating an organization
 

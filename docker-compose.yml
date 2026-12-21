@@ -13,6 +13,7 @@ services:
       - APP_DEBUG=${APP_DEBUG:-false}
       - APP_KEY=${APP_KEY:-}
       - APP_URL=${APP_URL:-http://localhost:8000}
+      - TRUSTED_PROXIES=${TRUSTED_PROXIES:-}
       - DB_CONNECTION=${DB_CONNECTION:-sqlite}
       - DB_DATABASE=${DB_DATABASE:-/app/database/data/database.sqlite}
       - REDIS_HOST=redis
@@ -30,6 +31,9 @@ services:
       - REVERB_HOST=reverb
       - REVERB_PORT=8080
       - REVERB_SCHEME=http
+      # Where the browser connects to Reverb: your proxy by default
+      - REVERB_ECHO_PORT=${REVERB_ECHO_PORT:-443}
+      - REVERB_ECHO_SCHEME=${REVERB_ECHO_SCHEME:-https}
     networks:
       - pricore-network
     depends_on:

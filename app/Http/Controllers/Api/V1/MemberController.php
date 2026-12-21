@@ -20,6 +20,8 @@ use Spatie\LaravelData\PaginatedDataCollection;
 class MemberController extends ApiController
 {
     /**
+     * List members.
+     *
      * @return PaginatedDataCollection<array-key, OrganizationMemberData>
      */
     public function index(Request $request, Organization $organization): PaginatedDataCollection
@@ -34,6 +36,9 @@ class MemberController extends ApiController
         return OrganizationMemberData::collect($members, PaginatedDataCollection::class);
     }
 
+    /**
+     * Invite someone to the organization by email.
+     */
     public function store(AddMemberRequest $request, Organization $organization, SendOrganizationInvitationAction $sendInvitation): OrganizationInvitationData
     {
         $this->authorize('manageMembers', $organization);
@@ -58,6 +63,9 @@ class MemberController extends ApiController
         return OrganizationInvitationData::fromModel($invitation);
     }
 
+    /**
+     * Change a member's role.
+     */
     public function update(UpdateMemberRoleRequest $request, Organization $organization, OrganizationUser $member, RecordActivityTask $recordActivity): OrganizationMemberData
     {
         $this->authorize('manageMembers', $organization);
@@ -91,6 +99,9 @@ class MemberController extends ApiController
         );
     }
 
+    /**
+     * Remove a member.
+     */
     public function destroy(Request $request, Organization $organization, OrganizationUser $member, RecordActivityTask $recordActivity): Response
     {
         $this->authorize('manageMembers', $organization);

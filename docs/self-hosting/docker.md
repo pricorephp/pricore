@@ -1,3 +1,7 @@
+---
+description: Run Pricore in production with Docker Compose behind a reverse proxy.
+---
+
 # Docker
 
 The official image `ghcr.io/pricorephp/pricore` contains PHP, FrankenPHP and the built frontend. The compose file runs it as five containers:
@@ -23,13 +27,26 @@ Create a `.env` next to it. Docker Compose reads it automatically:
 ```bash
 APP_URL=https://pricore.example.com
 APP_KEY=base64:...
+
+# Your reverse proxy, as the container sees it
+TRUSTED_PROXIES=172.16.0.0/12
+
+# Any random values, shared by Pricore and Reverb
+REVERB_APP_KEY=...
+REVERB_APP_SECRET=...
 ```
 
-Generate the key with:
+Generate the values with:
 
 ```bash
-echo "base64:$(openssl rand -base64 32)"
+echo "APP_KEY=base64:$(openssl rand -base64 32)"
+echo "REVERB_APP_KEY=$(openssl rand -hex 16)"
+echo "REVERB_APP_SECRET=$(openssl rand -hex 32)"
 ```
+
+::: warning Set your own Reverb credentials
+Without them, the compose file uses defaults that are public in the Pricore repository. Anyone who can reach Reverb could then listen in on updates, such as sync activity and package names.
+:::
 
 Without an `APP_KEY`, the container generates one on first boot and stores it in `storage/app_key` on the volume. That works, but a key you manage yourself is easier to back up and harder to lose.
 
@@ -44,13 +61,27 @@ On every start, the `app` container runs the migrations and caches the configura
 
 ## Configuration
 
-The compose file passes only a few variables to the containers. To set others, such as mail or GitHub OAuth, add them to `.env` and to the `environment` list of the `app`, `horizon` and `scheduler` services. See [Configuration](/getting-started/configuration) for all variables.
+The compose file passes only a few variables from `.env` to the containers. Mail, GitHub OAuth and most other settings are ignored until you pass them too. The easiest way is a `docker-compose.override.yml` next to the compose file, which gives the containers everything in `.env`:
 
-To use MySQL or PostgreSQL instead of SQLite, set `DB_CONNECTION`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME` and `DB_PASSWORD` the same way. `APP_PORT` changes the port the web interface is published on.
+```yaml
+x-pricore: &pricore
+  env_file: .env
+
+services:
+  app: *pricore
+  horizon: *pricore
+  scheduler: *pricore
+```
+
+Docker Compose merges it automatically, and it stays yours when you download a newer `docker-compose.yml`. Run `docker compose up -d` after every change to `.env`. See [Configuration](/getting-started/configuration) for all variables.
+
+To use MySQL or PostgreSQL instead of SQLite, set `DB_CONNECTION`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME` and `DB_PASSWORD` in `.env`, with the override file above. `APP_PORT` changes the port the web interface is published on.
 
 ## Reverse proxy
 
-Run Pricore behind a proxy that terminates TLS, and set `TRUSTED_PROXIES` to the proxy's address. The proxy must forward `/app` to the Reverb container for live updates to work.
+Run Pricore behind a proxy that terminates TLS. The proxy must forward `/app` to the Reverb container for live updates to work.
+
+Set `TRUSTED_PROXIES` to the address the container sees, so Pricore knows the real client IP. For a proxy on the same machine that is the gateway of the Docker network, not `127.0.0.1`; `172.16.0.0/12` covers Docker's usual range. Make sure port 8000 and 8080 can only be reached through the proxy, for example with a firewall.
 
 ::: code-group
 
@@ -92,6 +123,15 @@ server {
 
 :::
 
+### Without a proxy {#without-a-proxy}
+
+On your own machine, the browser connects to Reverb directly. Add this to `.env`, or live updates won't work:
+
+```bash
+REVERB_ECHO_PORT=8080
+REVERB_ECHO_SCHEME=http
+```
+
 ## Updating
 
 ```bash
@@ -99,13 +139,7 @@ docker compose pull
 docker compose up -d
 ```
 
-Migrations run automatically when the new `app` container starts. Check the [release notes](https://github.com/pricorephp/pricore/releases) before upgrading for steps that need your attention.
-
-::: warning Compose files from before the database volume moved
-Older compose files mounted `pricore-database` on `/app/database`. That hid the migrations shipped with each new image, so upgrades skipped them. The container now refuses to start with that layout.
-
-Download the current `docker-compose.yml`, or change the `pricore-database` mounts in your own file to `/app/database/data`. The database moves along with the volume. If you set `DB_DATABASE` yourself, change it to `/app/database/data/database.sqlite`. The old `migrations`, `factories` and `seeders` directories left on the volume can be deleted; keep the `database.sqlite` file.
-:::
+Read [Updating](/self-hosting/updating) first: it covers backups, pinning a version and going back.
 
 ## Common tasks
 
@@ -115,17 +149,6 @@ docker compose logs -f
 
 # Run an artisan command
 docker compose exec app php artisan sync:repository --all
-
-# Back up the SQLite database
-docker compose exec app php -r "(new PDO('sqlite:/app/database/data/database.sqlite'))->exec(\"VACUUM INTO '/app/database/data/backup.sqlite'\");"
 ```
 
-## Troubleshooting
-
-**Repositories don't sync.** Check that the `horizon` container is running: `docker compose ps`, then `docker compose logs horizon`.
-
-**The containers keep restarting.** Run `docker compose logs app`. The entrypoint prints what it's doing and why it stops, for example the old volume layout described above.
-
-**Sync status doesn't update live.** The browser must reach Reverb at `/app` on your domain. Check the proxy configuration, and the browser console for WebSocket errors.
-
-**Links point to `localhost`.** Set `APP_URL` in `.env` and run `docker compose up -d` again.
+See [Commands](/reference/commands) for all artisan commands, [Backups](/self-hosting/backups) for backing up the volumes and [Troubleshooting](/troubleshooting) when something doesn't work.

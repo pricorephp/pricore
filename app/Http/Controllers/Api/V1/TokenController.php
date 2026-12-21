@@ -26,6 +26,8 @@ class TokenController extends ApiController
     ) {}
 
     /**
+     * List the organization's access tokens.
+     *
      * @return PaginatedDataCollection<array-key, AccessTokenData>
      */
     public function index(Request $request, Organization $organization): PaginatedDataCollection
@@ -40,6 +42,11 @@ class TokenController extends ApiController
         return AccessTokenData::collect($tokens, PaginatedDataCollection::class);
     }
 
+    /**
+     * Create an organization access token.
+     *
+     * The response is the only time the token is shown.
+     */
     public function store(StoreAccessTokenRequest $request, Organization $organization): TokenCreatedData
     {
         $this->authorize('viewSettings', $organization);
@@ -56,6 +63,9 @@ class TokenController extends ApiController
         );
     }
 
+    /**
+     * Update an organization access token.
+     */
     public function update(UpdateAccessTokenRequest $request, Organization $organization, AccessToken $token): AccessTokenData
     {
         $this->authorize('viewSettings', $organization);
@@ -76,6 +86,9 @@ class TokenController extends ApiController
         return AccessTokenData::fromModel($token->refresh());
     }
 
+    /**
+     * Revoke an organization access token.
+     */
     public function destroy(Request $request, Organization $organization, AccessToken $token): Response
     {
         $this->authorize('viewSettings', $organization);

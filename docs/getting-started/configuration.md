@@ -1,6 +1,10 @@
+---
+description: Every environment variable for Pricore, from the database and mail to OAuth, storage and private networks.
+---
+
 # Configuration
 
-Pricore is configured with environment variables, either in `.env` or in the environment of your containers. This page lists the variables specific to Pricore and the Laravel settings you are most likely to change. Everything else follows the [Laravel defaults](https://laravel.com/docs/configuration).
+Pricore is configured with environment variables in `.env`. With Docker, [pass them to the containers](/self-hosting/docker#configuration) as well. This page lists the variables specific to Pricore and the Laravel settings you are most likely to change. Everything else follows the [Laravel defaults](https://laravel.com/docs/configuration).
 
 ## Application
 
@@ -91,6 +95,10 @@ REVERB_APP_SECRET=a-random-secret
 REVERB_HOST=localhost
 REVERB_PORT=8080
 REVERB_SCHEME=http
+
+REVERB_ECHO_HOST=pricore.example.com
+REVERB_ECHO_PORT=443
+REVERB_ECHO_SCHEME=https
 ```
 
 There are two sets of variables, because the Reverb server and the browser usually see different addresses. `REVERB_HOST`, `REVERB_PORT` and `REVERB_SCHEME` are where Reverb itself listens, for example `http` on port 8080 inside your network. `REVERB_ECHO_*` is what the browser connects to, typically your public domain on port 443 through the reverse proxy.

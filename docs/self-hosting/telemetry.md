@@ -1,3 +1,7 @@
+---
+description: What the anonymous daily report contains, and how to turn it off.
+---
+
 # Telemetry
 
 Once a day, every self-hosted Pricore installation sends a small anonymous report to `https://telemetry.pricore.dev/v1/report`. It tells us which versions are in use, which databases and features to keep supporting, and roughly how large installations are. It never contains package names, repository URLs, organization names, e-mail addresses, tokens, hostnames or your `APP_URL`.

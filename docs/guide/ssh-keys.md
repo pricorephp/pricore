@@ -1,4 +1,8 @@
-# SSH Keys
+---
+description: Give Pricore access to private Git servers with an SSH deploy key.
+---
+
+# SSH keys
 
 [Generic Git repositories](/guide/repositories#generic-git) that aren't public need an SSH key. Pricore generates the key pair; you add the public key to your Git server as a deploy key.
 
