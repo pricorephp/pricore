@@ -18,7 +18,12 @@ import AppLayout from '@/layouts/app-layout';
 import { createOrganizationBreadcrumb } from '@/lib/breadcrumbs';
 import { cn } from '@/lib/utils';
 import { Deferred, Head, Link, usePage } from '@inertiajs/react';
-import { ArrowRight, ShieldCheck, ShieldQuestion } from 'lucide-react';
+import {
+    ArrowRight,
+    ShieldCheck,
+    ShieldQuestion,
+    TriangleAlert,
+} from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 
@@ -381,7 +386,9 @@ function SecurityPanel({
           ? 'Security advisories have not been downloaded yet.'
           : syncStatus.isStale
             ? 'Security advisories are out of date.'
-            : null;
+            : syncStatus.lastSyncFailed
+              ? 'The last advisory sync failed.'
+              : null;
 
     return (
         <Card className="h-full">
@@ -416,6 +423,12 @@ function SecurityPanel({
                     </div>
                 ) : (
                     <div className="space-y-5">
+                        {uncheckedReason && (
+                            <p className="flex items-center gap-2 text-sm text-amber-700 dark:text-amber-400">
+                                <TriangleAlert className="size-4 shrink-0" />
+                                {uncheckedReason}
+                            </p>
+                        )}
                         <div>
                             <div className="text-3xl font-semibold tracking-tight tabular-nums">
                                 {total}
