@@ -7,7 +7,12 @@ use App\Domains\Repository\Contracts\Data\RefData;
 use App\Domains\Repository\Contracts\Data\RefTargetData;
 use App\Domains\Repository\Contracts\Data\SyncRefResultData;
 use App\Domains\Repository\Contracts\Interfaces\GitProviderInterface;
+use App\Domains\Repository\Exceptions\GitProviderRateLimitedException;
+use App\Domains\Repository\Jobs\Middleware\ReleaseWhenRateLimited;
+use App\Domains\Repository\Jobs\RetryDistArchivesJob;
+use App\Domains\Repository\Services\GitProviders\GenericGitProvider;
 use App\Domains\Repository\Services\PackagePaths\PackagePathPattern;
+use App\Domains\Repository\Services\RepositoryFileCache;
 use App\Domains\Repository\Services\TagFormats\TagFormat;
 use App\Exceptions\ComposerMetadataException;
 use App\Models\Package;
@@ -26,6 +31,7 @@ class SyncRefAction
         protected CreateDistArchiveAction $createDistArchiveAction,
         protected RecordDistArchiveAction $recordDistArchiveAction,
         protected DetachDistArchivesTask $detachDistArchivesTask,
+        protected RepositoryFileCache $repositoryFileCache,
     ) {}
 
     /**
@@ -50,13 +56,20 @@ class SyncRefAction
         $composerJsonFound = false;
         $composerJsonMissing = false;
 
-        [$paths, $narrowed] = $this->pathsFor($provider, $repository, $ref, $format, $target);
+        // A branch can move between discovery and the queued read. Only the
+        // shallow-clone fallback needs a name for git clone --branch.
+        $revision = $provider instanceof GenericGitProvider ? $ref->name : $ref->commit;
+        [$paths, $narrowed] = $this->pathsFor($provider, $repository, $revision, $format, $target);
         $checkedPaths = [];
 
         while ($paths !== []) {
             foreach ($paths as $path) {
                 $checkedPaths[] = $path;
-                $composerJson = $provider->getFileContent($ref->name, self::join($path, 'composer.json'));
+                $manifest = self::join($path, 'composer.json');
+                $composerJson = $this->repositoryFileCache->remember(
+                    $repository, $ref->commit, $manifest,
+                    fn () => $provider->getFileContent($revision, $manifest),
+                );
 
                 if ($composerJson === null) {
                     $composerJsonMissing = true;
@@ -116,7 +129,7 @@ class SyncRefAction
 
                 $syncedPackageUuids[] = $package->uuid;
 
-                match ($this->syncVersion($provider, $repository, $ref, $package, $metadata, $path, $format, $target)) {
+                match ($this->syncVersion($provider, $repository, $ref, $package, $metadata, $path, $format, $target, $revision)) {
                     'added' => $result->added++,
                     'updated' => $result->updated++,
                     default => $result->skipped++,
@@ -126,7 +139,7 @@ class SyncRefAction
             // The directory saved from an earlier sync is stale when the package
             // moved between tags, so look for it everywhere else
             $paths = $narrowed && ! $composerJsonFound
-                ? array_values(array_diff($this->resolvePackagePathsAction->handle($provider, $repository, $ref->name), $checkedPaths))
+                ? array_values(array_diff($this->resolvePackagePathsAction->handle($provider, $repository, $revision), $checkedPaths))
                 : [];
             $narrowed = false;
         }
@@ -157,12 +170,12 @@ class SyncRefAction
     protected function pathsFor(
         GitProviderInterface $provider,
         Repository $repository,
-        RefData $ref,
+        string $revision,
         ?TagFormat $format,
         RefTargetData $target,
     ): array {
         if ($format === null || $target->isShared()) {
-            return [$this->resolvePackagePathsAction->handle($provider, $repository, $ref->name), false];
+            return [$this->resolvePackagePathsAction->handle($provider, $repository, $revision), false];
         }
 
         $selected = $repository->package_paths ?: [PackagePathPattern::ROOT];
@@ -179,7 +192,7 @@ class SyncRefAction
             return [[(string) $known->source_path], true];
         }
 
-        return [$this->resolvePackagePathsAction->handle($provider, $repository, $ref->name), false];
+        return [$this->resolvePackagePathsAction->handle($provider, $repository, $revision), false];
     }
 
     /**
@@ -194,6 +207,7 @@ class SyncRefAction
         string $path,
         ?TagFormat $format,
         RefTargetData $target,
+        string $revision,
     ): string {
         $sourcePath = $path === '' ? null : $path;
 
@@ -232,7 +246,10 @@ class SyncRefAction
             return 'skipped';
         }
 
-        $readme = $this->fetchReadmeAction->handle($provider, $ref->name, $path);
+        $readme = $this->repositoryFileCache->remember(
+            $repository, $ref->commit, self::join($path, 'README.md'),
+            fn () => $this->fetchReadmeAction->handle($provider, $revision, $path),
+        );
         $sourceUrl = $provider->getRepositoryUrl();
 
         $result = DB::transaction(function () use ($metadata, $ref, $package, $sourceUrl, $sourcePath, $readme): array {
@@ -290,6 +307,7 @@ class SyncRefAction
         Repository $repository,
     ): void {
         try {
+            $version->setRelation('package', $package);
             $organizationSlug = $repository->organization->slug;
 
             $dist = $this->createDistArchiveAction->handle($provider, $version, $organizationSlug);
@@ -299,6 +317,15 @@ class SyncRefAction
 
                 return;
             }
+        } catch (GitProviderRateLimitedException $e) {
+            $version->update(['dist_failed_at' => now()]);
+            ReleaseWhenRateLimited::remember($repository->uuid, $e->retryAfter);
+
+            if ($version->source_reference) {
+                RetryDistArchivesJob::dispatch($repository->uuid, $version->source_reference)->delay($e->retryAfter);
+            }
+
+            return;
         } catch (\Throwable $e) {
             Log::warning('Failed to create dist archive', [
                 'package' => $package->name,

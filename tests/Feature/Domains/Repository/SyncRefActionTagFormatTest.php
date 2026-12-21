@@ -92,7 +92,7 @@ it('reads only the known package directory for a package synced before', functio
     ($this->sync)(tagFormatProvider($this->files, $this->directories), 'main', isTag: false);
 
     $requested = [];
-    ($this->sync)(tagFormatProvider($this->files, $this->directories, $requested), 'crm@2.0.0');
+    ($this->sync)(tagFormatProvider($this->files, $this->directories, $requested), 'crm@2.0.0', str_repeat('b', 40));
 
     expect(array_values(array_unique(array_filter($requested, fn (string $path) => str_ends_with($path, 'composer.json')))))
         ->toBe(['packages/crm/composer.json'])
@@ -187,7 +187,7 @@ it('finds a package that lived in another directory at an older tag', function (
     ($this->sync)(tagFormatProvider([
         'packages/payments/composer.json' => tagFormatComposerJson('acme/billing'),
         'packages/crm/composer.json' => tagFormatComposerJson('acme/crm'),
-    ], ['packages' => [['name' => 'payments', 'type' => 'dir'], ['name' => 'crm', 'type' => 'dir']]]), 'main', isTag: false);
+    ], ['packages' => [['name' => 'payments', 'type' => 'dir'], ['name' => 'crm', 'type' => 'dir']]]), 'main', str_repeat('b', 40), isTag: false);
 
     expect(Package::query()->where('name', 'acme/billing')->sole()->source_path)->toBe('packages/payments');
 
