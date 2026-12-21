@@ -7,9 +7,12 @@ use App\Domains\Repository\Exceptions\GitProviderException;
 use App\Domains\Repository\Services\Archive\ZipSubtreeExtractor;
 use Illuminate\Contracts\Process\ProcessResult;
 use Illuminate\Support\Facades\Process;
+use Symfony\Component\Process\Exception\ExceptionInterface as ProcessException;
 
 class CachedGitProvider implements GitProviderInterface
 {
+    private GitBatchReader|false|null $reader = null;
+
     public function __construct(
         protected string $clonePath,
         protected string $repositoryIdentifier,
@@ -29,6 +32,27 @@ class CachedGitProvider implements GitProviderInterface
     {
         if (! $this->isUsableRef($ref)) {
             return null;
+        }
+
+        $this->ensureRepositoryAccess();
+
+        if ($this->reader !== false) {
+            try {
+                $this->reader ??= new GitBatchReader($this->clonePath);
+                $contents = $this->reader->read("{$ref}:{$path}");
+
+                if ($contents !== false) {
+                    if ($contents === null) {
+                        $this->ensureRefResolves($ref);
+                    }
+
+                    return $contents;
+                }
+            } catch (ProcessException) {
+                // Retry this read and the rest of the job with individual commands.
+            }
+
+            $this->reader = false;
         }
 
         $result = $this->git(['show', "{$ref}:{$path}"]);
