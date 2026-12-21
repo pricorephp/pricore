@@ -16,20 +16,22 @@ The owner can change the slug later under **Organization Settings** > **General*
 
 ## Roles
 
-| | Member | Admin | Owner |
-|---|:---:|:---:|:---:|
-| View packages, repositories and the security overview | ✓ | ✓ | ✓ |
-| Install packages with a personal token | ✓ | ✓ | ✓ |
-| Add, sync and delete repositories, packages and versions | | ✓ | ✓ |
-| Upload packages | | ✓ | ✓ |
-| Manage members, access tokens, SSH keys, mirrors and security settings | | ✓ | ✓ |
-| Change the slug or delete the organization | | | ✓ |
+| | Viewer | Member | Admin | Owner |
+|---|:---:|:---:|:---:|:---:|
+| View packages, repositories and the security overview | ✓ | ✓ | ✓ | ✓ |
+| Install packages with a personal token | ✓ | ✓ | ✓ | ✓ |
+| Add, sync and delete repositories, packages and versions | | | ✓ | ✓ |
+| Upload packages | | | ✓ | ✓ |
+| Manage members, access tokens, SSH keys, mirrors and security settings | | | ✓ | ✓ |
+| Change the slug or delete the organization | | | | ✓ |
+
+A Viewer is a read-only Member. Their personal access tokens only keep read access in the organization: write and delete scopes, including publishing, don't apply there, even if the token has them.
 
 Each organization has one owner, the user who created it. Ownership can't be transferred.
 
 ## Members
 
-To invite someone, go to **Organization Settings** > **Members**, click **Invite Member**, enter their email address and choose Admin or Member. They receive a link that is valid for 7 days. If they don't have an account yet, they create one through the link, even when sign-up is disabled.
+To invite someone, go to **Organization Settings** > **Members**, click **Invite Member**, enter their email address and choose Admin, Member or Viewer. They receive a link that is valid for 7 days. If they don't have an account yet, they create one through the link, even when sign-up is disabled.
 
 Admins and the owner can change roles and remove members from the same page. Members can leave an organization themselves under **Settings** > **Organizations**.
 

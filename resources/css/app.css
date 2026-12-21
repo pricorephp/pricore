@@ -6,6 +6,7 @@
 
 @source '../views';
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+@source '../../vendor/pricorephp/*/resources/js';
 
 @custom-variant dark (&:is(.dark *));
 

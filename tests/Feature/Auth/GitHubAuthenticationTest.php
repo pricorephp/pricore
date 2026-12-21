@@ -3,6 +3,8 @@
 use App\Domains\Auth\Contracts\Enums\GitHubOAuthIntent;
 use App\Models\User;
 use App\Models\UserGitCredential;
+use Illuminate\Auth\Events\Login;
+use Illuminate\Support\Facades\Event;
 use Laravel\Socialite\Contracts\User as SocialiteUser;
 use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\Two\GithubProvider;
@@ -481,4 +483,15 @@ test('callback without connect session performs normal login', function () {
 
     $response->assertRedirect(route('dashboard'));
     $this->assertAuthenticatedAs($user);
+});
+
+test('callback fires the login event', function () {
+    Event::fake([Login::class]);
+
+    $user = User::factory()->withoutTwoFactor()->withGitHub()->create(['github_id' => '12345678']);
+    mockSocialiteCallback(mockSocialiteUser(['id' => '12345678']));
+
+    $this->get(route('auth.github.callback'));
+
+    Event::assertDispatched(Login::class, fn (Login $event) => $event->user->is($user));
 });

@@ -6,6 +6,7 @@ use App\Domains\Composer\Actions\ResolveBaseUrlFirstServedAction;
 use App\Domains\Composer\Contracts\Data\VersionMetadataData;
 use App\Domains\Mirror\Actions\ResolveOnDemandMirrorPackageAction;
 use App\Domains\Mirror\Exceptions\MirrorSyncException;
+use App\Domains\Package\Contracts\Interfaces\PackageAccessResolverInterface;
 use App\Http\Controllers\Controller;
 use App\Models\AccessToken;
 use App\Models\Organization;
@@ -29,6 +30,7 @@ class MetadataController extends Controller
     public function __construct(
         protected ResolveBaseUrlFirstServedAction $resolveBaseUrlFirstServedAction,
         protected ResolveOnDemandMirrorPackageAction $resolveOnDemandMirrorPackageAction,
+        protected PackageAccessResolverInterface $packageAccessResolver,
     ) {}
 
     /**
@@ -69,21 +71,29 @@ class MetadataController extends Controller
         \Closure $scopeFilter,
         int $maxAge,
     ): JsonResponse {
-        $package = $organization->packages()
+        $accessToken = $request->attributes->get('accessToken');
+        $accessToken = $accessToken instanceof AccessToken ? $accessToken : null;
+
+        $package = $this->packageAccessResolver->visiblePackagesQuery($accessToken, $organization)
             ->where('name', $packageName)
             ->first();
 
         // Requests without a token, allowed by anonymous access, only see what
-        // is already there: importing from a mirror would let anyone grow it
-        $isAnonymous = ! $request->attributes->get('accessToken') instanceof AccessToken;
-
-        if (! $package && ! $isAnonymous) {
+        // is already there: importing from a mirror would let anyone grow it.
+        // A package that exists but is hidden skips the mirrors, which would
+        // only hand it back, and is answered like a missing one.
+        if (! $package && $accessToken && ! $organization->packages()->where('name', $packageName)->exists()) {
             try {
                 $package = $this->resolveOnDemandMirrorPackageAction->handle($organization, $packageName);
             } catch (MirrorSyncException) {
                 return response()->json(['error' => 'The package could not be loaded from the upstream registry'], 502);
             } catch (LockTimeoutException) {
                 return response()->json(['error' => 'The package is still being loaded, try again shortly'], 503);
+            }
+
+            // A package imported meanwhile may be hidden from this token
+            if ($package && ! $this->packageAccessResolver->canAccess($accessToken, $package)) {
+                $package = null;
             }
         } elseif ($package) {
             $this->resolveOnDemandMirrorPackageAction->refreshIfStale($package);

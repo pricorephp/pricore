@@ -33,6 +33,10 @@ class EnsureTokenCanPublish
             return $this->forbidden('This token cannot publish packages. Create a token with publishing enabled.');
         }
 
+        if (! $accessToken->hasScopeIn($organization, TokenScope::WritePackages)) {
+            return $this->forbidden('Viewers cannot publish packages.');
+        }
+
         if ($accessToken->user_uuid !== null && ! $accessToken->user?->can('managePackages', $organization)) {
             return $this->forbidden('Only organization admins can publish packages.');
         }

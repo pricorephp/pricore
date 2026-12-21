@@ -3,20 +3,24 @@
 namespace App\Domains\Organization\Actions;
 
 use App\Domains\Organization\Contracts\Data\OrganizationStatsData;
+use App\Domains\Package\Contracts\Interfaces\PackageAccessResolverInterface;
+use App\Models\AccessToken;
 use App\Models\Organization;
+use App\Models\User;
 
 class BuildOrganizationStatsAction
 {
     public function __construct(
         protected BuildOrganizationDownloadStatsAction $downloadStats,
+        protected PackageAccessResolverInterface $packageAccessResolver,
     ) {}
 
-    public function handle(Organization $organization): OrganizationStatsData
+    public function handle(Organization $organization, User|AccessToken|null $actor): OrganizationStatsData
     {
-        $downloads = $this->downloadStats->handle($organization);
+        $downloads = $this->downloadStats->handle($organization, $actor);
 
         return new OrganizationStatsData(
-            packagesCount: $organization->packages()->count(),
+            packagesCount: $this->packageAccessResolver->visiblePackagesQuery($actor, $organization)->count(),
             repositoriesCount: $organization->repositories()->count(),
             tokensCount: $organization->accessTokens()->count(),
             membersCount: $organization->members()->count(),

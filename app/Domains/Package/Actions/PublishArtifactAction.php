@@ -2,11 +2,14 @@
 
 namespace App\Domains\Package\Actions;
 
+use App\Domains\Activity\Actions\DispatchSecurityEventAction;
 use App\Domains\Activity\Actions\RecordActivityTask;
 use App\Domains\Activity\Contracts\Enums\ActivityType;
+use App\Domains\Activity\Contracts\Enums\SecurityEventType;
 use App\Domains\Package\Contracts\Data\ArtifactContentsData;
 use App\Domains\Package\Contracts\Data\PublishedArtifactData;
 use App\Domains\Package\Contracts\Enums\ArtifactPublishResult;
+use App\Domains\Package\Contracts\Interfaces\PackageAccessResolverInterface;
 use App\Domains\Package\Exceptions\ArtifactRejectedException;
 use App\Domains\Package\Services\Artifact\ArtifactInspector;
 use App\Domains\Repository\Actions\DetachDistArchivesTask;
@@ -64,6 +67,8 @@ class PublishArtifactAction
         protected DetachDistArchivesTask $detachDistArchivesTask,
         protected RecordDistArchiveAction $recordDistArchiveAction,
         protected RecordActivityTask $recordActivityTask,
+        protected PackageAccessResolverInterface $packageAccessResolver,
+        protected DispatchSecurityEventAction $dispatchSecurityEventAction,
     ) {}
 
     /**
@@ -95,7 +100,7 @@ class PublishArtifactAction
         $packageCreated = false;
         $package = $package !== null
             ? $this->ensureArtifactPackage($package)
-            : $this->findOrCreatePackage($organization, $name, $contents, $allowCreatingPackage, $packageCreated);
+            : $this->findOrCreatePackage($organization, $name, $contents, $allowCreatingPackage, $packageCreated, $accessToken ?? $actor);
 
         $shasum = (string) hash_file('sha1', $archivePath);
         $size = (int) filesize($archivePath);
@@ -139,6 +144,19 @@ class PublishArtifactAction
                     'size' => $size,
                     'token_name' => $accessToken?->name,
                 ]),
+            );
+
+            $this->dispatchSecurityEventAction->handle(
+                type: SecurityEventType::PackageVersionUploaded,
+                organization: $organization,
+                subject: $packageVersion,
+                changes: ['after' => [
+                    'package' => $package->name,
+                    'version' => $version,
+                    'replaced' => $result === ArtifactPublishResult::Replaced,
+                    'shasum' => $shasum,
+                ]],
+                actor: $accessToken ?? $actor,
             );
 
             ScanPackageVersionsJob::dispatch($package);
@@ -208,15 +226,16 @@ class PublishArtifactAction
         ArtifactContentsData $contents,
         bool $allowCreatingPackage,
         bool &$packageCreated,
+        User|AccessToken|null $uploader,
     ): Package {
         $package = $organization->packages()->where('name', $name)->first();
 
         if ($package !== null) {
-            return $this->ensureArtifactPackage($package);
+            return $this->ensureExistingPackage($package, $name, $allowCreatingPackage, $uploader);
         }
 
         if (! $allowCreatingPackage) {
-            throw ArtifactRejectedException::notFound("Package {$name} does not exist. An admin can create it by uploading its first version in Pricore.");
+            throw $this->packageMissing($name);
         }
 
         try {
@@ -229,14 +248,37 @@ class PublishArtifactAction
             ]);
         } catch (UniqueConstraintViolationException) {
             // Another upload created it in the meantime
-            return $this->ensureArtifactPackage(
-                $organization->packages()->where('name', $name)->firstOrFail()
+            return $this->ensureExistingPackage(
+                $organization->packages()->where('name', $name)->firstOrFail(),
+                $name,
+                $allowCreatingPackage,
+                $uploader,
             );
         }
 
         $packageCreated = true;
 
         return $package;
+    }
+
+    /**
+     * Uploaders can't publish to a package they may not see. Those who can't
+     * create packages get the same answer as for a missing one.
+     */
+    protected function ensureExistingPackage(Package $package, string $name, bool $allowCreatingPackage, User|AccessToken|null $uploader): Package
+    {
+        if (! $this->packageAccessResolver->canAccess($uploader, $package)) {
+            throw $allowCreatingPackage
+                ? ArtifactRejectedException::conflict("The name {$name} is already taken in this organization.")
+                : $this->packageMissing($name);
+        }
+
+        return $this->ensureArtifactPackage($package);
+    }
+
+    protected function packageMissing(string $name): ArtifactRejectedException
+    {
+        return ArtifactRejectedException::notFound("Package {$name} does not exist. An admin can create it by uploading its first version in Pricore.");
     }
 
     /**

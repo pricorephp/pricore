@@ -2,8 +2,12 @@
 
 namespace App\Models;
 
+use App\Domains\Activity\Contracts\Enums\SecurityEventType;
+use App\Domains\Activity\Events\SecurityEventOccurred;
 use App\Domains\Token\Contracts\Enums\TokenScope;
+use App\Domains\Token\Services\TokenScopeRegistry;
 use App\Models\Concerns\HasUuids;
+use App\Models\Pivots\OrganizationUserPivot;
 use Database\Factories\AccessTokenFactory;
 use Eloquent;
 use Illuminate\Database\Eloquent\Builder;
@@ -52,6 +56,14 @@ class AccessToken extends Model
 
     protected $guarded = ['uuid'];
 
+    /**
+     * Whether the token's user is read-only per organization uuid, looked up
+     * once per token instance.
+     *
+     * @var array<string, bool>
+     */
+    protected array $readOnlyInOrganizations = [];
+
     protected $hidden = [
         'token_hash',
     ];
@@ -96,17 +108,27 @@ class AccessToken extends Model
     /**
      * Tokens created before scopes were enforced have none stored and can only install packages.
      */
-    public function hasScope(TokenScope $scope): bool
+    public function hasScope(TokenScope|string $scope): bool
     {
-        return in_array($scope->value, $this->scopes ?? [TokenScope::Composer->value], true);
+        $value = $scope instanceof TokenScope ? $scope->value : $scope;
+
+        return in_array($value, $this->scopes ?? [TokenScope::Composer->value], true);
     }
 
     public function hasApiAccess(): bool
     {
-        return $this->hasAnyScope(...array_filter(TokenScope::cases(), fn (TokenScope $scope) => $scope->isApiScope()));
+        $tokenScopeRegistry = app(TokenScopeRegistry::class);
+
+        foreach ($this->scopes ?? [] as $scope) {
+            if (is_string($scope) && $tokenScopeRegistry->isApiScope($scope)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
-    public function hasAnyScope(TokenScope ...$scopes): bool
+    public function hasAnyScope(TokenScope|string ...$scopes): bool
     {
         foreach ($scopes as $scope) {
             if ($this->hasScope($scope)) {
@@ -115,6 +137,45 @@ class AccessToken extends Model
         }
 
         return false;
+    }
+
+    /**
+     * Like hasScope(), but a personal token acting in an organization where its
+     * user is a viewer only keeps its read-only scopes there.
+     */
+    public function hasScopeIn(Organization $organization, TokenScope|string $scope): bool
+    {
+        if (! $this->hasScope($scope)) {
+            return false;
+        }
+
+        return TokenScope::isReadOnly($scope) || ! $this->isReadOnlyIn($organization);
+    }
+
+    public function hasAnyScopeIn(Organization $organization, TokenScope|string ...$scopes): bool
+    {
+        foreach ($scopes as $scope) {
+            if ($this->hasScopeIn($organization, $scope)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public function isReadOnlyIn(Organization $organization): bool
+    {
+        if ($this->user_uuid === null) {
+            return false;
+        }
+
+        return $this->readOnlyInOrganizations[$organization->uuid] ??= (function () use ($organization): bool {
+            /** @var User|null $member */
+            $member = $organization->members()->where('user_uuid', $this->user_uuid)->first();
+            $pivot = $member?->pivot;
+
+            return $pivot instanceof OrganizationUserPivot && $pivot->role->isReadOnly();
+        })();
     }
 
     /**
@@ -128,10 +189,11 @@ class AccessToken extends Model
         }
 
         $usedAt = now();
+        $firstUse = $this->last_used_at === null;
 
         // Parallel requests all loaded the same stale moment; the condition
         // lets only the first of them write.
-        static::query()
+        $updated = static::query()
             ->whereKey($this->getKey())
             ->where(fn (Builder $query) => $query
                 ->whereNull('last_used_at')
@@ -139,6 +201,10 @@ class AccessToken extends Model
             ->update(['last_used_at' => $usedAt]);
 
         $this->setAttribute('last_used_at', $usedAt)->syncOriginalAttribute('last_used_at');
+
+        if ($firstUse && $updated > 0) {
+            SecurityEventOccurred::dispatch(SecurityEventType::AccessTokenFirstUsed, $this->organization, $this, $this);
+        }
     }
 
     /**

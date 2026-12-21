@@ -2829,7 +2829,8 @@
                         "type": "string",
                         "enum": [
                             "admin",
-                            "member"
+                            "member",
+                            "viewer"
                         ]
                     }
                 },
@@ -3157,7 +3158,8 @@
                 "enum": [
                     "owner",
                     "admin",
-                    "member"
+                    "member",
+                    "viewer"
                 ],
                 "title": "OrganizationRole"
             },
@@ -3722,7 +3724,8 @@
                         "type": "string",
                         "enum": [
                             "admin",
-                            "member"
+                            "member",
+                            "viewer"
                         ]
                     }
                 },

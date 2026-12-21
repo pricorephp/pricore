@@ -2,25 +2,32 @@
 
 namespace App\Domains\Search\Actions;
 
+use App\Domains\Package\Contracts\Interfaces\PackageAccessResolverInterface;
 use App\Domains\Search\Contracts\Data\SearchPackageData;
 use App\Domains\Search\Contracts\Data\SearchRepositoryData;
 use App\Http\Data\SearchData;
+use App\Models\AccessToken;
 use App\Models\Organization;
 use App\Models\Package;
 use App\Models\Repository;
+use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 
 class SearchOrganizationAction
 {
     public const int LIMIT = 10;
 
-    public function handle(Organization $organization, string $search): SearchData
+    public function __construct(
+        protected PackageAccessResolverInterface $packageAccessResolver,
+    ) {}
+
+    public function handle(Organization $organization, string $search, User|AccessToken|null $actor): SearchData
     {
         if ($search === '') {
             return new SearchData(packages: [], repositories: []);
         }
 
-        $packages = $this->whereContains($organization->packages()->getQuery(), ['name', 'description'], $search)
+        $packages = $this->whereContains($this->packageAccessResolver->visiblePackagesQuery($actor, $organization), ['packages.name', 'packages.description'], $search)
             ->orderByRaw('mirror_uuid is not null')
             ->orderBy('name')
             ->limit(static::LIMIT)

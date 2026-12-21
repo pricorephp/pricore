@@ -6,13 +6,13 @@ import {
     createInertiaApp,
     router,
 } from '@inertiajs/react';
-import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers';
 import { Settings } from 'luxon';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Toaster } from './components/toaster';
 import { initializeTheme } from './hooks/use-appearance';
 import { toast } from './hooks/use-toast';
+import { resolvePage } from './lib/resolve-page';
 import type { SharedData } from './types';
 
 // Set Luxon default locale to English
@@ -71,9 +71,12 @@ router.on('success', (event) => {
 createInertiaApp({
     title: (title) => (title ? `${title} - ${appName}` : appName),
     resolve: (name) =>
-        resolvePageComponent(
-            `./pages/${name}.tsx`,
+        resolvePage(
+            name,
             import.meta.glob<ResolvedComponent>('./pages/**/*.tsx'),
+            import.meta.glob<ResolvedComponent>(
+                '../../vendor/pricorephp/*/resources/js/pages/**/*.tsx',
+            ),
         ),
     setup({ el, App, props }) {
         const root = createRoot(el);

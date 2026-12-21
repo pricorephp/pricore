@@ -99,7 +99,12 @@ function BreadcrumbDropdown({ item, isLast }: BreadcrumbDropdownProps) {
                     >
                         {item.title}
                         {activeBadge && (
-                            <Badge variant="secondary">{activeBadge}</Badge>
+                            <Badge
+                                variant="secondary"
+                                className="hidden sm:inline-flex"
+                            >
+                                {activeBadge}
+                            </Badge>
                         )}
                         <ChevronDown className="size-3 opacity-60" />
                     </button>

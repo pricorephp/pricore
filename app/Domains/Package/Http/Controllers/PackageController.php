@@ -2,8 +2,10 @@
 
 namespace App\Domains\Package\Http\Controllers;
 
+use App\Domains\Activity\Actions\DispatchSecurityEventAction;
 use App\Domains\Activity\Actions\RecordActivityTask;
 use App\Domains\Activity\Contracts\Enums\ActivityType;
+use App\Domains\Activity\Contracts\Enums\SecurityEventType;
 use App\Domains\Organization\Contracts\Data\OrganizationData;
 use App\Domains\Package\Actions\BuildPackageDownloadStatsAction;
 use App\Domains\Package\Actions\BuildPackageFacetsAction;
@@ -13,6 +15,7 @@ use App\Domains\Package\Contracts\Data\PackageData;
 use App\Domains\Package\Contracts\Data\PackageFiltersData;
 use App\Domains\Package\Contracts\Data\PackageVersionData;
 use App\Domains\Package\Contracts\Data\PackageVersionDetailData;
+use App\Domains\Package\Contracts\Interfaces\PackageAccessResolverInterface;
 use App\Http\Controllers\Controller;
 use App\Models\Organization;
 use App\Models\Package;
@@ -33,6 +36,7 @@ class PackageController extends Controller
         protected RecordActivityTask $recordActivityTask,
         protected FilterPackagesAction $filterPackagesAction,
         protected BuildPackageFacetsAction $buildPackageFacetsAction,
+        protected PackageAccessResolverInterface $packageAccessResolver,
     ) {}
 
     public function index(Request $request, Organization $organization): Response
@@ -41,7 +45,7 @@ class PackageController extends Controller
 
         $packageFiltersData = PackageFiltersData::fromRequest($request);
 
-        $packages = $this->filterPackagesAction->handle($organization, $packageFiltersData)
+        $packages = $this->filterPackagesAction->handle($organization, $packageFiltersData, $request->user())
             ->with(['repository', 'mirror'])
             ->withCount('versions')
             ->orderByRaw('mirror_uuid is not null')
@@ -54,15 +58,15 @@ class PackageController extends Controller
             'organization' => OrganizationData::fromModel($organization),
             'packages' => $packages,
             'filters' => $packageFiltersData,
-            'facets' => $this->buildPackageFacetsAction->handle($organization),
+            'facets' => $this->buildPackageFacetsAction->handle($organization, $request->user()),
             'canUploadPackages' => request()->user()?->can('managePackages', $organization) ?? false,
             'maxUploadSize' => config('pricore.uploads.max_size'),
         ]);
     }
 
-    public function destroy(Request $request, Organization $organization, Package $package): RedirectResponse
+    public function destroy(Request $request, Organization $organization, Package $package, DispatchSecurityEventAction $dispatchSecurityEventAction): RedirectResponse
     {
-        if ($package->organization_uuid !== $organization->uuid) {
+        if ($package->organization_uuid !== $organization->uuid || ! $this->packageAccessResolver->canAccess($request->user(), $package)) {
             abort(404);
         }
 
@@ -85,6 +89,13 @@ class PackageController extends Controller
 
         $package->delete();
 
+        $dispatchSecurityEventAction->handle(
+            type: SecurityEventType::PackageDeleted,
+            organization: $organization,
+            subject: $package,
+            changes: ['before' => ['name' => $package->name]],
+        );
+
         return redirect()
             ->route('organizations.packages.index', $organization)
             ->with('status', 'Package deleted successfully.');
@@ -93,6 +104,8 @@ class PackageController extends Controller
     public function show(Request $request, Organization $organization, Package $package): Response
     {
         $this->authorize('view', $organization);
+
+        abort_unless($this->packageAccessResolver->canAccess($request->user(), $package), 404);
 
         if ($request->user() && ! $request->hasAny(['query', 'type', 'page', 'version'])) {
             $this->recordPackageView->handle($request->user(), $package);

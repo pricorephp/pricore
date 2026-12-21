@@ -1,6 +1,8 @@
 <?php
 
 use App\Models\User;
+use Illuminate\Auth\Events\Login;
+use Illuminate\Support\Facades\Event;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Fakes\FakePasskeyAuthenticator;
 
@@ -159,4 +161,21 @@ test('users can not confirm their password with another users passkey', function
     ])->assertUnprocessable();
 
     expect(session('auth.password_confirmed_at'))->toBeNull();
+});
+
+test('signing in with a passkey fires the login event', function () {
+    Event::fake([Login::class]);
+
+    $user = User::factory()->create();
+    $fakePasskeyAuthenticator = new FakePasskeyAuthenticator;
+    $fakePasskeyAuthenticator->register($user);
+
+    $options = $this->getJson(route('passkey.login-options'))->json('options');
+
+    $this->postJson(route('passkey.login'), [
+        'credential' => $fakePasskeyAuthenticator->assert($options, $user->getPasskeyUserHandle()),
+        'remember' => true,
+    ])->assertOk();
+
+    Event::assertDispatched(Login::class, fn (Login $event) => $event->user->is($user));
 });

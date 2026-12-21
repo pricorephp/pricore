@@ -6,26 +6,31 @@ use App\Domains\Package\Contracts\Data\PackageFacetsData;
 use App\Domains\Package\Contracts\Data\PackageSourceOptionData;
 use App\Domains\Package\Contracts\Enums\PackageSource;
 use App\Domains\Package\Contracts\Enums\PackageStatus;
+use App\Domains\Package\Contracts\Interfaces\PackageAccessResolverInterface;
+use App\Models\AccessToken;
 use App\Models\Organization;
 use App\Models\Package;
+use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 
 class BuildPackageFacetsAction
 {
     public function __construct(
         protected FilterPackagesAction $filterPackagesAction,
+        protected PackageAccessResolverInterface $packageAccessResolver,
+        protected BuildVisiblePackagesConstraintAction $buildVisiblePackagesConstraintAction,
     ) {}
 
     /**
      * Counts cover the whole organization, not the current filters, so the
      * options stay put while the list narrows.
      */
-    public function handle(Organization $organization): PackageFacetsData
+    public function handle(Organization $organization, User|AccessToken|null $actor): PackageFacetsData
     {
         $sources = [];
 
         foreach ([PackageSource::Repository, PackageSource::Upload] as $source) {
-            $count = $this->filterPackagesAction->applySource($this->query($organization), $source)->count();
+            $count = $this->filterPackagesAction->applySource($this->query($organization, $actor), $source)->count();
 
             if ($count > 0) {
                 $sources[] = new PackageSourceOptionData($source, null, $source->label(), $count);
@@ -33,7 +38,7 @@ class BuildPackageFacetsAction
         }
 
         $mirrors = $organization->mirrors()
-            ->withCount('packages')
+            ->withCount(['packages' => $this->buildVisiblePackagesConstraintAction->handle($actor, $organization)])
             ->orderBy('name')
             ->get();
 
@@ -46,18 +51,18 @@ class BuildPackageFacetsAction
         }
 
         return new PackageFacetsData(
-            total: $this->query($organization)->count(),
+            total: $this->query($organization, $actor)->count(),
             sources: $sources,
-            vulnerable: $this->filterPackagesAction->applyStatus($this->query($organization), PackageStatus::Vulnerable)->count(),
-            syncFailed: $this->filterPackagesAction->applyStatus($this->query($organization), PackageStatus::SyncFailed)->count(),
+            vulnerable: $this->filterPackagesAction->applyStatus($this->query($organization, $actor), PackageStatus::Vulnerable)->count(),
+            syncFailed: $this->filterPackagesAction->applyStatus($this->query($organization, $actor), PackageStatus::SyncFailed)->count(),
         );
     }
 
     /**
      * @return Builder<Package>
      */
-    protected function query(Organization $organization): Builder
+    protected function query(Organization $organization, User|AccessToken|null $actor): Builder
     {
-        return $organization->packages()->getQuery();
+        return $this->packageAccessResolver->visiblePackagesQuery($actor, $organization);
     }
 }

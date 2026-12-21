@@ -5,20 +5,26 @@ namespace App\Domains\Package\Actions;
 use App\Domains\Package\Contracts\Data\PackageFiltersData;
 use App\Domains\Package\Contracts\Enums\PackageSource;
 use App\Domains\Package\Contracts\Enums\PackageStatus;
+use App\Domains\Package\Contracts\Interfaces\PackageAccessResolverInterface;
 use App\Domains\Repository\Contracts\Enums\RepositorySyncStatus;
+use App\Models\AccessToken;
 use App\Models\Organization;
 use App\Models\Package;
+use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 
 class FilterPackagesAction
 {
+    public function __construct(
+        protected PackageAccessResolverInterface $packageAccessResolver,
+    ) {}
+
     /**
      * @return Builder<Package>
      */
-    public function handle(Organization $organization, PackageFiltersData $packageFiltersData): Builder
+    public function handle(Organization $organization, PackageFiltersData $packageFiltersData, User|AccessToken|null $actor): Builder
     {
-        return $organization->packages()
-            ->getQuery()
+        return $this->packageAccessResolver->visiblePackagesQuery($actor, $organization)
             ->when($packageFiltersData->query !== '', fn (Builder $query) => $this->applySearch(
                 $query,
                 $packageFiltersData->query,

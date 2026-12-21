@@ -13,6 +13,10 @@ function schedulerMissing(): bool
     return app(IsSchedulerMissingAction::class)->handle();
 }
 
+beforeEach(function () {
+    config(['pricore.scheduler.warn_when_missing' => true]);
+});
+
 it('is not missing while the scheduler records heartbeats', function () {
     app(RecordSchedulerHeartbeatAction::class)->handle();
 
@@ -65,6 +69,15 @@ it('forgets an earlier miss once a heartbeat arrives', function () {
     app(RecordSchedulerHeartbeatAction::class)->handle();
 
     Cache::forget(RecordSchedulerHeartbeatAction::HEARTBEAT_KEY);
+
+    expect(schedulerMissing())->toBeFalse();
+});
+
+it('is never missing when the warning is turned off', function () {
+    config(['pricore.scheduler.warn_when_missing' => false]);
+    app(RecordSchedulerHeartbeatAction::class)->handle();
+
+    $this->travel(1)->hour();
 
     expect(schedulerMissing())->toBeFalse();
 });

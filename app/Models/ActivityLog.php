@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Carbon;
 
 /**
@@ -71,5 +72,26 @@ class ActivityLog extends Model
     public function subject(): MorphTo
     {
         return $this->morphTo('subject', 'subject_type', 'subject_uuid', 'uuid');
+    }
+
+    /**
+     * Leave out entries about packages outside $visiblePackagesQuery. Entries
+     * about packages that no longer exist are kept.
+     *
+     * @param  Builder<ActivityLog>  $query
+     * @param  Builder<Package>  $visiblePackagesQuery
+     * @return Builder<ActivityLog>
+     */
+    public function scopeWithoutHiddenPackages(Builder $query, Builder $visiblePackagesQuery): Builder
+    {
+        $packageMorphType = (new Package)->getMorphClass();
+
+        return $query->where(fn (Builder $query) => $query
+            ->whereNull('activity_logs.subject_type')
+            ->orWhere('activity_logs.subject_type', '!=', $packageMorphType)
+            ->orWhereIn('activity_logs.subject_uuid', $visiblePackagesQuery->select('packages.uuid'))
+            ->orWhereNotExists(fn (QueryBuilder $query) => $query
+                ->from('packages')
+                ->whereColumn('packages.uuid', 'activity_logs.subject_uuid')));
     }
 }

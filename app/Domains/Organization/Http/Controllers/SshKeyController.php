@@ -2,8 +2,10 @@
 
 namespace App\Domains\Organization\Http\Controllers;
 
+use App\Domains\Activity\Actions\DispatchSecurityEventAction;
 use App\Domains\Activity\Actions\RecordActivityTask;
 use App\Domains\Activity\Contracts\Enums\ActivityType;
+use App\Domains\Activity\Contracts\Enums\SecurityEventType;
 use App\Domains\Organization\Actions\GenerateOrganizationSshKeyAction;
 use App\Domains\Organization\Contracts\Data\OrganizationData;
 use App\Domains\Organization\Contracts\Data\OrganizationSshKeyData;
@@ -22,6 +24,7 @@ class SshKeyController
     public function __construct(
         protected GenerateOrganizationSshKeyAction $generateOrganizationSshKeyAction,
         protected RecordActivityTask $recordActivityTask,
+        protected DispatchSecurityEventAction $dispatchSecurityEventAction,
     ) {}
 
     public function index(Organization $organization): Response
@@ -57,6 +60,13 @@ class SshKeyController
             properties: ['name' => $organizationSshKey->name],
         );
 
+        $this->dispatchSecurityEventAction->handle(
+            type: SecurityEventType::SshKeyAdded,
+            organization: $organization,
+            subject: $organizationSshKey,
+            changes: ['after' => ['name' => $organizationSshKey->name, 'fingerprint' => $organizationSshKey->fingerprint]],
+        );
+
         return redirect()
             ->route('organizations.settings.ssh-keys', $organization)
             ->with('status', 'SSH key generated successfully.');
@@ -75,6 +85,13 @@ class SshKeyController
         );
 
         $sshKey->delete();
+
+        $this->dispatchSecurityEventAction->handle(
+            type: SecurityEventType::SshKeyRemoved,
+            organization: $organization,
+            subject: $sshKey,
+            changes: ['before' => ['name' => $sshKey->name, 'fingerprint' => $sshKey->fingerprint]],
+        );
 
         return redirect()
             ->route('organizations.settings.ssh-keys', $organization)

@@ -3,6 +3,7 @@
 namespace App\Domains\Mcp\Tools;
 
 use App\Domains\Mcp\Tools\Concerns\InteractsWithOrganization;
+use App\Domains\Package\Contracts\Interfaces\PackageAccessResolverInterface;
 use App\Domains\Security\Actions\CollectRelevantVersionUuidsAction;
 use App\Domains\Security\Contracts\Enums\AdvisorySeverity;
 use App\Models\SecurityAdvisoryMatch;
@@ -29,6 +30,7 @@ class ListVulnerabilitiesTool extends Tool
 
     public function __construct(
         protected CollectRelevantVersionUuidsAction $collectRelevantVersionUuidsAction,
+        protected PackageAccessResolverInterface $packageAccessResolver,
     ) {}
 
     public function handle(Request $request): Response|ResponseFactory
@@ -40,10 +42,15 @@ class ListVulnerabilitiesTool extends Tool
             'severity' => ['nullable', Rule::enum(AdvisorySeverity::class)],
         ]);
 
+        $relevantVersionUuids = $this->collectRelevantVersionUuidsAction->handle(
+            $organization,
+            $this->packageAccessResolver->visiblePackagesQuery($this->user($request), $organization),
+        );
+
         // Sort before limiting so the most severe advisories are never the ones cut off
         $matches = SecurityAdvisoryMatch::query()
             ->select('security_advisory_matches.*')
-            ->joinSub($this->collectRelevantVersionUuidsAction->handle($organization), 'relevant_versions', 'relevant_versions.uuid', '=', 'security_advisory_matches.package_version_uuid')
+            ->joinSub($relevantVersionUuids, 'relevant_versions', 'relevant_versions.uuid', '=', 'security_advisory_matches.package_version_uuid')
             ->join('security_advisories', 'security_advisories.uuid', '=', 'security_advisory_matches.security_advisory_uuid')
             ->with(['advisory', 'packageVersion.package'])
             ->when($validated['package'] ?? null, fn (Builder $query, string $package) => $query

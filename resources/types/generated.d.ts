@@ -19,6 +19,7 @@ createdAt: string | null,
 }
 namespace Enums {
 export type ActivityType = 'repository.added' | 'repository.removed' | 'repository.synced' | 'repository.sync_failed' | 'package.created' | 'package.removed' | 'package.version_uploaded' | 'member.added' | 'member.removed' | 'member.role_changed' | 'invitation.sent' | 'token.created' | 'token.updated' | 'token.revoked' | 'ssh_key.generated' | 'ssh_key.deleted' | 'mirror.added' | 'mirror.removed' | 'mirror.synced' | 'mirror.sync_failed' | 'security.vulnerabilities_detected' | 'settings.anonymous_access_enabled' | 'settings.anonymous_access_disabled';
+export type SecurityEventType = 'access_token.first_used' | 'access_token.scopes_changed' | 'organization.settings_changed' | 'ssh_key.added' | 'ssh_key.removed' | 'package_version.uploaded' | 'package_version.deleted' | 'package.deleted';
 }
 }
 }
@@ -143,8 +144,7 @@ slug: string,
 ownerUuid: string,
 composerRepositoryUrl: string,
 permissions: App.Domains.Organization.Contracts.Data.OrganizationPermissionsData | null,
-onTrial: boolean | null,
-trialExpired: boolean | null,
+badge: string | null,
 securityAuditsEnabled: boolean,
 securityNotificationsEnabled: boolean,
 anonymousAccessEnabled: boolean,
@@ -166,12 +166,25 @@ avatar: string | null,
 role: App.Domains.Organization.Contracts.Enums.OrganizationRole,
 joinedAt: string | null,
 };
+export type OrganizationNoticeData = {
+message: string,
+tone: App.Domains.Organization.Contracts.Enums.OrganizationNoticeTone,
+actionLabel: string | null,
+actionUrl: string | null,
+};
 export type OrganizationPermissionsData = {
 canViewSettings: boolean,
 canManageMembers: boolean,
 canDeleteOrganization: boolean,
 canUpdateSlug: boolean,
 canManageRepository: boolean,
+};
+export type OrganizationSettingsNavigationItemData = {
+group: string,
+title: string,
+href: string,
+icon: string,
+badge: string | null,
 };
 export type OrganizationSshKeyData = {
 uuid: string,
@@ -196,7 +209,8 @@ pivotUuid: string,
 };
 }
 namespace Enums {
-export type OrganizationRole = 'owner' | 'admin' | 'member';
+export type OrganizationNoticeTone = 'info' | 'warning' | 'danger';
+export type OrganizationRole = 'owner' | 'admin' | 'member' | 'viewer';
 }
 }
 }
@@ -589,9 +603,22 @@ export type FlashData = {
 status: string | null,
 error: string | null,
 };
+export type LinkData = {
+label: string,
+url: string,
+};
 export type RecentlyVisitedData = {
 packages: App.Domains.Search.Contracts.Data.SearchPackageData[],
 repositories: App.Domains.Search.Contracts.Data.SearchRepositoryData[],
+};
+export type RegistrationCopyData = {
+title: string | null,
+description: string | null,
+highlights: string[],
+homeUrl: string | null,
+links: App.Http.Data.LinkData[],
+termsUrl: string | null,
+privacyUrl: string | null,
 };
 export type SearchData = {
 packages: App.Domains.Search.Contracts.Data.SearchPackageData[],
@@ -602,6 +629,7 @@ name: string,
 version: string | null,
 auth: App.Http.Data.AuthData,
 recentlyVisited: App.Http.Data.RecentlyVisitedData | null,
+organizationNotices: App.Domains.Organization.Contracts.Data.OrganizationNoticeData[],
 sidebarOpen: boolean,
 schedulerMissing: boolean,
 flash: App.Http.Data.FlashData | null,

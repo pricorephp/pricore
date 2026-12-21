@@ -7,6 +7,7 @@ enum OrganizationRole: string
     case Owner = 'owner';
     case Admin = 'admin';
     case Member = 'member';
+    case Viewer = 'viewer';
 
     public function label(): string
     {
@@ -14,6 +15,7 @@ enum OrganizationRole: string
             self::Owner => 'Owner',
             self::Admin => 'Admin',
             self::Member => 'Member',
+            self::Viewer => 'Viewer',
         };
     }
 
@@ -26,6 +28,7 @@ enum OrganizationRole: string
             self::Owner->value => self::Owner->label(),
             self::Admin->value => self::Admin->label(),
             self::Member->value => self::Member->label(),
+            self::Viewer->value => self::Viewer->label(),
         ];
     }
 
@@ -39,6 +42,7 @@ enum OrganizationRole: string
         return [
             self::Admin->value => self::Admin->label(),
             self::Member->value => self::Member->label(),
+            self::Viewer->value => self::Viewer->label(),
         ];
     }
 
@@ -47,7 +51,7 @@ enum OrganizationRole: string
      */
     public static function assignableRoles(): array
     {
-        return [self::Admin, self::Member];
+        return [self::Admin, self::Member, self::Viewer];
     }
 
     public function isOwner(): bool
@@ -58,6 +62,15 @@ enum OrganizationRole: string
     public function isAdmin(): bool
     {
         return $this === self::Admin;
+    }
+
+    /**
+     * Viewers can see the organization and install its packages, but tokens
+     * can never write or delete anything in it on their behalf.
+     */
+    public function isReadOnly(): bool
+    {
+        return $this === self::Viewer;
     }
 
     public function canManageSettings(): bool

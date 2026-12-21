@@ -1,3 +1,4 @@
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import AppLayout from '@/layouts/app-layout';
@@ -6,23 +7,63 @@ import { cn } from '@/lib/utils';
 import { Link, usePage } from '@inertiajs/react';
 import {
     ArrowRight,
+    Bell,
+    Building,
     Copy,
     CreditCard,
+    FileText,
+    Fingerprint,
+    Globe,
     Key,
     KeyRound,
+    Layers,
+    Lock,
+    Mail,
+    Plug,
+    ScrollText,
     Settings,
     ShieldAlert,
+    ShieldCheck,
     Users,
+    UsersRound,
 } from 'lucide-react';
 import { type PropsWithChildren, useMemo } from 'react';
 
 type OrganizationData =
     App.Domains.Organization.Contracts.Data.OrganizationData;
+type NavigationItemData =
+    App.Domains.Organization.Contracts.Data.OrganizationSettingsNavigationItemData;
+
+// Icons that settings pages added by installed packages can use, by lucide name.
+const navigationIcons: Record<
+    string,
+    React.ComponentType<{ className?: string }>
+> = {
+    bell: Bell,
+    building: Building,
+    'credit-card': CreditCard,
+    'file-text': FileText,
+    fingerprint: Fingerprint,
+    globe: Globe,
+    key: Key,
+    'key-round': KeyRound,
+    layers: Layers,
+    lock: Lock,
+    mail: Mail,
+    plug: Plug,
+    'scroll-text': ScrollText,
+    settings: Settings,
+    'shield-alert': ShieldAlert,
+    'shield-check': ShieldCheck,
+    users: Users,
+    'users-round': UsersRound,
+};
 
 interface SidebarNavItem {
     title: string;
     href: string;
     icon: React.ComponentType<{ className?: string }>;
+    badge?: string | null;
 }
 
 interface SidebarNavGroup {
@@ -31,16 +72,19 @@ interface SidebarNavGroup {
 }
 
 function SettingsContent({ children }: PropsWithChildren) {
-    const page = usePage<{ organization: OrganizationData; cloud: boolean }>();
-    const { organization, cloud } = page.props;
-    const currentUrl = page.url;
+    const page = usePage<{
+        organization: OrganizationData;
+        organizationSettingsNavigation?: NavigationItemData[];
+    }>();
+    const { organization, organizationSettingsNavigation = [] } = page.props;
+    const currentPath = page.url.split('?')[0];
 
     const sidebarNavGroups: SidebarNavGroup[] = useMemo(() => {
         if (!organization) return [];
 
         const base = `/organizations/${organization.slug}/settings`;
 
-        return [
+        const groups: SidebarNavGroup[] = [
             {
                 label: 'Organization',
                 items: [
@@ -82,26 +126,34 @@ function SettingsContent({ children }: PropsWithChildren) {
                     },
                 ],
             },
-            ...(cloud
-                ? [
-                      {
-                          label: 'Billing',
-                          items: [
-                              {
-                                  title: 'Billing',
-                                  href: `${base}/billing`,
-                                  icon: CreditCard,
-                              },
-                          ],
-                      },
-                  ]
-                : []),
         ];
-    }, [organization, cloud]);
+
+        for (const item of organizationSettingsNavigation) {
+            let group = groups.find((g) => g.label === item.group);
+
+            if (!group) {
+                group = { label: item.group, items: [] };
+                groups.push(group);
+            }
+
+            group.items.push({
+                title: item.title,
+                href: item.href,
+                icon: navigationIcons[item.icon] ?? Settings,
+                badge: item.badge,
+            });
+        }
+
+        return groups;
+    }, [organization, organizationSettingsNavigation]);
 
     if (!organization) {
         return null;
     }
+
+    const hasBadges = sidebarNavGroups.some((group) =>
+        group.items.some((item) => item.badge),
+    );
 
     return (
         <div className="mx-auto w-full max-w-7xl min-w-0 space-y-6 p-6">
@@ -117,17 +169,25 @@ function SettingsContent({ children }: PropsWithChildren) {
             <Separator />
 
             <div className="flex flex-col space-y-8 lg:flex-row lg:space-y-0 lg:space-x-12">
-                <aside className="w-full shrink-0 lg:w-48">
+                <aside
+                    className={cn(
+                        'w-full shrink-0',
+                        hasBadges ? 'lg:w-56' : 'lg:w-48',
+                    )}
+                >
                     <nav className="flex flex-col space-y-6">
                         {sidebarNavGroups.map((group) => (
                             <div key={group.label}>
                                 <p className="mb-1 px-3 text-xs font-medium tracking-wide text-muted-foreground uppercase">
                                     {group.label}
                                 </p>
-                                <div className="flex space-x-2 lg:flex-col lg:space-y-1 lg:space-x-0">
+                                <div className="flex flex-wrap gap-1 lg:flex-col lg:flex-nowrap">
                                     {group.items.map((item) => {
                                         const isActive =
-                                            currentUrl === item.href;
+                                            currentPath === item.href ||
+                                            currentPath.startsWith(
+                                                `${item.href}/`,
+                                            );
                                         return (
                                             <Button
                                                 key={item.href}
@@ -135,7 +195,7 @@ function SettingsContent({ children }: PropsWithChildren) {
                                                 variant="ghost"
                                                 asChild
                                                 className={cn(
-                                                    'w-full justify-start',
+                                                    'justify-start lg:w-full',
                                                     {
                                                         'bg-muted': isActive,
                                                     },
@@ -144,6 +204,14 @@ function SettingsContent({ children }: PropsWithChildren) {
                                                 <Link href={item.href}>
                                                     <item.icon className="h-4 w-4" />
                                                     {item.title}
+                                                    {item.badge && (
+                                                        <Badge
+                                                            variant="outline"
+                                                            className="ml-auto text-[10px]"
+                                                        >
+                                                            {item.badge}
+                                                        </Badge>
+                                                    )}
                                                 </Link>
                                             </Button>
                                         );
@@ -181,23 +249,34 @@ const settingsPageTitles: Record<string, string> = {
     'ssh-keys': 'SSH Keys',
     mirrors: 'Registry Mirrors',
     security: 'Security',
-    billing: 'Billing',
 };
 
 function OrganizationSettingsLayoutWrapper({ children }: PropsWithChildren) {
     const page = usePage<{
         organization: OrganizationData;
         auth: { organizations: OrganizationData[] };
+        organizationSettingsNavigation?: NavigationItemData[];
     }>();
-    const { organization, auth } = page.props;
+    const {
+        organization,
+        auth,
+        organizationSettingsNavigation = [],
+    } = page.props;
     const currentUrl = page.url;
 
     const breadcrumbs = useMemo(() => {
         if (!organization) return [];
 
         const settingsBase = `/organizations/${organization.slug}/settings/general`;
-        const pageSlug = currentUrl.split('/').pop() ?? '';
-        const pageTitle = settingsPageTitles[pageSlug] ?? 'Settings';
+        const currentPath = currentUrl.split('?')[0];
+        const pageSlug = currentPath.split('/').pop() ?? '';
+        const navigationItem = organizationSettingsNavigation.find(
+            (item) =>
+                currentPath === item.href ||
+                currentPath.startsWith(`${item.href}/`),
+        );
+        const pageTitle =
+            navigationItem?.title ?? settingsPageTitles[pageSlug] ?? 'Settings';
 
         const items = [
             createOrganizationBreadcrumb(organization, auth.organizations),
@@ -212,7 +291,12 @@ function OrganizationSettingsLayoutWrapper({ children }: PropsWithChildren) {
         ];
 
         return items;
-    }, [organization, auth.organizations, currentUrl]);
+    }, [
+        organization,
+        auth.organizations,
+        currentUrl,
+        organizationSettingsNavigation,
+    ]);
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>

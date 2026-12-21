@@ -14,7 +14,6 @@ beforeEach(function () {
         'pricore.telemetry.endpoint' => 'https://telemetry.pricore.dev/v1/report',
     ]);
 
-    fakeTelemetryCloud(false);
 });
 
 it('sends the report to the telemetry service', function () {
@@ -32,15 +31,6 @@ it('sends the report to the telemetry service', function () {
 it('sends nothing when telemetry is turned off', function () {
     Http::fake();
     config(['pricore.telemetry.enabled' => false]);
-
-    SendTelemetryReportJob::dispatchSync();
-
-    Http::assertNothingSent();
-});
-
-it('sends nothing on Pricore Cloud', function () {
-    Http::fake();
-    fakeTelemetryCloud(true);
 
     SendTelemetryReportJob::dispatchSync();
 

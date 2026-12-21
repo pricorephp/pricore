@@ -1,5 +1,6 @@
 <?php
 
+use App\Domains\Auth\Http\Controllers\LoginEmailController;
 use App\Domains\Mirror\Http\Controllers\MirrorController;
 use App\Domains\Mirror\Http\Controllers\SyncMirrorController;
 use App\Domains\Organization\Http\Controllers\DismissOnboardingController;
@@ -32,6 +33,7 @@ use Illuminate\Support\Facades\Route;
 Route::middleware('guest')->group(function () {
     Route::get('auth/github/redirect', [GitHubAuthController::class, 'redirect'])->name('auth.github.redirect');
     Route::get('auth/gitlab/redirect', [GitLabAuthController::class, 'redirect'])->name('auth.gitlab.redirect');
+    Route::post('login/email', LoginEmailController::class)->middleware('throttle:login-email')->name('login.email');
 });
 
 Route::get('auth/github/callback', [GitHubAuthController::class, 'callback'])->name('auth.github.callback');
@@ -53,7 +55,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('organizations', [OrganizationController::class, 'store'])->name('organizations.store');
 
     // Organization routes (membership-gated, with access tracking)
-    Route::middleware(['organization.member', 'track.organization'])->group(function () {
+    Route::middleware(['organization.member', 'track.organization', 'organization.access'])->group(function () {
         Route::get('organizations/{organization:slug}', [OrganizationController::class, 'show'])->name('organizations.show');
         Route::delete('organizations/{organization:slug}', [OrganizationController::class, 'destroy'])->name('organizations.destroy');
         Route::post('organizations/{organization:slug}/dismiss-onboarding', DismissOnboardingController::class)->name('organizations.dismiss-onboarding');

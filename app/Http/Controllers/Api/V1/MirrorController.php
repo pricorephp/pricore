@@ -9,10 +9,13 @@ use App\Domains\Mirror\Contracts\Data\MirrorData;
 use App\Domains\Mirror\Contracts\Enums\MirrorSyncMode;
 use App\Domains\Mirror\Http\Requests\StoreMirrorRequest;
 use App\Domains\Mirror\Jobs\SyncMirrorJob;
+use App\Domains\Package\Actions\BuildVisiblePackagesConstraintAction;
+use App\Domains\Package\Actions\HasHiddenPackagesAction;
 use App\Domains\Repository\Contracts\Enums\RepositorySyncStatus;
 use App\Domains\Token\Contracts\Enums\TokenScope;
 use App\Models\Mirror;
 use App\Models\Organization;
+use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Spatie\LaravelData\PaginatedDataCollection;
@@ -22,6 +25,7 @@ class MirrorController extends ApiController
     public function __construct(
         protected RecordActivityTask $recordActivity,
         protected DeleteMirrorAction $deleteMirrorAction,
+        protected BuildVisiblePackagesConstraintAction $buildVisiblePackagesConstraintAction,
     ) {}
 
     /**
@@ -32,7 +36,7 @@ class MirrorController extends ApiController
         $this->authorize('viewSettings', $organization);
 
         $mirrors = $organization->mirrors()
-            ->withCount('packages')
+            ->withCount($this->visiblePackagesCount($request, $organization))
             ->orderBy('name')
             ->paginate($this->perPage($request))
             ->through(fn ($mirror) => MirrorData::fromModel($mirror));
@@ -65,18 +69,18 @@ class MirrorController extends ApiController
 
         SyncMirrorJob::dispatch($mirror);
 
-        return MirrorData::fromModel($mirror->loadCount('packages'));
+        return MirrorData::fromModel($mirror->loadCount($this->visiblePackagesCount($request, $organization)));
     }
 
-    public function show(Organization $organization, Mirror $mirror): MirrorData
+    public function show(Request $request, Organization $organization, Mirror $mirror): MirrorData
     {
         $this->authorize('viewSettings', $organization);
         $this->ensureBelongsToOrganization($organization, $mirror);
 
-        return MirrorData::fromModel($mirror->loadCount('packages'));
+        return MirrorData::fromModel($mirror->loadCount($this->visiblePackagesCount($request, $organization)));
     }
 
-    public function sync(Organization $organization, Mirror $mirror): MirrorData
+    public function sync(Request $request, Organization $organization, Mirror $mirror): MirrorData
     {
         $this->authorize('viewSettings', $organization);
         $this->ensureBelongsToOrganization($organization, $mirror);
@@ -85,14 +89,14 @@ class MirrorController extends ApiController
 
         SyncMirrorJob::dispatch($mirror);
 
-        return MirrorData::fromModel($mirror->loadCount('packages'));
+        return MirrorData::fromModel($mirror->loadCount($this->visiblePackagesCount($request, $organization)));
     }
 
     /**
      * Delete a mirror. Its packages are kept unless `delete_packages` is set,
      * which also requires the `delete:packages` scope.
      */
-    public function destroy(Request $request, Organization $organization, Mirror $mirror): Response
+    public function destroy(Request $request, Organization $organization, Mirror $mirror, HasHiddenPackagesAction $hasHiddenPackagesAction): Response
     {
         $this->authorize('viewSettings', $organization);
         $this->ensureBelongsToOrganization($organization, $mirror);
@@ -108,12 +112,18 @@ class MirrorController extends ApiController
 
         if ($deletePackages) {
             abort_unless(
-                $this->accessToken($request)->hasScope(TokenScope::DeletePackages),
+                $this->accessToken($request)->hasScopeIn($organization, TokenScope::DeletePackages),
                 403,
                 "Deleting a mirror's packages requires the 'delete:packages' scope.",
             );
 
             $this->authorize('deleteRepository', $organization);
+
+            abort_if(
+                $hasHiddenPackagesAction->handle($this->accessToken($request), $organization, $mirror->packages()),
+                403,
+                "This mirror has packages you can't access, so they can't be deleted. Remove the mirror and keep its packages instead.",
+            );
         }
 
         $this->recordActivity->handle(
@@ -132,5 +142,15 @@ class MirrorController extends ApiController
     private function ensureBelongsToOrganization(Organization $organization, Mirror $mirror): void
     {
         abort_unless($mirror->organization_uuid === $organization->uuid, 404);
+    }
+
+    /**
+     * Counts only the packages the request's token may see.
+     *
+     * @return array{packages: Closure}
+     */
+    private function visiblePackagesCount(Request $request, Organization $organization): array
+    {
+        return ['packages' => $this->buildVisiblePackagesConstraintAction->handle($this->accessToken($request), $organization)];
     }
 }

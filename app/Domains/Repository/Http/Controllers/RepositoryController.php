@@ -7,7 +7,11 @@ use App\Domains\Activity\Contracts\Enums\ActivityType;
 use App\Domains\Organization\Contracts\Data\GitCredentialData;
 use App\Domains\Organization\Contracts\Data\OrganizationData;
 use App\Domains\Organization\Contracts\Data\OrganizationSshKeyData;
+use App\Domains\Package\Actions\BuildVisiblePackagesConstraintAction;
+use App\Domains\Package\Actions\HasHiddenPackagesAction;
 use App\Domains\Package\Contracts\Data\PackageData;
+use App\Domains\Package\Contracts\Interfaces\PackageAccessResolverInterface;
+use App\Domains\Package\Exceptions\HiddenPackagesException;
 use App\Domains\Repository\Actions\BulkCreateRepositoriesAction;
 use App\Domains\Repository\Actions\CreateRepositoryAction;
 use App\Domains\Repository\Actions\DeleteWebhookAction;
@@ -43,14 +47,16 @@ class RepositoryController extends Controller
         protected PurgeDistArchiveFilesTask $purgeDistArchiveFilesTask,
         protected RecordRepositoryViewTask $recordRepositoryViewTask,
         protected UpdatePackagePathsAction $updatePackagePathsAction,
+        protected PackageAccessResolverInterface $packageAccessResolver,
+        protected BuildVisiblePackagesConstraintAction $buildVisiblePackagesConstraintAction,
     ) {}
 
-    public function index(Organization $organization): Response
+    public function index(Request $request, Organization $organization): Response
     {
         $this->authorize('view', $organization);
 
         $repositories = $organization->repositories()
-            ->withCount('packages')
+            ->withCount(['packages' => $this->buildVisiblePackagesConstraintAction->handle($request->user(), $organization)])
             ->orderBy('name')
             ->get()
             ->map(fn ($repository) => RepositoryData::fromModel($repository));
@@ -149,9 +155,10 @@ class RepositoryController extends Controller
         $canManageRepository = $user?->can('deleteRepository', $organization) ?? false;
 
         $repository->load('organization');
-        $repository->loadCount('packages');
+        $repository->loadCount(['packages' => $this->buildVisiblePackagesConstraintAction->handle($user, $organization)]);
 
-        $packages = $repository->packages()
+        $packages = $this->packageAccessResolver->visiblePackagesQuery($user, $organization)
+            ->where('packages.repository_uuid', $repository->uuid)
             ->with('repository')
             ->withCount('versions')
             ->orderBy('name')
@@ -198,9 +205,13 @@ class RepositoryController extends Controller
         $this->authorize('deleteRepository', $organization);
 
         // Absent means "leave as is"; an explicit empty value clears the paths
-        $result = $request->has('package_paths')
-            ? $this->updatePackagePathsAction->handle($repository, $request->packagePaths(), $request->user())
-            : new UpdatePackagePathsResultData(changed: false, packagesRemoved: 0);
+        try {
+            $result = $request->has('package_paths')
+                ? $this->updatePackagePathsAction->handle($repository, $request->packagePaths(), $request->user(), $request->user())
+                : new UpdatePackagePathsResultData(changed: false, packagesRemoved: 0);
+        } catch (HiddenPackagesException $hiddenPackagesException) {
+            return back()->with('error', $hiddenPackagesException->getMessage());
+        }
 
         $tagFormatChanged = $request->has('tag_format')
             && $updateTagFormatAction->handle($repository, $request->validated('tag_format'));
@@ -225,7 +236,7 @@ class RepositoryController extends Controller
             ->with('status', $message);
     }
 
-    public function destroy(Request $request, Organization $organization, Repository $repository): RedirectResponse
+    public function destroy(Request $request, Organization $organization, Repository $repository, HasHiddenPackagesAction $hasHiddenPackagesAction): RedirectResponse
     {
         if ($repository->organization_uuid !== $organization->uuid) {
             abort(404);
@@ -233,6 +244,10 @@ class RepositoryController extends Controller
 
         if (! $request->user()?->can('deleteRepository', $organization)) {
             abort(403);
+        }
+
+        if ($hasHiddenPackagesAction->handle($request->user(), $organization, $repository->packages())) {
+            return back()->with('error', "This repository has packages you can't access, so it can't be deleted.");
         }
 
         $this->recordActivity->handle(

@@ -70,7 +70,7 @@
     @endif
 
     @viteReactRefresh
-    @vite(['resources/js/app.tsx', "resources/js/pages/{$page['component']}.tsx"])
+    @vite(['resources/js/app.tsx', \App\Services\Inertia\PageEntry::path($page['component'])])
     @inertiaHead
 </head>
 

@@ -10,8 +10,10 @@ use App\Domains\Organization\Contracts\Data\GitCredentialData;
 use App\Domains\Organization\Contracts\Data\OrganizationData;
 use App\Domains\Organization\Requests\StoreOrganizationRequest;
 use App\Domains\Package\Contracts\Data\FrequentPackageData;
+use App\Domains\Package\Contracts\Interfaces\PackageAccessResolverInterface;
 use App\Domains\Repository\Actions\BuildRepositoryHealthAction;
 use App\Domains\Security\Actions\BuildSecurityStatsAction;
+use App\Domains\Security\Actions\CollectRelevantVersionUuidsAction;
 use App\Http\Controllers\Controller;
 use App\Models\Organization;
 use App\Models\User;
@@ -32,6 +34,8 @@ class OrganizationController extends Controller
         protected BuildOnboardingChecklistAction $buildOnboarding,
         protected BuildRepositoryHealthAction $buildRepositoryHealthAction,
         protected BuildSecurityStatsAction $buildSecurityStatsAction,
+        protected CollectRelevantVersionUuidsAction $collectRelevantVersionUuidsAction,
+        protected PackageAccessResolverInterface $packageAccessResolver,
     ) {}
 
     public function index(): RedirectResponse
@@ -59,20 +63,27 @@ class OrganizationController extends Controller
 
         return Inertia::render('organizations/show', [
             'organization' => OrganizationData::fromModel($organization),
-            'stats' => $this->buildStats->handle($organization),
+            'stats' => $this->buildStats->handle($organization, $user),
             'onboarding' => $this->buildOnboarding->handle($organization, $user),
             'configuredProviders' => $configuredProviders,
             'gitCredentials' => $gitCredentials->map(fn (UserGitCredential $credential) => GitCredentialData::fromModel($credential)),
-            'repositories' => $this->buildRepositoryHealthAction->handle($organization),
-            'securityStats' => Inertia::defer(fn () => $this->buildSecurityStatsAction->handle($organization)),
+            'repositories' => $this->buildRepositoryHealthAction->handle($organization, $user),
+            'securityStats' => Inertia::defer(fn () => $this->buildSecurityStatsAction->handle(
+                $organization,
+                $this->collectRelevantVersionUuidsAction->handle(
+                    $organization,
+                    $this->packageAccessResolver->visiblePackagesQuery($user, $organization),
+                ),
+            )),
             'activityLogs' => Inertia::defer(fn () => $organization->activityLogs()
+                ->withoutHiddenPackages($this->packageAccessResolver->visiblePackagesQuery($user, $organization))
                 ->with('actor')
                 ->orderByDesc('created_at')
                 ->limit(20)
                 ->get()
                 ->map(fn ($log) => ActivityLogData::fromModel($log))
             ),
-            'frequentPackages' => Inertia::defer(fn () => $organization->packages()
+            'frequentPackages' => Inertia::defer(fn () => $this->packageAccessResolver->visiblePackagesQuery($user, $organization)
                 ->leftJoin('package_views', function ($join) use ($user) {
                     $join->on('packages.uuid', '=', 'package_views.package_uuid')
                         ->where('package_views.user_uuid', $user->uuid);

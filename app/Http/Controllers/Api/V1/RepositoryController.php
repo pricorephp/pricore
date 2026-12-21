@@ -4,6 +4,9 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Domains\Activity\Actions\RecordActivityTask;
 use App\Domains\Activity\Contracts\Enums\ActivityType;
+use App\Domains\Package\Actions\BuildVisiblePackagesConstraintAction;
+use App\Domains\Package\Actions\HasHiddenPackagesAction;
+use App\Domains\Package\Exceptions\HiddenPackagesException;
 use App\Domains\Repository\Actions\BulkCreateRepositoriesAction;
 use App\Domains\Repository\Actions\CreateRepositoryAction;
 use App\Domains\Repository\Actions\DeleteWebhookAction;
@@ -20,6 +23,7 @@ use App\Domains\Repository\Http\Requests\UpdateRepositoryRequest;
 use App\Models\Organization;
 use App\Models\Repository;
 use App\Models\User;
+use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Spatie\LaravelData\PaginatedDataCollection;
@@ -30,6 +34,7 @@ class RepositoryController extends ApiController
         protected DeleteWebhookAction $deleteWebhook,
         protected RecordActivityTask $recordActivity,
         protected PurgeDistArchiveFilesTask $purgeDistArchiveFilesTask,
+        protected BuildVisiblePackagesConstraintAction $buildVisiblePackagesConstraintAction,
     ) {}
 
     /**
@@ -40,7 +45,7 @@ class RepositoryController extends ApiController
         $this->authorize('view', $organization);
 
         $repositories = $organization->repositories()
-            ->withCount('packages')
+            ->withCount($this->visiblePackagesCount($request, $organization))
             ->orderBy('name')
             ->paginate($this->perPage($request))
             ->through(fn ($repository) => RepositoryData::fromModel($repository));
@@ -73,7 +78,7 @@ class RepositoryController extends ApiController
             gitCredentialUuid: $request->validated('git_credential_uuid'),
         );
 
-        return RepositoryData::fromModel($repository->loadCount('packages'), includeWebhookSecret: true);
+        return RepositoryData::fromModel($repository->loadCount($this->visiblePackagesCount($request, $organization)), includeWebhookSecret: true);
     }
 
     public function bulkStore(BulkStoreRepositoryRequest $request, Organization $organization, BulkCreateRepositoriesAction $bulkCreate): BulkImportResultData
@@ -100,19 +105,19 @@ class RepositoryController extends ApiController
 
         // Like the repository page: only those who manage repositories see the webhook secret.
         return RepositoryData::fromModel(
-            $repository->loadCount('packages'),
+            $repository->loadCount($this->visiblePackagesCount($request, $organization)),
             includeWebhookSecret: $request->user()?->can('deleteRepository', $organization) ?? false,
         );
     }
 
-    public function sync(Organization $organization, Repository $repository, RequestRepositorySyncAction $requestRepositorySyncAction): RepositoryData
+    public function sync(Request $request, Organization $organization, Repository $repository, RequestRepositorySyncAction $requestRepositorySyncAction): RepositoryData
     {
         $this->authorize('deleteRepository', $organization);
         $this->ensureBelongsToOrganization($organization, $repository);
 
         $requestRepositorySyncAction->handle($repository);
 
-        return RepositoryData::fromModel($repository->loadCount('packages'), includeWebhookSecret: true);
+        return RepositoryData::fromModel($repository->loadCount($this->visiblePackagesCount($request, $organization)), includeWebhookSecret: true);
     }
 
     /**
@@ -129,20 +134,30 @@ class RepositoryController extends ApiController
         $this->ensureBelongsToOrganization($organization, $repository);
 
         if ($request->has('package_paths')) {
-            $updatePackagePathsAction->handle($repository, $request->packagePaths(), $request->user());
+            try {
+                $updatePackagePathsAction->handle($repository, $request->packagePaths(), $this->accessToken($request), $request->user());
+            } catch (HiddenPackagesException $hiddenPackagesException) {
+                abort(403, $hiddenPackagesException->getMessage());
+            }
         }
 
         if ($request->has('tag_format')) {
             $updateTagFormatAction->handle($repository, $request->validated('tag_format'));
         }
 
-        return RepositoryData::fromModel($repository->refresh()->loadCount('packages'), includeWebhookSecret: true);
+        return RepositoryData::fromModel($repository->refresh()->loadCount($this->visiblePackagesCount($request, $organization)), includeWebhookSecret: true);
     }
 
-    public function destroy(Request $request, Organization $organization, Repository $repository): Response
+    public function destroy(Request $request, Organization $organization, Repository $repository, HasHiddenPackagesAction $hasHiddenPackagesAction): Response
     {
         $this->authorize('deleteRepository', $organization);
         $this->ensureBelongsToOrganization($organization, $repository);
+
+        abort_if(
+            $hasHiddenPackagesAction->handle($this->accessToken($request), $organization, $repository->packages()),
+            403,
+            "This repository has packages you can't access, so it can't be deleted.",
+        );
 
         $this->recordActivity->handle(
             organization: $organization,
@@ -180,5 +195,15 @@ class RepositoryController extends ApiController
     private function ensureBelongsToOrganization(Organization $organization, Repository $repository): void
     {
         abort_unless($repository->organization_uuid === $organization->uuid, 404);
+    }
+
+    /**
+     * Counts only the packages the request's token may see.
+     *
+     * @return array{packages: Closure}
+     */
+    private function visiblePackagesCount(Request $request, Organization $organization): array
+    {
+        return ['packages' => $this->buildVisiblePackagesConstraintAction->handle($this->accessToken($request), $organization)];
     }
 }

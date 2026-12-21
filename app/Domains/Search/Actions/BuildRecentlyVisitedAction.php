@@ -2,6 +2,7 @@
 
 namespace App\Domains\Search\Actions;
 
+use App\Domains\Package\Contracts\Interfaces\PackageAccessResolverInterface;
 use App\Domains\Search\Contracts\Data\SearchPackageData;
 use App\Domains\Search\Contracts\Data\SearchRepositoryData;
 use App\Http\Data\RecentlyVisitedData;
@@ -14,9 +15,13 @@ class BuildRecentlyVisitedAction
 {
     public const int LIMIT = 5;
 
+    public function __construct(
+        protected PackageAccessResolverInterface $packageAccessResolver,
+    ) {}
+
     public function handle(User $user, Organization $organization): RecentlyVisitedData
     {
-        $packages = $organization->packages()
+        $packages = $this->packageAccessResolver->visiblePackagesQuery($user, $organization)
             ->join('package_views', 'packages.uuid', '=', 'package_views.package_uuid')
             ->where('package_views.user_uuid', $user->uuid)
             ->orderByDesc('package_views.last_viewed_at')

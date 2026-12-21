@@ -4,6 +4,7 @@ namespace App\Domains\Package\Http\Controllers;
 
 use App\Domains\Package\Actions\PublishArtifactAction;
 use App\Domains\Package\Contracts\Data\PublishedArtifactData;
+use App\Domains\Package\Contracts\Interfaces\PackageAccessResolverInterface;
 use App\Domains\Package\Exceptions\ArtifactRejectedException;
 use App\Domains\Package\Http\Requests\UploadArtifactRequest;
 use App\Http\Controllers\Controller;
@@ -17,6 +18,7 @@ class ArtifactController extends Controller
 {
     public function __construct(
         protected PublishArtifactAction $publishArtifactAction,
+        protected PackageAccessResolverInterface $packageAccessResolver,
     ) {}
 
     public function store(UploadArtifactRequest $request, Organization $organization): RedirectResponse
@@ -30,7 +32,7 @@ class ArtifactController extends Controller
 
     public function storeVersion(UploadArtifactRequest $request, Organization $organization, Package $package): RedirectResponse
     {
-        if ($package->organization_uuid !== $organization->uuid) {
+        if ($package->organization_uuid !== $organization->uuid || ! $this->packageAccessResolver->canAccess($request->user(), $package)) {
             abort(404);
         }
 

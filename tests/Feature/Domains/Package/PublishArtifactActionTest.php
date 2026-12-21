@@ -14,6 +14,7 @@ use App\Models\PackageVersion;
 use App\Models\Repository;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
+use Tests\Fakes\FakePackageAccessResolver;
 
 beforeEach(function () {
     Storage::fake('local');
@@ -221,4 +222,26 @@ it('reattaches the earlier archive when a replaced dev build is uploaded again',
         ->and($third->version->dist_path)->toBe($first->version->dist_path)
         ->and(DistArchive::query()->where('package_version_uuid', $third->version->uuid)->count())->toBe(2)
         ->and(DistArchive::query()->where('package_version_uuid', $third->version->uuid)->whereNull('detached_at')->value('shasum'))->toBe(sha1_file($buildA));
+});
+
+it('checks access to a package another upload created in the meantime', function () {
+    FakePackageAccessResolver::hiding('acme/raced');
+    $publishArtifactAction = app(PublishArtifactAction::class);
+
+    $racing = true;
+    Package::creating(function (Package $package) use (&$racing) {
+        if ($racing && $package->name === 'acme/raced') {
+            $racing = false;
+            Package::factory()->forOrganization($this->organization)->create(['name' => 'acme/raced', 'is_artifact' => true]);
+        }
+    });
+
+    $archive = ($this->makeArchive)(['name' => 'acme/raced', 'version' => '1.0.0']);
+
+    expect(fn () => $publishArtifactAction->handle(
+        organization: $this->organization,
+        archivePath: $archive,
+        allowCreatingPackage: true,
+    ))->toThrow(ArtifactRejectedException::class, 'The name acme/raced is already taken in this organization.')
+        ->and(PackageVersion::query()->count())->toBe(0);
 });

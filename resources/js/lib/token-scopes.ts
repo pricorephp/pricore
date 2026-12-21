@@ -2,7 +2,7 @@ type TokenScope = App.Domains.Token.Contracts.Enums.TokenScope;
 
 export interface ScopeGroup {
     label: string;
-    scopes: { value: TokenScope; label: string }[];
+    scopes: { value: string; label: string }[];
 }
 
 // Composer access is granted to every token implicitly and publishing has its
@@ -58,17 +58,31 @@ const API_SCOPE_GROUPS: ScopeGroup[] = [
 // Only the owner can delete an organization, which an organization token can't stand in for.
 const OWNER_ONLY_SCOPES: TokenScope[] = ['delete:organizations'];
 
-export function apiScopeGroups(isOrganizationToken: boolean): ScopeGroup[] {
-    if (!isOrganizationToken) {
-        return API_SCOPE_GROUPS;
-    }
+/**
+ * The API scope groups to offer, followed by the scopes registered by
+ * installed packages (value => label).
+ */
+export function apiScopeGroups(
+    isOrganizationToken: boolean,
+    additionalScopes: Record<string, string> = {},
+): ScopeGroup[] {
+    const groups = isOrganizationToken
+        ? API_SCOPE_GROUPS.map((group) => ({
+              ...group,
+              scopes: group.scopes.filter(
+                  (scope) =>
+                      !OWNER_ONLY_SCOPES.includes(scope.value as TokenScope),
+              ),
+          }))
+        : API_SCOPE_GROUPS;
 
-    return API_SCOPE_GROUPS.map((group) => ({
-        ...group,
-        scopes: group.scopes.filter(
-            (scope) => !OWNER_ONLY_SCOPES.includes(scope.value),
-        ),
-    }));
+    const additional = Object.entries(additionalScopes).map(
+        ([value, label]) => ({ value, label }),
+    );
+
+    return additional.length > 0
+        ? [...groups, { label: 'Other', scopes: additional }]
+        : groups;
 }
 
 // Read endpoints an organization token can call, in order of preference.

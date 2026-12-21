@@ -3,7 +3,12 @@
 namespace App\Http\Middleware;
 
 use App\Domains\Organization\Contracts\Data\OrganizationData;
+use App\Domains\Organization\Contracts\Data\OrganizationNoticeData;
 use App\Domains\Organization\Contracts\Data\OrganizationPermissionsData;
+use App\Domains\Organization\Contracts\Data\OrganizationSettingsNavigationItemData;
+use App\Domains\Organization\Services\OrganizationBadges;
+use App\Domains\Organization\Services\OrganizationNotices;
+use App\Domains\Organization\Services\OrganizationSettingsNavigation;
 use App\Domains\Scheduler\Actions\IsSchedulerMissingAction;
 use App\Domains\Search\Actions\BuildRecentlyVisitedAction;
 use App\Http\Data\AuthData;
@@ -14,7 +19,6 @@ use App\Models\Organization;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
-use PricoreCloud\PricoreCloudServiceProvider;
 
 class HandleInertiaRequests extends Middleware
 {
@@ -52,22 +56,15 @@ class HandleInertiaRequests extends Middleware
             ...parent::share($request),
             'name' => config('app.name'),
             'version' => config('app.version'),
-            'auth' => new AuthData(
+            // Resolved only for page responses, not for redirects and the like.
+            'auth' => fn () => new AuthData(
                 user: $user ? UserData::fromModel($user) : null,
-                organizations: $user
-                    ? $user->organizations()->get()->map(function ($org) use ($user) {
-                        $data = OrganizationData::fromModel($org);
-                        $data->permissions = OrganizationPermissionsData::fromUserAndOrganization($user, $org);
-                        $data->onTrial = $this->isOrganizationOnTrial($org);
-                        $data->trialExpired = $this->isOrganizationTrialExpired($org);
-
-                        return $data;
-                    })->all()
-                    : [],
+                organizations: $user ? $this->organizationsData($user) : [],
             ),
             'recentlyVisited' => fn () => $this->recentlyVisitedData($request),
+            'organizationSettingsNavigation' => fn () => $this->organizationSettingsNavigation($request),
+            'organizationNotices' => fn () => $this->organizationNotices($request),
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
-            'cloud' => class_exists(PricoreCloudServiceProvider::class),
             'mcpEnabled' => (bool) config('pricore.mcp.enabled'),
             'schedulerMissing' => fn () => $user !== null && $this->schedulerMissingFor($user),
             'analytics' => $request->session()->get('analytics'),
@@ -79,6 +76,22 @@ class HandleInertiaRequests extends Middleware
     }
 
     /**
+     * @return array<int, OrganizationData>
+     */
+    private function organizationsData(User $user): array
+    {
+        $organizationBadges = app(OrganizationBadges::class);
+
+        return $user->organizations()->get()->map(function (Organization $organization) use ($user, $organizationBadges) {
+            $data = OrganizationData::fromModel($organization);
+            $data->permissions = OrganizationPermissionsData::fromUserAndOrganization($user, $organization);
+            $data->badge = $organizationBadges->for($organization, $user);
+
+            return $data;
+        })->all();
+    }
+
+    /**
      * Only users who manage an organization can act on the warning.
      */
     private function schedulerMissingFor(User $user): bool
@@ -87,22 +100,36 @@ class HandleInertiaRequests extends Middleware
             && $user->organizations()->get()->contains(fn (Organization $organization) => $user->can('viewSettings', $organization));
     }
 
-    private function isOrganizationOnTrial(Organization $organization): ?bool
+    /**
+     * @return array<int, OrganizationNoticeData>
+     */
+    private function organizationNotices(Request $request): array
     {
-        if (! class_exists(PricoreCloudServiceProvider::class)) {
-            return null;
+        $organizationNotices = app(OrganizationNotices::class);
+        $organization = $request->route('organization');
+        $user = $request->user();
+
+        if ($organizationNotices->isEmpty() || ! $user || ! $organization instanceof Organization || ! $user->can('view', $organization)) {
+            return [];
         }
 
-        return $organization->isTrialing();
+        return $organizationNotices->for($organization, $user);
     }
 
-    private function isOrganizationTrialExpired(Organization $organization): ?bool
+    /**
+     * @return array<int, OrganizationSettingsNavigationItemData>
+     */
+    private function organizationSettingsNavigation(Request $request): array
     {
-        if (! class_exists(PricoreCloudServiceProvider::class)) {
-            return null;
+        $organizationSettingsNavigation = app(OrganizationSettingsNavigation::class);
+        $organization = $request->route('organization');
+        $user = $request->user();
+
+        if ($organizationSettingsNavigation->isEmpty() || ! $user || ! $organization instanceof Organization || ! $user->can('view', $organization)) {
+            return [];
         }
 
-        return $organization->isTrialExpired();
+        return $organizationSettingsNavigation->visibleFor($organization, $user);
     }
 
     private function recentlyVisitedData(Request $request): RecentlyVisitedData

@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers\Api\V1;
 
-use App\Domains\Token\Contracts\Enums\TokenScope;
 use App\Http\Controllers\Controller;
 use App\Models\AccessToken;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
@@ -55,7 +54,7 @@ abstract class ApiController extends Controller
         $accessToken = $this->accessToken($request);
 
         foreach ($scopeValues as $value) {
-            if (! $accessToken->hasScope(TokenScope::from($value))) {
+            if (! $accessToken->hasScope($value)) {
                 abort(403, "Token cannot grant the '{$value}' scope it does not itself hold.");
             }
         }
