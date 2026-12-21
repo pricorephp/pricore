@@ -27,7 +27,7 @@ class CollectRelevantVersionUuidsAction
      * @param  Builder<Package>|null  $packagesQuery
      * @return Builder<PackageVersion>
      */
-    public function handle(Organization $organization, ?Builder $packagesQuery = null): Builder
+    public function handle(Organization $organization, ?Builder $packagesQuery = null, bool $forAdvisoryJoin = false): Builder
     {
         $packageUuids = ($packagesQuery ?? Package::query()->where('packages.organization_uuid', $organization->uuid))
             ->select('packages.uuid');
@@ -36,6 +36,24 @@ class CollectRelevantVersionUuidsAction
 
         /** @var Connection $connection */
         $connection = (new PackageVersion)->getConnection();
+        // For sparse matches SQLite otherwise ranks every version in the
+        // organization. Filter packages first, but include safe releases when
+        // picking the newest version of each candidate.
+        if ($forAdvisoryJoin && $connection->getDriverName() === 'sqlite') {
+            $candidates = $packageUuids->whereHas('advisoryMatches');
+            $latest = (clone $candidates)->select([])->selectSub(
+                PackageVersion::query()->select('uuid')
+                    ->whereColumn('package_uuid', 'packages.uuid')
+                    ->stable()->orderBySemanticVersion()->limit(1),
+                'uuid',
+            );
+
+            return PackageVersion::query()->select('uuid')
+                ->whereIn('package_uuid', $candidates->whereNull('packages.mirror_uuid'))
+                ->dev()
+                ->union(DB::query()->fromSub($latest, 'latest')->select('uuid')->whereNotNull('uuid'));
+        }
+
         $order = PackageVersion::semanticVersionOrderSql($connection->getDriverName());
 
         $rankedStableVersions = PackageVersion::query()

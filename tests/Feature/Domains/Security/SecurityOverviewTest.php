@@ -159,3 +159,30 @@ it('filters by own or mirrored packages and labels mirrored ones', function () {
         ->get(route('organizations.security.index', $this->organization))
         ->assertInertia(fn ($page) => $page->where('hasMirrors', true));
 });
+
+it('does not resurrect a vulnerable release after a safe semantic successor', function () {
+    $package = Package::factory()->forOrganization($this->organization)->create();
+    $old = PackageVersion::factory()->forPackage($package)->create(['version' => '9.0.0', 'normalized_version' => '9.0.0.0']);
+    SecurityAdvisoryMatch::factory()->create(['package_version_uuid' => $old->uuid]);
+    PackageVersion::factory()->forPackage($package)->create(['version' => '10.0.0', 'normalized_version' => '10.0.0.0']);
+
+    $this->actingAs($this->user)->get("/organizations/{$this->organization->slug}/security")
+        ->assertInertia(fn ($page) => $page->where('stats.totalVulnerabilities', 0)->has('packages', 0));
+});
+
+it('counts dependency matches on dev-only packages unless they are mirrored', function () {
+    foreach ([null, Mirror::factory()->forOrganization($this->organization)->create()->uuid] as $mirror) {
+        $package = Package::factory()->withoutRepository()->forOrganization($this->organization)->create(['mirror_uuid' => $mirror]);
+        $dev = PackageVersion::factory()->forPackage($package)->create(['version' => 'dev-main', 'normalized_version' => 'dev-main']);
+        SecurityAdvisoryMatch::factory()->create([
+            'package_version_uuid' => $dev->uuid,
+            'match_type' => AdvisoryMatchType::Dependency,
+            'dependency_name' => 'acme/example',
+        ]);
+    }
+
+    $this->actingAs($this->user)->get("/organizations/{$this->organization->slug}/security")
+        ->assertInertia(fn ($page) => $page->where('stats.totalVulnerabilities', 1)->has('packages', 1)
+            ->where('packages.0.mirrorName', null)
+            ->reloadOnly(['packages', 'filters'], fn ($reload) => $reload->has('packages', 1)->missing('stats')));
+});
