@@ -33,6 +33,15 @@ class PackageController extends Controller
             ],
         ];
 
+        // Only packages from another registry can be on the malware list.
+        if ($organization->mirrors()->exists()) {
+            $rootMetadata['filter'] = [
+                'metadata' => true,
+                'lists' => ['malware' => ['enabled' => true]],
+                'summary-url' => route('composer.malware-summary', ['organization' => $organization->slug]),
+            ];
+        }
+
         // With on-demand imports Composer must be able to ask for unlisted packages.
         if (! MirrorSyncMode::onDemandEnabled() || ! $organization->mirrors()->where('sync_mode', MirrorSyncMode::OnDemand)->exists()) {
             $rootMetadata['available-packages'] = $packageAccessResolver

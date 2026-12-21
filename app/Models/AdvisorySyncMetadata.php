@@ -13,6 +13,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $last_full_sync_at
  * @property Carbon|null $last_failed_at
  * @property bool $scan_pending
+ * @property Carbon|null $malware_synced_at
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  *
@@ -29,5 +30,6 @@ class AdvisorySyncMetadata extends Model
         'last_full_sync_at' => 'datetime',
         'last_failed_at' => 'datetime',
         'scan_pending' => 'boolean',
+        'malware_synced_at' => 'datetime',
     ];
 }

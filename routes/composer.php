@@ -2,6 +2,7 @@
 
 use App\Domains\Package\Http\Controllers\Api\ArtifactUploadController;
 use App\Http\Controllers\Composer\DistController;
+use App\Http\Controllers\Composer\MalwareSummaryController;
 use App\Http\Controllers\Composer\MetadataController;
 use App\Http\Controllers\Composer\NotifyBatchController;
 use App\Http\Controllers\Composer\PackageController;
@@ -33,6 +34,10 @@ Route::prefix('{organization:slug}')
         // Download notification endpoint
         Route::post('notify-batch', NotifyBatchController::class)
             ->name('composer.notify-batch');
+
+        // Malware list (Composer 2.10+ blocks what is on it)
+        Route::get('malware-summary.json', MalwareSummaryController::class)
+            ->name('composer.malware-summary');
 
         // Security advisories endpoint (Composer audit support)
         Route::post('api/security-advisories', [SecurityAdvisoryApiController::class, 'index'])

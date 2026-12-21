@@ -9,6 +9,7 @@ use App\Domains\Mirror\Exceptions\MirrorSyncException;
 use App\Domains\Package\Contracts\Interfaces\PackageAccessResolverInterface;
 use App\Http\Controllers\Controller;
 use App\Models\AccessToken;
+use App\Models\MalwareListing;
 use App\Models\Organization;
 use App\Models\Package;
 use App\Models\PackageVersion;
@@ -26,6 +27,9 @@ class MetadataController extends Controller
     private const int CACHE_TTL_HOURS = 24;
 
     private const int SETTLED_AFTER_SECONDS = 5;
+
+    /** Raise together with the one in ResolveBaseUrlFirstServedAction when the body changes. */
+    private const int FORMAT_VERSION = 2;
 
     public function __construct(
         protected ResolveBaseUrlFirstServedAction $resolveBaseUrlFirstServedAction,
@@ -139,6 +143,8 @@ class MetadataController extends Controller
             return $this->withCacheHeaders(new JsonResponse, $lastModified, $maxAge)->setNotModified();
         }
 
+        $malwareListing = MalwareListing::forPackage($package);
+
         // Everything the body is built from, so a change is served under a new
         // key instead of every write path having to forget the old one.
         $cacheKey = 'composer:metadata:'.sha1(implode('|', [
@@ -151,6 +157,9 @@ class MetadataController extends Controller
             url('/'),
             $package->mirror?->updated_at?->getTimestamp(),
             (int) config('pricore.dist.enabled'),
+            self::FORMAT_VERSION,
+            $malwareListing?->affected_versions,
+            (int) $organization->malware_blocking_enabled,
         ]));
 
         $content = Cache::get($cacheKey);
@@ -162,8 +171,12 @@ class MetadataController extends Controller
                     ->orderBy('released_at', 'desc')
                     ->get([
                         'uuid', 'package_uuid', 'version', 'normalized_version', 'composer_json',
-                        'source_reference', 'source_url', 'source_path', 'dist_url', 'dist_shasum', 'released_at',
+                        'source_reference', 'source_url', 'source_path', 'dist_url', 'dist_shasum', 'released_at', 'published_at',
                     ])
+                    // Composer versions without support for malware lists only
+                    // avoid what is not offered to them
+                    ->reject(fn (PackageVersion $version) => $organization->malware_blocking_enabled
+                        && $malwareListing?->affects($version->normalized_version))
                     ->map(fn (PackageVersion $version) => VersionMetadataData::fromPackageVersion($version)->toArray())
                     ->all()
             );
@@ -174,6 +187,11 @@ class MetadataController extends Controller
                         $packageName => MetadataMinifier::minify($versionsMetadata),
                     ],
                     'minified' => 'composer/2.0',
+                    ...($malwareListing ? ['filter' => ['malware' => [[
+                        'constraint' => $malwareListing->affected_versions,
+                        'url' => $malwareListing->url(),
+                        'reason' => 'malware',
+                    ]]]] : []),
                 ])
                 ->getContent();
 

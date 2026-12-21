@@ -194,6 +194,26 @@ Composer calls this endpoint automatically when the `notify-batch` URL is presen
 
 Without a token, allowed by anonymous access, only the organization's own packages are counted, and one IP address can send 60 requests per minute to an organization before receiving `429 Too Many Requests`.
 
+### Malware List
+
+Returns the package versions listed as malware, for Composer 2.10 and later. The root `packages.json` refers to it under `filter` when the organization has a registry mirror. Metadata of a listed package has the same information in its own `filter` key.
+
+```
+GET /{organization}/malware-summary.json
+```
+
+**Response:**
+
+```json
+{
+    "filter": {
+        "malware": {
+            "vendor/package": "1.0.2|1.0.3"
+        }
+    }
+}
+```
+
 ### Security Advisories
 
 Returns known security advisories for the requested packages. This endpoint is compatible with `composer audit`.

@@ -3,6 +3,7 @@
 use App\Domains\Mirror\Jobs\SyncMirrorJob;
 use App\Domains\Repository\Services\GitCloneCache;
 use App\Domains\Scheduler\Actions\RecordSchedulerHeartbeatAction;
+use App\Domains\Security\Jobs\SyncMalwareListJob;
 use App\Domains\Telemetry\Actions\DispatchScheduledTelemetryReportAction;
 use App\Models\Mirror;
 use Illuminate\Support\Facades\Schedule;
@@ -12,6 +13,9 @@ Schedule::call(function () {
 })->everyFourHours()->name('sync-mirrors');
 
 Schedule::command('security:sync-advisories')->everyFourHours()->name('sync-advisories');
+
+// Packagist asks to stay away from the whole hour.
+Schedule::job(new SyncMalwareListJob)->cron('7,22,37,52 * * * *')->name('sync-malware-list');
 
 Schedule::command('passport:purge')->daily()->name('purge-oauth-tokens');
 

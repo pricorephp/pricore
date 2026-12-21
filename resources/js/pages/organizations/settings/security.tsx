@@ -81,6 +81,28 @@ export default function Security({ organization }: Props) {
                         }
                     />
                 </div>
+
+                <div className="flex items-center justify-between gap-4 border-t pt-4">
+                    <div className="space-y-0.5">
+                        <Label htmlFor="malware-blocking">Block malware</Label>
+                        <p className="text-sm text-muted-foreground">
+                            Refuse versions of mirrored packages that Packagist
+                            lists as malware
+                        </p>
+                    </div>
+                    <Switch
+                        id="malware-blocking"
+                        checked={organization.malwareBlockingEnabled}
+                        onCheckedChange={(checked) =>
+                            handleToggle('malware_blocking_enabled', checked, {
+                                security_audits_enabled:
+                                    organization.securityAuditsEnabled,
+                                security_notifications_enabled:
+                                    organization.securityNotificationsEnabled,
+                            })
+                        }
+                    />
+                </div>
             </div>
         </div>
     );

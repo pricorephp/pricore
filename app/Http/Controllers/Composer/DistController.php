@@ -8,13 +8,17 @@ use App\Domains\Mirror\Exceptions\MirrorDistDownloadException;
 use App\Domains\Package\Contracts\Interfaces\PackageAccessResolverInterface;
 use App\Http\Controllers\Controller;
 use App\Models\AccessToken;
+use App\Models\MalwareListing;
 use App\Models\Organization;
+use App\Models\Package;
+use Composer\Semver\VersionParser;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
+use UnexpectedValueException;
 
 class DistController extends Controller
 {
@@ -38,6 +42,12 @@ class DistController extends Controller
 
         if (! $visiblePackage) {
             return $this->notFound();
+        }
+
+        if ($organization->malware_blocking_enabled && $this->isMalware($visiblePackage, $version)) {
+            $message = "{$visiblePackage->name} {$version} is blocked because it is listed as malware.";
+
+            return response()->json(['error' => $message, 'warning' => $message], 410);
         }
 
         $distPath = $resolveDistArchiveAction->handle(
@@ -91,6 +101,21 @@ class DistController extends Controller
         $response->headers->set('ETag', '"'.$reference.'"');
 
         return $response;
+    }
+
+    protected function isMalware(Package $package, string $version): bool
+    {
+        $malwareListing = MalwareListing::forPackage($package);
+
+        if (! $malwareListing) {
+            return false;
+        }
+
+        try {
+            return $malwareListing->affects((new VersionParser)->normalize($version));
+        } catch (UnexpectedValueException) {
+            return false;
+        }
     }
 
     protected function notFound(): Response

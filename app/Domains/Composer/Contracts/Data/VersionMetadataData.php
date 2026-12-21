@@ -18,6 +18,7 @@ class VersionMetadataData extends Data
         public ?SourceData $source = null,
         public ?SourceData $dist = null,
         public ?string $time = null,
+        public ?string $publishedTime = null,
     ) {}
 
     public static function fromPackageVersion(PackageVersion $version): self
@@ -45,6 +46,7 @@ class VersionMetadataData extends Data
                 shasum: $version->dist_shasum,
             ) : null,
             time: $version->released_at?->toIso8601String(),
+            publishedTime: ($version->published_at ?? $version->released_at)?->toIso8601String(),
         );
     }
 
@@ -69,6 +71,14 @@ class VersionMetadataData extends Data
 
         if ($this->time) {
             $metadata['time'] = $this->time;
+        }
+
+        // Composer's cooldown relies on it, so one that the author put in
+        // composer.json must never get through.
+        unset($metadata['published-time']);
+
+        if ($this->publishedTime) {
+            $metadata['published-time'] = $this->publishedTime;
         }
 
         return $metadata;

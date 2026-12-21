@@ -19,9 +19,36 @@ On a package page, every version shows a badge with its highest severity. Open a
 
 When a scan finds new vulnerabilities in the latest stable release of a package or a dev version of one of your own packages, it appears in the organization's activity and owners and admins get an email. Findings are collected for 10 minutes and sent as one email, so a sync that scans many packages, such as a mirror sync, doesn't send one per package.
 
+## Malware
+
+Packagist publishes a list of package versions that were reported as malware. Pricore updates its copy every 15 minutes and applies it to [mirrored packages](/guide/registry-mirrors):
+
+- Versions on the list are left out of the package metadata, so `composer update` picks another version.
+- Downloading their archive from Pricore fails with HTTP 410, also when an existing `composer.lock` asks for it.
+- Composer 2.10 and later gets the list from Pricore too, and blocks these versions itself.
+
+The **Security** page shows which mirrored packages have versions on the list and how often those were installed. When a version that was already installed is added to the list, owners and admins get an email.
+
+Your own packages are never blocked, even if one shares its name with a package on the list.
+
+::: warning
+Pricore can only refuse downloads it serves, so an existing `composer.lock` that names a blocked version can still get past it in two cases:
+
+- **Mirror dist archives** is turned off for the mirror, so Composer downloads from the upstream registry.
+- The project uses a Composer version before 2.10, which can clone the package from its source repository when the archive is refused.
+
+Composer 2.10 and later blocks the version in both cases, unless its malware policy is turned off.
+:::
+
+## Cooldown
+
+Composer 2.11 can hold back versions that were [published recently](https://getcomposer.org/doc/06-config.md#cooldown). Pricore provides the publication time this needs. For your own packages that is when Pricore first saw the version, or the commit its tag was moved to, rather than a date from Git. For mirrored packages it is the time the upstream registry reports, if it does.
+
+A repository you just added is therefore new to Composer as well. Add your packages to the [`ignore` list](https://getcomposer.org/doc/06-config.md#cooldown) of the policy if they should not wait.
+
 ## Settings
 
-Under **Organization Settings** > **Security**, admins and the owner can turn off scanning, or only the emails. Both are on by default.
+Under **Organization Settings** > **Security**, admins and the owner can turn off scanning, only the emails, or blocking malware. All are on by default.
 
 ## When scans run
 
