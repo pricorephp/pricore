@@ -191,6 +191,25 @@ it('keeps retrying an archive that fails again', function () {
         ->and($result->distFailures)->toHaveCount(1);
 });
 
+it('leaves a version another sync published while a retry was downloading', function (bool $retrySucceeds) {
+    $retriedCommit = str_repeat('a', 40);
+    $publishedCommit = str_repeat('b', 40);
+
+    ($this->syncBranch)($retriedCommit, archiveSucceeds: false);
+    $this->travel(1)->minutes();
+    ($this->syncBranch)($retriedCommit, archiveSucceeds: $retrySucceeds, whileDownloading: fn () => ($this->syncBranch)($publishedCommit));
+
+    $packageVersion = PackageVersion::query()->sole();
+
+    expect($packageVersion->source_reference)->toBe($publishedCommit)
+        ->and($packageVersion->dist_shasum)->toBe(sha1("zip-for-{$publishedCommit}"))
+        ->and($packageVersion->dist_failed_at)->toBeNull()
+        ->and($packageVersion->archives()->whereNull('detached_at')->sole()->source_reference)->toBe($publishedCommit);
+})->with([
+    'retry succeeds' => [true],
+    'retry fails' => [false],
+]);
+
 it('does not rebuild a dist archive that was removed on purpose', function () {
     $commit = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 

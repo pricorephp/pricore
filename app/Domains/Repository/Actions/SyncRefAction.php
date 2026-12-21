@@ -249,7 +249,7 @@ class SyncRefAction
             // Retry an archive that failed to build. One removed on purpose,
             // such as by release retention, is not marked and stays removed.
             if (config('pricore.dist.enabled') && $existingVersion->dist_failed_at) {
-                return $this->retryFailedDist($provider, $repository, $package, $existingVersion, $result) ? 'skipped' : 'failed';
+                return $this->retryFailedDist($provider, $repository, $package, $existingVersion, $result);
             }
 
             return 'skipped';
@@ -360,7 +360,9 @@ class SyncRefAction
 
     /**
      * A version marked failed is hidden from the metadata until its archive
-     * builds here. Returns whether it did.
+     * builds here.
+     *
+     * @return 'skipped'|'failed'
      */
     protected function retryFailedDist(
         GitProviderInterface $provider,
@@ -368,18 +370,33 @@ class SyncRefAction
         Package $package,
         PackageVersion $version,
         SyncRefResultData $result,
-    ): bool {
+    ): string {
         $dist = $this->syncDistArchiveAction->handle($provider, $version, $package, $repository, $result);
 
+        // Still marked: writing the marker again from this stale row could
+        // hide a commit another sync published meanwhile
         if ($dist === null) {
-            $version->update(['dist_failed_at' => now()]);
-
-            return false;
+            return 'failed';
         }
 
-        $this->recordDistArchiveAction->handle($version, $dist, $repository->organization->slug);
+        DB::transaction(function () use ($version, $package, $dist, $repository): void {
+            // Another sync may have moved the version, or built its archive,
+            // while this one was downloading
+            $current = PackageVersion::query()
+                ->whereKey($version->uuid)
+                ->where('source_reference', $version->source_reference)
+                ->whereNotNull('dist_failed_at')
+                ->lockForUpdate()
+                ->first();
 
-        return true;
+            // Compared here: Git paths are case sensitive, columns may not be
+            if ($current && $current->source_path === $version->source_path) {
+                $current->setRelation('package', $package);
+                $this->recordDistArchiveAction->handle($current, $dist, $repository->organization->slug);
+            }
+        });
+
+        return 'skipped';
     }
 
     /**
