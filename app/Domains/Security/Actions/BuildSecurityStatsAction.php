@@ -10,25 +10,26 @@ use Illuminate\Support\Facades\DB;
 
 class BuildSecurityStatsAction
 {
+    public function __construct(
+        protected BuildFindingsQueryAction $buildFindingsQueryAction,
+    ) {}
+
     /**
      * @param  Builder<PackageVersion>  $relevantVersionUuids  As built by CollectRelevantVersionUuidsAction
      */
     public function handle(Organization $organization, Builder $relevantVersionUuids): SecurityStatsData
     {
-        $stats = DB::table('security_advisory_matches')
-            ->joinSub($relevantVersionUuids, 'relevant_versions', 'relevant_versions.uuid', '=', 'security_advisory_matches.package_version_uuid')
-            ->join('package_versions', 'security_advisory_matches.package_version_uuid', '=', 'package_versions.uuid')
-            ->join('packages', 'package_versions.package_uuid', '=', 'packages.uuid')
-            ->join('security_advisories', 'security_advisory_matches.security_advisory_uuid', '=', 'security_advisories.uuid')
-            ->where('packages.organization_uuid', $organization->uuid)
+        $stats = DB::query()
+            ->fromSub($this->buildFindingsQueryAction->handle($organization, $relevantVersionUuids), 'findings')
             ->select([
-                DB::raw('COUNT(DISTINCT packages.uuid) as affected_packages'),
-                DB::raw('COUNT(*) as total_vulnerabilities'),
-                DB::raw("SUM(CASE WHEN security_advisories.severity = 'critical' THEN 1 ELSE 0 END) as critical_count"),
-                DB::raw("SUM(CASE WHEN security_advisories.severity = 'high' THEN 1 ELSE 0 END) as high_count"),
-                DB::raw("SUM(CASE WHEN security_advisories.severity = 'medium' THEN 1 ELSE 0 END) as medium_count"),
-                DB::raw("SUM(CASE WHEN security_advisories.severity = 'low' THEN 1 ELSE 0 END) as low_count"),
-                DB::raw("SUM(CASE WHEN security_advisories.severity = 'unknown' THEN 1 ELSE 0 END) as unknown_count"),
+                DB::raw('COUNT(DISTINCT CASE WHEN is_affected = 1 THEN package_uuid END) as affected_packages'),
+                DB::raw('COALESCE(SUM(is_affected), 0) as total_vulnerabilities'),
+                DB::raw("SUM(CASE WHEN severity = 'critical' THEN is_affected ELSE 0 END) as critical_count"),
+                DB::raw("SUM(CASE WHEN severity = 'high' THEN is_affected ELSE 0 END) as high_count"),
+                DB::raw("SUM(CASE WHEN severity = 'medium' THEN is_affected ELSE 0 END) as medium_count"),
+                DB::raw("SUM(CASE WHEN severity = 'low' THEN is_affected ELSE 0 END) as low_count"),
+                DB::raw("SUM(CASE WHEN severity = 'unknown' THEN is_affected ELSE 0 END) as unknown_count"),
+                DB::raw('SUM(1 - is_affected) as other_count'),
             ])
             ->first();
 
@@ -40,6 +41,7 @@ class BuildSecurityStatsAction
             mediumCount: (int) ($stats->medium_count ?? 0),
             lowCount: (int) ($stats->low_count ?? 0),
             unknownCount: (int) ($stats->unknown_count ?? 0),
+            otherCount: (int) ($stats->other_count ?? 0),
         );
     }
 }

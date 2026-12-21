@@ -9,13 +9,25 @@ Each package version is checked in two ways:
 - **Direct:** the package itself is named in an advisory, and the version falls in the affected range. This applies to packages you mirror from elsewhere, and to your own packages if they are published on Packagist.
 - **Dependency:** a package in `require` or `require-dev` has an advisory, and the version constraint allows an affected version.
 
-A dependency match says that a project *could* end up with a vulnerable version, not that it does. `"guzzlehttp/guzzle": "^7.0"` matches an advisory for `7.4.0` even though Composer would install a fixed release. Run `composer audit` in the project to see what is actually installed.
+Not every match needs work, so each one is also classified:
+
+| | Meaning |
+|---|---|
+| **Needs action** | The version itself is vulnerable, or it allows no fixed version of a dependency. For example, `~7.3.0` when the fix is in 7.4.5. |
+| **Avoidable** | The constraint also allows versions past the affected ones, such as `^7.0`. A regular `composer update` in the project is usually enough. |
+| **Development only** | The dependency is in `require-dev`, so installing the package does not install it. |
+
+An advisory only names the affected versions. When it says "up to and including 3.0.59", Pricore can't tell which release has the fix, or in rare cases whether there is one, and says so on the package page.
+
+These results describe what your packages allow, not what a project has installed. Run `composer audit` in the project to check that.
 
 ## Where to see results
 
-The **Security** page of an organization lists vulnerable packages with counts per severity, and can be filtered by severity. With a [registry mirror](/guide/registry-mirrors), it can also show only your own packages or only mirrored ones, and mirrored packages are labelled with their mirror. It only looks at the latest stable release of each package and the dev versions of your own packages, because older releases are rarely what's being worked on and a mirrored package's dev branches belong to its maintainers.
+The **Security** page of an organization lists the packages that need action, with counts per severity and what resolves them, such as "Raise guzzlehttp/guzzle to a fixed version, such as 7.4.5". One change often resolves several advisories. A problem that occurs in several branches of a package counts once. Choose **All advisories** to include the avoidable and development ones.
 
-On a package page, every version shows a badge with its highest severity. Open a version to see each advisory with its CVE, severity, a link to the disclosure and, for dependency matches, the dependency that caused it.
+The page can be filtered by severity. With a [registry mirror](/guide/registry-mirrors), it can also show only your own packages or only mirrored ones, and mirrored packages are labelled with their mirror. It only looks at the latest stable release of each package and the dev versions of your own packages, because older releases are rarely what's being worked on and a mirrored package's dev branches belong to its maintainers.
+
+On a package page, every version that needs action shows how many advisories affect it and the highest severity. Open a version to see each advisory with its CVE, severity, a link to the disclosure, the dependency that caused it and the version with the fix.
 
 When a scan finds new vulnerabilities in the latest stable release of a package or a dev version of one of your own packages, it appears in the organization's activity and owners and admins get an email. Findings are collected for 10 minutes and sent as one email, so a sync that scans many packages, such as a mirror sync, doesn't send one per package.
 
@@ -53,7 +65,7 @@ Under **Organization Settings** > **Security**, admins and the owner can turn of
 ## When scans run
 
 - Pricore fetches new advisories every 4 hours. Most runs only fetch changes. Once a day all advisories are downloaded and compared, so findings for withdrawn advisories disappear.
-- When advisories were added or changed, all packages are scanned again.
+- When advisories were added, changed or withdrawn, all packages are scanned again.
 - After a repository or mirror sync, the new and changed versions are scanned.
 - **Scan Now** on the Security page scans the organization immediately, with the advisories already downloaded.
 

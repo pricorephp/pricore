@@ -5,7 +5,9 @@ namespace App\Domains\Package\Contracts\Data;
 use App\Domains\Repository\Contracts\Enums\GitProvider;
 use App\Domains\Security\Contracts\Enums\AdvisorySeverity;
 use App\Models\PackageVersion;
+use App\Models\SecurityAdvisoryMatch;
 use Carbon\CarbonInterface;
+use Illuminate\Support\Collection;
 use Spatie\LaravelData\Data;
 use Spatie\TypeScriptTransformer\Attributes\TypeScript;
 
@@ -26,6 +28,8 @@ class PackageVersionData extends Data
         public ?int $distSize,
         public int $vulnerabilityCount = 0,
         public ?AdvisorySeverity $highestSeverity = null,
+        public int $affectedCount = 0,
+        public ?AdvisorySeverity $highestAffectedSeverity = null,
     ) {}
 
     public static function fromModel(
@@ -53,10 +57,13 @@ class PackageVersionData extends Data
             : 0;
 
         $highestSeverity = null;
+        $affectedCount = 0;
+        $highestAffectedSeverity = null;
         if ($vulnerabilityCount > 0) {
-            $highestWeight = $version->advisoryMatches
-                ->max(fn ($match) => $match->advisory->severity->weight());
-            $highestSeverity = $highestWeight ? AdvisorySeverity::fromWeight($highestWeight) : null;
+            $highestSeverity = static::highestSeverity($version->advisoryMatches);
+            $affectedMatches = $version->advisoryMatches->filter(fn (SecurityAdvisoryMatch $match) => $match->exposure->isAffected());
+            $affectedCount = $affectedMatches->count();
+            $highestAffectedSeverity = static::highestSeverity($affectedMatches);
         }
 
         $tagUrl = null;
@@ -88,7 +95,19 @@ class PackageVersionData extends Data
             distSize: $version->dist_size,
             vulnerabilityCount: $vulnerabilityCount,
             highestSeverity: $highestSeverity,
+            affectedCount: $affectedCount,
+            highestAffectedSeverity: $highestAffectedSeverity,
         );
+    }
+
+    /**
+     * @param  Collection<int, SecurityAdvisoryMatch>  $matches
+     */
+    protected static function highestSeverity(Collection $matches): ?AdvisorySeverity
+    {
+        $highestWeight = $matches->max(fn (SecurityAdvisoryMatch $match) => $match->advisory->severity->weight());
+
+        return $highestWeight ? AdvisorySeverity::fromWeight($highestWeight) : null;
     }
 
     protected static function generateCommitUrl(

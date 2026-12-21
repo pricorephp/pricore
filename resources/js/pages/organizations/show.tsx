@@ -415,10 +415,14 @@ function SecurityPanel({
                     <div className="flex flex-1 flex-col items-center justify-center gap-2 py-6 text-center">
                         <ShieldCheck className="size-8 text-emerald-500" />
                         <div className="font-medium">
-                            No known vulnerabilities
+                            {stats.otherCount > 0
+                                ? 'Nothing needs action'
+                                : 'No known vulnerabilities'}
                         </div>
                         <p className="text-muted-foreground">
-                            Latest versions are clear of published advisories.
+                            {stats.otherCount > 0
+                                ? 'Latest versions allow fixed releases of their dependencies.'
+                                : 'Latest versions are clear of published advisories.'}
                         </p>
                     </div>
                 ) : (
@@ -435,9 +439,9 @@ function SecurityPanel({
                             </div>
                             <div className="text-muted-foreground">
                                 {total === 1
-                                    ? 'vulnerability'
-                                    : 'vulnerabilities'}{' '}
-                                in {stats.affectedPackages}{' '}
+                                    ? 'vulnerability needs'
+                                    : 'vulnerabilities need'}{' '}
+                                action in {stats.affectedPackages}{' '}
                                 {stats.affectedPackages === 1
                                     ? 'package'
                                     : 'packages'}

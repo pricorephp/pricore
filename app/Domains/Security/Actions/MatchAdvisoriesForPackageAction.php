@@ -2,6 +2,8 @@
 
 namespace App\Domains\Security\Actions;
 
+use App\Domains\Security\Contracts\Data\VersionExposureData;
+use App\Domains\Security\Contracts\Enums\AdvisoryExposure;
 use App\Domains\Security\Contracts\Enums\AdvisoryMatchType;
 use App\Models\Package;
 use App\Models\PackageVersion;
@@ -17,6 +19,13 @@ use Illuminate\Support\Str;
 class MatchAdvisoriesForPackageAction
 {
     private const int CHUNK_SIZE = 100;
+
+    /** @var array<string, VersionExposureData> */
+    private array $assessments = [];
+
+    public function __construct(
+        protected AssessVersionExposureAction $assessVersionExposureAction,
+    ) {}
 
     /**
      * @return array<string, int> New matches per version with at least one new match.
@@ -37,6 +46,7 @@ class MatchAdvisoriesForPackageAction
 
         $created = [];
         $cursor = null;
+        $this->assessments = [];
 
         do {
             // Serialize overlapping full and incremental scans for the same
@@ -82,11 +92,14 @@ class MatchAdvisoriesForPackageAction
         $requirements = [];
         foreach ($versions as $version) {
             $json = $version->composer_json;
-            $dependencies = array_merge($json['require'] ?? [], $json['require-dev'] ?? []);
-            foreach ($dependencies as $name => $constraint) {
+            $production = $json['require'] ?? [];
+            foreach ($production + ($json['require-dev'] ?? []) as $name => $constraint) {
                 if (is_string($name) && str_contains($name, '/')) {
                     $names[strtolower($name)] = true;
-                    $requirements[$version->uuid][$name] = $constraint;
+                    $requirements[$version->uuid][$name] = [
+                        $constraint === 'self.version' ? $version->normalized_version : ($constraint ?: '*'),
+                        ! isset($production[$name]),
+                    ];
                 }
             }
         }
@@ -107,7 +120,7 @@ class MatchAdvisoriesForPackageAction
         }
 
         $existing = SecurityAdvisoryMatch::whereIn('package_version_uuid', $versions->pluck('uuid'))
-            ->get(['uuid', 'package_version_uuid', 'security_advisory_uuid', 'match_type', 'dependency_name', 'notified_at']);
+            ->get(['uuid', 'package_version_uuid', 'security_advisory_uuid', 'match_type', 'dependency_name', 'exposure', 'fixed_in', 'notified_at']);
 
         // Older scans may have stored more than one spelling. Preserve a
         // notified row when deduplicating so the same finding is not sent again.
@@ -117,7 +130,7 @@ class MatchAdvisoriesForPackageAction
             $key = $this->matchKey($match->package_version_uuid, $match->security_advisory_uuid, $match->match_type, $match->dependency_name);
             $staleIds[$match->uuid] = true;
             if (! isset($byKey[$key]) || $match->notified_at !== null) {
-                $byKey[$key] = $match->uuid;
+                $byKey[$key] = $match;
             }
         }
 
@@ -129,23 +142,25 @@ class MatchAdvisoriesForPackageAction
             foreach ($advisories[$packageName] ?? [] as $advisory) {
                 if ($this->versionSatisfiesConstraint($version->normalized_version, $advisory->affected_versions)) {
                     $key = $this->matchKey($version->uuid, $advisory->uuid, AdvisoryMatchType::Direct, null);
-                    $matches[$key] = [$advisory->uuid, AdvisoryMatchType::Direct, null];
+                    $matches[$key] = [$advisory->uuid, AdvisoryMatchType::Direct, null, ...$this->assess($version->normalized_version, $advisory, $advisories[$packageName], isDirect: true)];
                 }
             }
 
-            foreach ($requirements[$version->uuid] ?? [] as $name => $constraint) {
+            foreach ($requirements[$version->uuid] ?? [] as $name => [$constraint, $isDevelopment]) {
                 foreach ($advisories[strtolower($name)] ?? [] as $advisory) {
-                    if (! $constraint || $this->constraintsIntersect($constraint, $advisory->affected_versions)) {
+                    if ($this->constraintsIntersect($constraint, $advisory->affected_versions)) {
                         $key = $this->matchKey($version->uuid, $advisory->uuid, AdvisoryMatchType::Dependency, $name);
-                        $matches[$key] ??= [$advisory->uuid, AdvisoryMatchType::Dependency, $name];
+                        [$exposure, $fixedIn] = $this->assess($constraint, $advisory, $advisories[strtolower($name)]);
+                        $matches[$key] ??= [$advisory->uuid, AdvisoryMatchType::Dependency, $name, $isDevelopment ? AdvisoryExposure::Development : $exposure, $fixedIn];
                     }
                 }
             }
 
-            foreach ($matches as $key => [$advisoryUuid, $type, $dependency]) {
-                // Leave surviving rows and their notification timestamps untouched.
+            foreach ($matches as $key => [$advisoryUuid, $type, $dependency, $exposure, $fixedIn]) {
+                // Surviving rows keep their notification timestamps.
                 if (isset($byKey[$key])) {
-                    unset($staleIds[$byKey[$key]]);
+                    $byKey[$key]->update(['exposure' => $exposure, 'fixed_in' => $fixedIn]);
+                    unset($staleIds[$byKey[$key]->uuid]);
 
                     continue;
                 }
@@ -156,6 +171,8 @@ class MatchAdvisoriesForPackageAction
                     'security_advisory_uuid' => $advisoryUuid,
                     'match_type' => $type->value,
                     'dependency_name' => $dependency,
+                    'exposure' => $exposure->value,
+                    'fixed_in' => $fixedIn,
                     'created_at' => $now,
                     'updated_at' => $now,
                 ];
@@ -172,6 +189,44 @@ class MatchAdvisoriesForPackageAction
         }
 
         return $created;
+    }
+
+    /**
+     * Each advisory is judged on its own, but a version that needs action is
+     * only helped by one that none of the package's advisories affect.
+     *
+     * @param  array<int, SecurityAdvisory>  $advisories  Every advisory for the same package
+     * @return array{0: AdvisoryExposure, 1: string|null}
+     */
+    private function assess(string $constraint, SecurityAdvisory $advisory, array $advisories, bool $isDirect = false): array
+    {
+        try {
+            $versionExposureData = $this->assessOnce($constraint, $advisory->uuid, [$advisory]);
+            $isAvoidable = $versionExposureData->isAvoidable && ! $isDirect;
+
+            if (! $isAvoidable) {
+                $versionExposureData = $this->assessOnce($constraint, strtolower($advisory->package_name), $advisories);
+            }
+        } catch (\Throwable) {
+            // Without knowing better, err on the side of caution.
+            return [AdvisoryExposure::Affected, null];
+        }
+
+        return [
+            $isAvoidable ? AdvisoryExposure::Avoidable : AdvisoryExposure::Affected,
+            implode(', ', $versionExposureData->fixedVersions) ?: null,
+        ];
+    }
+
+    /**
+     * Versions of a package mostly repeat the same constraints.
+     *
+     * @param  array<int, SecurityAdvisory>  $advisories
+     */
+    private function assessOnce(string $constraint, string $subject, array $advisories): VersionExposureData
+    {
+        return $this->assessments["{$subject}:{$constraint}"] ??= $this->assessVersionExposureAction
+            ->handle($constraint, array_column($advisories, 'affected_versions'));
     }
 
     private function matchKey(string $version, string $advisory, AdvisoryMatchType $type, ?string $dependency): string

@@ -3002,15 +3002,9 @@
                             }
                         ]
                     },
-                    "onTrial": {
+                    "badge": {
                         "type": [
-                            "boolean",
-                            "null"
-                        ]
-                    },
-                    "trialExpired": {
-                        "type": [
-                            "boolean",
+                            "string",
                             "null"
                         ]
                     },
@@ -3022,6 +3016,9 @@
                     },
                     "anonymousAccessEnabled": {
                         "type": "boolean"
+                    },
+                    "malwareBlockingEnabled": {
+                        "type": "boolean"
                     }
                 },
                 "required": [
@@ -3031,11 +3028,11 @@
                     "ownerUuid",
                     "composerRepositoryUrl",
                     "permissions",
-                    "onTrial",
-                    "trialExpired",
+                    "badge",
                     "securityAuditsEnabled",
                     "securityNotificationsEnabled",
-                    "anonymousAccessEnabled"
+                    "anonymousAccessEnabled",
+                    "malwareBlockingEnabled"
                 ],
                 "title": "OrganizationData"
             },
@@ -3362,6 +3359,19 @@
                                 "type": "null"
                             }
                         ]
+                    },
+                    "affectedCount": {
+                        "type": "integer"
+                    },
+                    "highestAffectedSeverity": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/AdvisorySeverity"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
                     }
                 },
                 "required": [
@@ -3377,7 +3387,9 @@
                     "tagUrl",
                     "distSize",
                     "vulnerabilityCount",
-                    "highestSeverity"
+                    "highestSeverity",
+                    "affectedCount",
+                    "highestAffectedSeverity"
                 ],
                 "title": "PackageVersionData"
             },

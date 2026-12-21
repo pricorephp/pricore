@@ -287,6 +287,8 @@ tagUrl: string | null,
 distSize: number | null,
 vulnerabilityCount: number,
 highestSeverity: App.Domains.Security.Contracts.Enums.AdvisorySeverity | null,
+affectedCount: number,
+highestAffectedSeverity: App.Domains.Security.Contracts.Enums.AdvisorySeverity | null,
 };
 export type PackageVersionDetailData = {
 uuid: string,
@@ -543,13 +545,14 @@ url: string,
 export type PackageSecuritySummaryData = {
 packageUuid: string,
 packageName: string,
-affectedVersionCount: number,
 criticalCount: number,
 highCount: number,
 mediumCount: number,
 lowCount: number,
 unknownCount: number,
 totalCount: number,
+otherCount: number,
+remedies: App.Domains.Security.Contracts.Data.SecurityRemedyData[],
 mirrorName: string | null,
 };
 export type SecurityAdvisoryData = {
@@ -568,6 +571,15 @@ uuid: string,
 advisory: App.Domains.Security.Contracts.Data.SecurityAdvisoryData,
 matchType: App.Domains.Security.Contracts.Enums.AdvisoryMatchType,
 dependencyName: string | null,
+exposure: App.Domains.Security.Contracts.Enums.AdvisoryExposure,
+fixedIn: string | null,
+};
+export type SecurityRemedyData = {
+dependencyName: string | null,
+fixedIn: string | null,
+advisoryCount: number,
+highestSeverity: App.Domains.Security.Contracts.Enums.AdvisorySeverity,
+versions: string[],
 };
 export type SecurityStatsData = {
 affectedPackages: number,
@@ -577,9 +589,15 @@ highCount: number,
 mediumCount: number,
 lowCount: number,
 unknownCount: number,
+otherCount: number,
+};
+export type VersionExposureData = {
+isAvoidable: boolean,
+fixedVersions: string[],
 };
 }
 namespace Enums {
+export type AdvisoryExposure = 'affected' | 'avoidable' | 'development';
 export type AdvisoryMatchType = 'direct' | 'dependency';
 export type AdvisorySeverity = 'critical' | 'high' | 'medium' | 'low' | 'unknown';
 }

@@ -29,5 +29,6 @@ it('reports the vulnerabilities of each version', function () {
         ->getJson("/api/v1/organizations/{$organization->slug}/packages/{$package->uuid}/versions")
         ->assertOk()
         ->assertJsonPath('data.*.vulnerabilityCount', [2, 0])
-        ->assertJsonPath('data.*.highestSeverity', ['high', null]);
+        ->assertJsonPath('data.*.highestSeverity', ['high', null])
+        ->assertJsonPath('data.*.affectedCount', [2, 0]);
 });

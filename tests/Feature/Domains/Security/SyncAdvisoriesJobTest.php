@@ -188,8 +188,8 @@ it('removes withdrawn advisories and their matches in the daily full sync', func
     expect(SecurityAdvisory::orderBy('advisory_id')->pluck('advisory_id')->all())->toBe(['PKSA-1', 'PKSA-3'])
         ->and(SecurityAdvisoryMatch::count())->toBe(0);
 
-    // Neither unchanged nor withdrawn advisories need another scan.
-    Queue::assertPushed(ScanPackageVersionsJob::class, 1);
+    // A withdrawn advisory can change what resolves the remaining ones.
+    Queue::assertPushed(ScanPackageVersionsJob::class, 2);
 });
 
 it('keeps stored advisories when the full feed looks incomplete', function () {
