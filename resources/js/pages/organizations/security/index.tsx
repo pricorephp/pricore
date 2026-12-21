@@ -235,7 +235,7 @@ function remedyText(
     // Only the maintainers of a mirrored package can change what it requires.
     return isMirrored
         ? `Requires a vulnerable version of ${dependencyName}, fixed in ${fixedIn}. Check for a newer release or an alternative.`
-        : `Raise ${dependencyName} to ${fixedIn} or later.`;
+        : `Raise ${dependencyName} to a fixed version, such as ${fixedIn}.`;
 }
 
 const MAX_REMEDIES = 5;

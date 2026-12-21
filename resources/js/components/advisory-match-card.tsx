@@ -23,7 +23,7 @@ function explanation(match: SecurityAdvisoryMatchData): string {
     }
 
     return fixedIn
-        ? `Also allows fixed versions of ${dependencyName}. Projects are safe from ${fixedIn}.`
+        ? `Also allows fixed versions of ${dependencyName}, such as ${fixedIn}.`
         : `Also allows newer versions of ${dependencyName}, but the advisory does not say which one has the fix.`;
 }
 

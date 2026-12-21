@@ -39,6 +39,14 @@ it('assesses whether a constraint allows fixed versions', function (string $cons
     'later release line' => ['^1.0 || ^3.0', ['<=1.9.9'], true, []],
     'range that includes its last version' => ['^3.0', ['<=3.0.59'], true, []],
     'never fixed' => ['^1.0', ['>=0.1'], false, []],
+    'any version, never fixed' => ['*', ['>=1.0'], false, []],
+    'any version, fixed' => ['*', ['<2.0'], true, ['2.0.0']],
+    'fix outside the allowed release lines' => ['^1.0 || ^3.0', ['>=1.0,<2.0'], true, []],
+    'fix pinned next to an affected version' => ['1.0.0 || 2.0.0', ['<2.0'], true, ['2.0.0']],
+    'affected branch' => ['dev-main', ['dev-main'], false, []],
+    'every branch affected' => ['dev-main', ['*'], false, []],
+    'another branch' => ['dev-main || dev-next', ['dev-main'], true, []],
+    'releases next to an affected branch' => ['dev-main || ^1.0', ['dev-main'], true, []],
     'prerelease fix' => ['~2.0.0', ['<3.0.0-beta2'], false, ['3.0.0-beta2']],
 ]);
 
