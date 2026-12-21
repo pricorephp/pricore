@@ -16,10 +16,12 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 /**
  * @property string $uuid
  * @property string $package_uuid
+ * @property string|null $pending_scan_uuid
  * @property string $version
  * @property string $normalized_version
  * @property array<array-key, mixed> $composer_json
@@ -70,7 +72,9 @@ class PackageVersion extends Model
 
     use HasUuids;
 
-    protected $guarded = ['uuid'];
+    protected $guarded = ['uuid', 'pending_scan_uuid'];
+
+    protected $hidden = ['pending_scan_uuid'];
 
     protected $casts = [
         'composer_json' => 'array',
@@ -80,6 +84,13 @@ class PackageVersion extends Model
 
     protected static function booted(): void
     {
+        // A new token lets a scan acknowledge only the revision it actually read.
+        static::saving(function (PackageVersion $version) {
+            if (! $version->exists || $version->isDirty(['normalized_version', 'composer_json', 'source_reference', 'package_uuid'])) {
+                $version->pending_scan_uuid = (string) Str::uuid();
+            }
+        });
+
         static::deleting(function (PackageVersion $version) {
             $disk = Storage::disk(config('pricore.dist.disk'));
 
