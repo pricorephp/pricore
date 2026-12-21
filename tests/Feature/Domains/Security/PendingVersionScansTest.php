@@ -182,3 +182,30 @@ it('retains mixed-case direct and dependency matches across incremental and full
         ->and($version->advisoryMatches()->pluck('uuid')->all())->toEqualCanonicalizing($ids)
         ->and($version->advisoryMatches()->whereNotNull('dependency_name')->value('dependency_name'))->toBe('Acme/Lib');
 });
+
+it('keeps a notified dependency match when only its capitalization changes', function () {
+    $version = PackageVersion::factory()->forPackage($this->package)->create([
+        'composer_json' => ['require' => ['acme/lib' => '^1.0']],
+    ]);
+    SecurityAdvisory::factory()->forPackage('acme/lib')->affectedVersions('<1.1')->create();
+
+    expect($this->scan->handle($this->package))->toBe([$version->uuid => 1]);
+    $original = $version->advisoryMatches()->sole();
+    $original->update(['notified_at' => now()->startOfSecond()]);
+    $version->update(['composer_json' => ['require' => ['Acme/Lib' => '^1.0']]]);
+
+    expect($this->scan->handle($this->package, true))->toBe([])
+        ->and($version->advisoryMatches()->sole()->uuid)->toBe($original->uuid)
+        ->and($original->fresh()->notified_at->equalTo($original->notified_at))->toBeTrue();
+});
+
+it('counts one dependency once across differently cased requirements', function () {
+    $version = PackageVersion::factory()->forPackage($this->package)->create([
+        'composer_json' => ['require' => ['acme/lib' => '^1.0'], 'require-dev' => ['Acme/Lib' => '^1.0']],
+    ]);
+    SecurityAdvisory::factory()->forPackage('acme/lib')->affectedVersions('<1.1')->create();
+
+    expect($this->scan->handle($this->package))->toBe([$version->uuid => 1])
+        ->and($version->advisoryMatches()->count())->toBe(1)
+        ->and($this->scan->handle($this->package))->toBe([]);
+});

@@ -107,8 +107,19 @@ class MatchAdvisoriesForPackageAction
         }
 
         $existing = SecurityAdvisoryMatch::whereIn('package_version_uuid', $versions->pluck('uuid'))
-            ->get(['uuid', 'package_version_uuid', 'security_advisory_uuid', 'match_type', 'dependency_name'])
-            ->keyBy(fn (SecurityAdvisoryMatch $match) => "{$match->package_version_uuid}:{$match->security_advisory_uuid}:{$match->match_type->value}:{$match->dependency_name}");
+            ->get(['uuid', 'package_version_uuid', 'security_advisory_uuid', 'match_type', 'dependency_name', 'notified_at']);
+
+        // Older scans may have stored more than one spelling. Preserve a
+        // notified row when deduplicating so the same finding is not sent again.
+        $byKey = [];
+        $staleIds = [];
+        foreach ($existing as $match) {
+            $key = $this->matchKey($match->package_version_uuid, $match->security_advisory_uuid, $match->match_type, $match->dependency_name);
+            $staleIds[$match->uuid] = true;
+            if (! isset($byKey[$key]) || $match->notified_at !== null) {
+                $byKey[$key] = $match->uuid;
+            }
+        }
 
         $created = [];
         $rows = [];
@@ -117,21 +128,25 @@ class MatchAdvisoriesForPackageAction
             $matches = [];
             foreach ($advisories[$packageName] ?? [] as $advisory) {
                 if ($this->versionSatisfiesConstraint($version->normalized_version, $advisory->affected_versions)) {
-                    $matches[] = [$advisory->uuid, AdvisoryMatchType::Direct, null];
+                    $key = $this->matchKey($version->uuid, $advisory->uuid, AdvisoryMatchType::Direct, null);
+                    $matches[$key] = [$advisory->uuid, AdvisoryMatchType::Direct, null];
                 }
             }
 
             foreach ($requirements[$version->uuid] ?? [] as $name => $constraint) {
                 foreach ($advisories[strtolower($name)] ?? [] as $advisory) {
                     if (! $constraint || $this->constraintsIntersect($constraint, $advisory->affected_versions)) {
-                        $matches[] = [$advisory->uuid, AdvisoryMatchType::Dependency, $name];
+                        $key = $this->matchKey($version->uuid, $advisory->uuid, AdvisoryMatchType::Dependency, $name);
+                        $matches[$key] ??= [$advisory->uuid, AdvisoryMatchType::Dependency, $name];
                     }
                 }
             }
 
-            foreach ($matches as [$advisoryUuid, $type, $dependency]) {
+            foreach ($matches as $key => [$advisoryUuid, $type, $dependency]) {
                 // Leave surviving rows and their notification timestamps untouched.
-                if ($existing->pull("{$version->uuid}:{$advisoryUuid}:{$type->value}:{$dependency}")) {
+                if (isset($byKey[$key])) {
+                    unset($staleIds[$byKey[$key]]);
+
                     continue;
                 }
 
@@ -152,11 +167,16 @@ class MatchAdvisoriesForPackageAction
             SecurityAdvisoryMatch::query()->insert($batch);
         }
 
-        foreach ($existing->pluck('uuid')->chunk(500) as $stale) {
+        foreach (array_chunk(array_keys($staleIds), 500) as $stale) {
             SecurityAdvisoryMatch::whereIn('uuid', $stale)->delete();
         }
 
         return $created;
+    }
+
+    private function matchKey(string $version, string $advisory, AdvisoryMatchType $type, ?string $dependency): string
+    {
+        return "{$version}:{$advisory}:{$type->value}:".strtolower($dependency ?? '');
     }
 
     protected function versionSatisfiesConstraint(string $version, string $constraint): bool
