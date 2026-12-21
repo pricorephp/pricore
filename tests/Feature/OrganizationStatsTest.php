@@ -80,26 +80,29 @@ describe('organization stats', function () {
         $this->actingAs($this->user)->get("/organizations/{$this->organization->slug}")
             ->assertInertia(fn ($page) => $page
                 ->where('stats.repositoriesCount', 11)
-                ->where('repositoryCounts.success', 8)
-                ->where('repositoryCounts.danger', 1)
-                ->where('repositoryCounts.pending', 2)
-                ->has('repositories', 6)
-                ->where('repositories.0.syncStatus', 'failed')
-                ->where('repositories.1.syncStatus', 'pending')
-                ->where('repositories.2.syncStatus', null)
-                ->where('repositories.3.syncStatus', 'ok')
+                ->where('repositories.counts.success', 8)
+                ->where('repositories.counts.danger', 1)
+                ->where('repositories.counts.pending', 2)
+                ->has('repositories.items', 6)
+                ->where('repositories.items.0.syncStatus', 'failed')
+                ->where('repositories.items.1.syncStatus', 'pending')
+                ->where('repositories.items.2.syncStatus', null)
+                ->where('repositories.items.3.syncStatus', 'ok')
             );
     });
 
     it('refreshes repository tiles and counts without rebuilding unrelated dashboard props', function () {
+        $repository = Repository::factory()->for($this->organization)->create(['sync_status' => RepositorySyncStatus::Pending]);
         $response = $this->actingAs($this->user)->get("/organizations/{$this->organization->slug}");
-        Repository::factory()->for($this->organization)->create(['sync_status' => RepositorySyncStatus::Failed]);
+        $repository->update(['sync_status' => RepositorySyncStatus::Failed]);
 
         DB::enableQueryLog();
         $response->assertInertia(fn ($page) => $page
-            ->reloadOnly(['repositories', 'repositoryCounts'], fn ($partial) => $partial
-                ->has('repositories', 1)
-                ->where('repositoryCounts.danger', 1)
+            ->reloadOnly('repositories', fn ($partial) => $partial
+                ->has('repositories.items', 1)
+                ->where('repositories.items.0.syncStatus', 'failed')
+                ->where('repositories.counts.pending', 0)
+                ->where('repositories.counts.danger', 1)
                 ->missing('stats')
                 ->missing('onboarding')
                 ->missing('gitCredentials')
@@ -120,7 +123,6 @@ describe('organization stats', function () {
             ->loadDeferredProps(fn ($partial) => $partial
                 ->has('activityLogs')
                 ->missing('repositories')
-                ->missing('repositoryCounts')
             )
         );
         $queries = collect(DB::getQueryLog())->pluck('query')->implode("\n");
@@ -161,9 +163,9 @@ describe('organization stats', function () {
         $response->assertInertia(fn ($page) => $page
             ->where('stats.packagesCount', 0)
             ->where('stats.repositoriesCount', 0)
-            ->where('repositoryCounts.success', 0)
-            ->where('repositoryCounts.danger', 0)
-            ->where('repositoryCounts.pending', 0)
+            ->where('repositories.counts.success', 0)
+            ->where('repositories.counts.danger', 0)
+            ->where('repositories.counts.pending', 0)
             ->where('stats.tokensCount', 0)
             ->where('stats.membersCount', 1) // The owner
         );

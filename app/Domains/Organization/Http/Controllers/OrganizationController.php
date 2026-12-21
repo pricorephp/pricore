@@ -67,8 +67,10 @@ class OrganizationController extends Controller
                 ->values()
                 ->all(),
             'gitCredentials' => fn () => $gitCredentials()->map(fn (UserGitCredential $credential) => GitCredentialData::fromModel($credential)),
-            'repositories' => fn () => $this->buildRepositoryHealthAction->handle($organization, $user),
-            'repositoryCounts' => $repositoryCounts,
+            'repositories' => fn () => [
+                'items' => $this->buildRepositoryHealthAction->handle($organization, $user),
+                'counts' => $repositoryCounts(),
+            ],
             'securityStats' => Inertia::defer(fn () => $this->buildSecurityStatsAction->handle(
                 $organization,
                 $this->collectRelevantVersionUuidsAction->handle(

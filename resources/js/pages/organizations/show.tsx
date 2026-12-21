@@ -42,8 +42,10 @@ interface OrganizationShowProps {
     onboarding: OnboardingChecklistData;
     configuredProviders?: string[];
     gitCredentials?: App.Domains.Organization.Contracts.Data.GitCredentialData[];
-    repositories: RepositoryHealthData[];
-    repositoryCounts: Record<'success' | 'danger' | 'pending', number>;
+    repositories: {
+        items: RepositoryHealthData[];
+        counts: Record<'success' | 'danger' | 'pending', number>;
+    };
     securityStats?: SecurityStatsData;
     activityLogs?: ActivityLogData[];
     frequentPackages?: FrequentPackageData[];
@@ -55,8 +57,7 @@ export default function OrganizationShow({
     onboarding,
     configuredProviders = [],
     gitCredentials = [],
-    repositories,
-    repositoryCounts,
+    repositories: { items: repositories, counts: repositoryCounts },
     securityStats,
     activityLogs,
     frequentPackages,
@@ -254,7 +255,7 @@ function SectionHeader({
 function HealthSummary({
     counts,
 }: {
-    counts: OrganizationShowProps['repositoryCounts'];
+    counts: OrganizationShowProps['repositories']['counts'];
 }) {
     const items = [
         { tone: 'success' as const, count: counts.success, label: 'healthy' },

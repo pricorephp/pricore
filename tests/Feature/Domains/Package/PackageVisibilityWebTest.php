@@ -148,7 +148,7 @@ it('shows only visible packages on the organization dashboard', function () {
         ->assertOk()
         ->assertInertia(fn (AssertableInertia $page) => $page
             ->where('stats.packagesCount', 2)
-            ->where('repositories.0.packagesCount', 1)
+            ->where('repositories.items.0.packagesCount', 1)
             ->loadDeferredProps(fn (AssertableInertia $page) => $page
                 ->where('frequentPackages', fn ($packages) => visibilityTestNames($packages->all()) === ['acme/visible', 'vendor/visible'])
                 ->where('activityLogs', fn ($activityLogs) => collect($activityLogs)->pluck('properties.name')->sort()->values()->all() === ['acme/deleted', 'acme/visible'])
