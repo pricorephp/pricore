@@ -28,21 +28,29 @@ class AssessVersionExposureAction
     {
         $versionParser = new VersionParser;
         $allowed = $versionParser->parseConstraints($constraint);
-        $allowedRanges = Intervals::get($allowed)['numeric'];
-        $affectedRanges = Intervals::get(MultiConstraint::create(
+        ['numeric' => $allowedRanges, 'branches' => $allowedBranches] = Intervals::get($allowed);
+        ['numeric' => $affectedRanges, 'branches' => $affectedBranches] = Intervals::get(MultiConstraint::create(
             array_map($versionParser->parseConstraints(...), $affectedVersions),
             false,
-        ))['numeric'];
+        ));
 
         $fixes = [];
-        $isAvoidable = true;
+        $isAvoidable = $allowedRanges !== [] || $this->allowsOtherBranch($allowedBranches, $affectedBranches);
 
         foreach ($affectedRanges as $index => $range) {
             $isAllowed = Intervals::haveIntersections($allowed, $this->toConstraint($range));
-            $allowsLater = Intervals::haveIntersections($allowed, $this->after($range, $affectedRanges[$index + 1] ?? null));
+            $hasEnd = $range->getEnd()->getVersion() !== Interval::untilPositiveInfinity()->getVersion();
+            $allowsLater = $hasEnd && Intervals::haveIntersections($allowed, $this->after($range, $affectedRanges[$index + 1] ?? null));
 
-            if ($range->getEnd()->getOperator() === '<' && $range->getEnd()->getVersion() !== Interval::untilPositiveInfinity()->getVersion()) {
-                $fixes[] = ['version' => $this->displayVersion($range->getEnd()->getVersion()), 'isAllowed' => $isAllowed && $allowsLater];
+            if ($hasEnd && $range->getEnd()->getOperator() === '<') {
+                // Range ends have a "-dev" suffix that the released version lacks.
+                $fix = preg_replace('/-dev$/', '', $range->getEnd()->getVersion()) ?? $range->getEnd()->getVersion();
+
+                $fixes[] = [
+                    'version' => $this->displayVersion($fix),
+                    // "^1.0 || ^3.0" allows versions past "<2.0", but not 2.0 itself.
+                    'isAllowed' => $isAllowed && $allowed->matches(new Constraint('==', $fix)),
+                ];
             }
 
             // Composer installs the newest version, so the last range decides.
@@ -57,6 +65,23 @@ class AssessVersionExposureAction
             isAvoidable: $isAvoidable,
             fixedVersions: $isAvoidable ? $allowedFixes : $this->nextFix($fixes, $allowedRanges),
         );
+    }
+
+    /**
+     * @param  array{names: array<int, string>, exclude: bool}  $allowedBranches
+     * @param  array{names: array<int, string>, exclude: bool}  $affectedBranches
+     */
+    private function allowsOtherBranch(array $allowedBranches, array $affectedBranches): bool
+    {
+        if ($allowedBranches['exclude']) {
+            return true;
+        }
+
+        $affectedNames = $affectedBranches['exclude']
+            ? array_diff($allowedBranches['names'], $affectedBranches['names'])
+            : $affectedBranches['names'];
+
+        return array_diff($allowedBranches['names'], $affectedNames) !== [];
     }
 
     /**
@@ -116,12 +141,10 @@ class AssessVersionExposureAction
     }
 
     /**
-     * Normalized versions have four parts, and range ends a "-dev" suffix.
+     * Normalized versions have four parts.
      */
     private function displayVersion(string $version): string
     {
-        $version = preg_replace('/-dev$/', '', $version) ?? $version;
-
         return preg_replace('/^(\d+\.\d+\.\d+)\.0(?=$|-)/', '$1', $version) ?? $version;
     }
 }

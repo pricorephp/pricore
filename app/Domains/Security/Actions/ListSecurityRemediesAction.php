@@ -90,7 +90,7 @@ class ListSecurityRemediesAction
             $fixedIn === null => "Replace {$dependencyName}: no fixed version is known.",
             // Only the maintainers of a mirrored package can change what it requires.
             $isMirrored => "Requires a vulnerable version of {$dependencyName}, fixed in {$fixedIn}. Check for a newer release or an alternative.",
-            default => "Raise {$dependencyName} to {$fixedIn} or later.",
+            default => "Raise {$dependencyName} to a fixed version, such as {$fixedIn}.",
         };
     }
 }

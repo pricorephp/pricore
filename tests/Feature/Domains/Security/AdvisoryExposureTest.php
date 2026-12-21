@@ -39,6 +39,14 @@ it('assesses whether a constraint allows fixed versions', function (string $cons
     'later release line' => ['^1.0 || ^3.0', ['<=1.9.9'], true, []],
     'range that includes its last version' => ['^3.0', ['<=3.0.59'], true, []],
     'never fixed' => ['^1.0', ['>=0.1'], false, []],
+    'any version, never fixed' => ['*', ['>=1.0'], false, []],
+    'any version, fixed' => ['*', ['<2.0'], true, ['2.0.0']],
+    'fix outside the allowed release lines' => ['^1.0 || ^3.0', ['>=1.0,<2.0'], true, []],
+    'fix pinned next to an affected version' => ['1.0.0 || 2.0.0', ['<2.0'], true, ['2.0.0']],
+    'affected branch' => ['dev-main', ['dev-main'], false, []],
+    'every branch affected' => ['dev-main', ['*'], false, []],
+    'another branch' => ['dev-main || dev-next', ['dev-main'], true, []],
+    'releases next to an affected branch' => ['dev-main || ^1.0', ['dev-main'], true, []],
     'prerelease fix' => ['~2.0.0', ['<3.0.0-beta2'], false, ['3.0.0-beta2']],
 ]);
 
@@ -117,7 +125,7 @@ it('counts a problem that branches share once and tells how to resolve it', func
         ->where('stats.affectedPackages', 1)
         ->where('packages.0.totalCount', 2)
         ->has('packages.0.remedies', 1)
-        ->where('packages.0.remedies.0.summary', 'Raise lib/old to 2.0.0 or later.')
+        ->where('packages.0.remedies.0.summary', 'Raise lib/old to a fixed version, such as 2.0.0.')
         ->where('packages.0.remedies.0.highestSeverity', 'critical')
         ->where('packages.0.remedies.0.versions', ['1.0.0', 'dev-main'])
         ->has('packages.0.remedies.0.advisories', 2)

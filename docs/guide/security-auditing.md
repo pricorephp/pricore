@@ -23,7 +23,7 @@ These results describe what your packages allow, not what a project has installe
 
 ## Where to see results
 
-The **Security** page of an organization lists the packages that need action, with counts per severity and what resolves them, such as "Raise guzzlehttp/guzzle to 7.4.5 or later". One change often resolves several advisories. A problem that occurs in several branches of a package counts once. Choose **All advisories** to include the avoidable and development ones.
+The **Security** page of an organization lists the packages that need action, with counts per severity and what resolves them, such as "Raise guzzlehttp/guzzle to a fixed version, such as 7.4.5". One change often resolves several advisories. A problem that occurs in several branches of a package counts once. Choose **All advisories** to include the avoidable and development ones.
 
 The page can be filtered by severity. With a [registry mirror](/guide/registry-mirrors), it can also show only your own packages or only mirrored ones, and mirrored packages are labelled with their mirror. It only looks at the latest stable release of each package and the dev versions of your own packages, because older releases are rarely what's being worked on and a mirrored package's dev branches belong to its maintainers.
 
