@@ -42,7 +42,9 @@ class OrganizationController extends ApiController
     }
 
     /**
-     * Create a new organization owned by the authenticated user.
+     * Create an organization.
+     *
+     * You become its owner. Requires a personal access token.
      */
     public function store(StoreOrganizationRequest $request, CreateOrganizationAction $createOrganization): OrganizationData
     {
@@ -57,6 +59,9 @@ class OrganizationController extends ApiController
         );
     }
 
+    /**
+     * Get an organization.
+     */
     public function show(Request $request, Organization $organization): OrganizationData
     {
         $this->authorize('view', $organization);
@@ -64,6 +69,11 @@ class OrganizationController extends ApiController
         return OrganizationData::fromModel($organization);
     }
 
+    /**
+     * Update an organization.
+     *
+     * Only the owner can change the slug, with a personal access token.
+     */
     public function update(UpdateOrganizationRequest $request, Organization $organization): OrganizationData
     {
         // Only the owner may change the slug, so an organization token (which
@@ -84,6 +94,11 @@ class OrganizationController extends ApiController
         return OrganizationData::fromModel($organization->refresh());
     }
 
+    /**
+     * Delete an organization with everything in it.
+     *
+     * Only the owner can do this, with a personal access token.
+     */
     public function destroy(Request $request, Organization $organization): Response
     {
         // Deleting is reserved for the owner, which an organization token only stands in for.

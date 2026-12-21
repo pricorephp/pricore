@@ -1,4 +1,8 @@
-# Registry Mirrors
+---
+description: Serve packages from Packagist, Satis or another Composer registry through Pricore.
+---
+
+# Registry mirrors
 
 A registry mirror imports the packages of another Composer registry into your organization. Use it to bring packages from an existing Satis instance or a vendor's private registry into Pricore, so your projects need only one repository and one token.
 
@@ -6,7 +10,9 @@ Mirrors are managed by admins and the owner under **Organization Settings** > **
 
 ## Adding a mirror
 
-Click **Add Mirror** and fill in:
+Click **Add Mirror** and choose **Other registry**. To add Packagist, see [Mirroring Packagist](#mirroring-packagist). Then fill in:
+
+<Screenshot name="add-mirror" alt="The dialog to add a registry mirror, with name, registry URL, packages, authentication and archive settings" :width="1300" :height="1225" />
 
 - **Name**, such as "Internal Satis".
 - **Registry URL**: the URL Composer would use, where `packages.json` lives.
@@ -27,12 +33,12 @@ Pricore reads registries that serve a `packages.json` in one of these forms:
 
 ## Mirroring Packagist
 
-Add a mirror with **Registry URL** `https://repo.packagist.org` and **Packages** set to **On demand**. Pricore then serves every public package your projects use, alongside your private ones:
+Click **Add Mirror** and choose **Packagist**. Pricore then serves every public package your projects use, alongside your private ones:
 
 - Once an organization has an on-demand mirror, its `packages.json` no longer lists its packages, so Composer asks Pricore for every dependency.
 - A package Pricore doesn't have yet is imported from the mirror on the first request with a token. Requests without one, allowed by [anonymous access](/guide/tokens#anonymous-access), only get packages that were already imported. Names the mirror doesn't have either are remembered for 10 minutes.
 - A package is checked against upstream in the background when it is requested again after 5 minutes, and with every mirror sync.
-- With **Mirror dist archives** on, an archive is downloaded on its first install and served from Pricore after that.
+- With **Store archives in Pricore** on, an archive is downloaded on its first install and served from Pricore after that.
 
 On-demand mirrors can be turned off with `MIRROR_ON_DEMAND_ENABLED=false`, for example on a shared installation. See [Configuration](/getting-started/configuration#application).
 
@@ -48,7 +54,7 @@ To route all installs through Pricore, disable Packagist in your project:
 ```
 
 ::: warning
-Packagist archives are served by GitHub's API, which allows 60 unauthenticated downloads per hour from one IP address. Pricore downloads each archive only once, but a first install of a large project can reach that limit. Turn **Mirror dist archives** off to let Composer download archives itself.
+Packagist archives are served by GitHub's API, which allows 60 unauthenticated downloads per hour from one IP address. Pricore downloads each archive only once, but a first install of a large project can reach that limit. Turn **Store archives in Pricore** off to let Composer download archives itself.
 :::
 
 ## Syncing

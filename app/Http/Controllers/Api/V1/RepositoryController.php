@@ -38,6 +38,8 @@ class RepositoryController extends ApiController
     ) {}
 
     /**
+     * List repositories.
+     *
      * @return PaginatedDataCollection<array-key, RepositoryData>
      */
     public function index(Request $request, Organization $organization): PaginatedDataCollection
@@ -53,6 +55,12 @@ class RepositoryController extends ApiController
         return RepositoryData::collect($repositories, PaginatedDataCollection::class);
     }
 
+    /**
+     * Add a repository and start its first sync.
+     *
+     * Repositories on GitHub, GitLab or Bitbucket use your own Git credentials, so adding
+     * them requires a personal access token.
+     */
     public function store(StoreRepositoryRequest $request, Organization $organization, CreateRepositoryAction $createRepository): RepositoryData
     {
         $this->authorize('deleteRepository', $organization);
@@ -81,6 +89,11 @@ class RepositoryController extends ApiController
         return RepositoryData::fromModel($repository->loadCount($this->visiblePackagesCount($request, $organization)), includeWebhookSecret: true);
     }
 
+    /**
+     * Add several repositories from one provider.
+     *
+     * Requires a personal access token.
+     */
     public function bulkStore(BulkStoreRepositoryRequest $request, Organization $organization, BulkCreateRepositoriesAction $bulkCreate): BulkImportResultData
     {
         $this->authorize('deleteRepository', $organization);
@@ -98,6 +111,9 @@ class RepositoryController extends ApiController
         );
     }
 
+    /**
+     * Get a repository.
+     */
     public function show(Request $request, Organization $organization, Repository $repository): RepositoryData
     {
         $this->authorize('view', $organization);
@@ -110,6 +126,9 @@ class RepositoryController extends ApiController
         );
     }
 
+    /**
+     * Start a repository sync.
+     */
     public function sync(Request $request, Organization $organization, Repository $repository, RequestRepositorySyncAction $requestRepositorySyncAction): RepositoryData
     {
         $this->authorize('deleteRepository', $organization);
@@ -121,8 +140,10 @@ class RepositoryController extends ApiController
     }
 
     /**
-     * Update a repository's monorepo package paths and tag format. Omit `package_paths` to
-     * leave them as they are, or send `null` to read the package from the repository root.
+     * Update a repository's package paths and tag format.
+     *
+     * Omit `package_paths` to leave them as they are, or send `null` to read the package
+     * from the repository root.
      * Packages outside the new paths are removed and a full sync is started.
      *
      * `tag_format` describes tags that release a single package, such as `{package}@{version}`
@@ -148,6 +169,9 @@ class RepositoryController extends ApiController
         return RepositoryData::fromModel($repository->refresh()->loadCount($this->visiblePackagesCount($request, $organization)), includeWebhookSecret: true);
     }
 
+    /**
+     * Delete a repository.
+     */
     public function destroy(Request $request, Organization $organization, Repository $repository, HasHiddenPackagesAction $hasHiddenPackagesAction): Response
     {
         $this->authorize('deleteRepository', $organization);

@@ -1,4 +1,8 @@
-# Self-Hosting
+---
+description: What a Pricore installation consists of, and what to check before you use it in production.
+---
+
+# Self-hosting
 
 ::: tip Don't want to self-host?
 [Pricore Cloud](https://pricore.dev) runs Pricore for you.
@@ -20,7 +24,7 @@ Without Horizon running, repositories never sync. If packages don't show up afte
 ## Installation
 
 - [Docker](/self-hosting/docker) is the recommended way. The image contains everything and runs each process in its own container.
-- Without Docker, install the [requirements](/self-hosting/requirements), then follow [From source](/getting-started/#from-source) and run the processes above with systemd or Supervisor.
+- Without Docker, follow [Without Docker](/self-hosting/requirements).
 
 Either way, create the first account with `php artisan pricore:install`. Sign-up is invite-only by default, so this is how you get in.
 
@@ -29,6 +33,8 @@ Either way, create the first account with `php artisan pricore:install`. Sign-up
 - Set `APP_URL` to the public HTTPS URL. Composer URLs, webhooks and OAuth callbacks are built from it, and passkeys only work on that domain.
 - Provide your own `APP_KEY` and keep it safe. Without it, SSH keys and Git credentials can't be decrypted.
 - Put a reverse proxy with TLS in front, and set `TRUSTED_PROXIES`.
+- Set your own `REVERB_APP_KEY` and `REVERB_APP_SECRET`. The defaults in the Docker compose file are public.
+- Schedule [backups](/self-hosting/backups).
 - Make Pricore reachable from your Git provider, or webhooks won't arrive.
 - Configure [mail](/getting-started/configuration#mail), so invitations and notifications are delivered.
 - Set `HORIZON_ALLOWED_EMAILS` to reach the queue dashboard at `/horizon`.
@@ -36,25 +42,7 @@ Either way, create the first account with `php artisan pricore:install`. Sign-up
 
 ## Backups
 
-Back up these, together:
-
-- **The database.** All organizations, packages, versions and tokens.
-- **Package archives.** `storage/app/private` on the local disk, or your S3 bucket. A sync doesn't rebuild missing archives, and archives of older branch commits are still needed by existing lock files. Uploaded packages exist nowhere else.
-- **`APP_KEY`**, and in Docker the `storage/app_key` file it was generated into.
-- **The OAuth keys** `storage/oauth-private.key` and `storage/oauth-public.key`, if you use the MCP server. Without them, connected AI clients have to sign in again.
-
-Redis only holds the queue, cache and sessions, and doesn't need a backup.
-
-```bash
-# SQLite
-sqlite3 /path/to/database.sqlite ".backup backup.sqlite"
-
-# MySQL
-mysqldump -u pricore -p pricore > backup.sql
-
-# PostgreSQL
-pg_dump -U pricore pricore > backup.sql
-```
+Back up the database, the package archives and `APP_KEY` together. [Backups](/self-hosting/backups) has the commands, and explains how to restore them.
 
 ## Running several servers
 

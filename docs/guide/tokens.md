@@ -1,4 +1,8 @@
-# Access Tokens
+---
+description: Create access tokens and configure Composer to install private packages.
+---
+
+# Access tokens
 
 Composer authenticates to Pricore with an access token. There are two kinds:
 
@@ -16,6 +20,8 @@ Use organization tokens for anything that isn't a person. They keep working when
 Click **Create Token**, give it a name that says where it's used, such as "GitHub Actions", and choose when it expires: never, or after 30 days, 90 days or a year.
 
 The token is shown once, together with the commands to configure Composer. Copy it then; Pricore only stores a hash.
+
+<Screenshot name="create-token" alt="The dialog to create an access token, with its name, expiration, publishing permission and API access" :width="1300" :height="1066" />
 
 ### Permissions
 
@@ -38,30 +44,7 @@ This writes the token to your global `auth.json`, so it is used by every project
 
 ### CI
 
-In CI, store the token as a secret and pass it through the `COMPOSER_AUTH` environment variable, which Composer reads without any setup step:
-
-::: code-group
-
-```yaml [GitHub Actions]
-- run: composer install
-  env:
-    COMPOSER_AUTH: '{"http-basic":{"pricore.example.com":{"username":"token","password":"${{ secrets.PRICORE_TOKEN }}"}}}'
-```
-
-```yaml [GitLab CI]
-install:
-  variables:
-    COMPOSER_AUTH: '{"http-basic":{"pricore.example.com":{"username":"token","password":"$PRICORE_TOKEN"}}}'
-  script:
-    - composer install
-```
-
-```bash [Shell]
-export COMPOSER_AUTH='{"http-basic":{"pricore.example.com":{"username":"token","password":"'"$PRICORE_TOKEN"'"}}}'
-composer install
-```
-
-:::
+In CI, store the token as a secret and pass it through the `COMPOSER_AUTH` environment variable. [CI and update bots](/guide/ci) has examples for GitHub Actions, GitLab CI, Bitbucket Pipelines, Docker builds, Dependabot and Renovate.
 
 ## Anonymous access
 
@@ -84,7 +67,7 @@ Click **Revoke** next to the token. It stops working immediately. The token list
 You can also create tokens from the command line, for example while provisioning a server:
 
 ```bash
-php artisan token:create --organization=acme --name="Deploy" --expires=never
+php artisan token:create --organization=acme --name="Deploy" --expires=never --no-interaction
 ```
 
 ## Troubleshooting

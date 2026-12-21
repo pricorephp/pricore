@@ -13,6 +13,8 @@ use Spatie\LaravelData\PaginatedDataCollection;
 class InvitationController extends ApiController
 {
     /**
+     * List pending invitations.
+     *
      * @return PaginatedDataCollection<array-key, OrganizationInvitationData>
      */
     public function index(Request $request, Organization $organization): PaginatedDataCollection
@@ -27,6 +29,9 @@ class InvitationController extends ApiController
         return OrganizationInvitationData::collect($invitations, PaginatedDataCollection::class);
     }
 
+    /**
+     * Resend an invitation.
+     */
     public function resend(Organization $organization, OrganizationInvitation $invitation, ResendOrganizationInvitationAction $resend): OrganizationInvitationData
     {
         $this->authorize('manageMembers', $organization);
@@ -38,6 +43,9 @@ class InvitationController extends ApiController
         return OrganizationInvitationData::fromModel($invitation->refresh());
     }
 
+    /**
+     * Cancel an invitation.
+     */
     public function destroy(Organization $organization, OrganizationInvitation $invitation): Response
     {
         $this->authorize('manageMembers', $organization);

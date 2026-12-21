@@ -29,6 +29,8 @@ class MirrorController extends ApiController
     ) {}
 
     /**
+     * List registry mirrors.
+     *
      * @return PaginatedDataCollection<array-key, MirrorData>
      */
     public function index(Request $request, Organization $organization): PaginatedDataCollection
@@ -44,6 +46,9 @@ class MirrorController extends ApiController
         return MirrorData::collect($mirrors, PaginatedDataCollection::class);
     }
 
+    /**
+     * Add a registry mirror and start its first sync.
+     */
     public function store(StoreMirrorRequest $request, Organization $organization): MirrorData
     {
         $this->authorize('viewSettings', $organization);
@@ -72,6 +77,9 @@ class MirrorController extends ApiController
         return MirrorData::fromModel($mirror->loadCount($this->visiblePackagesCount($request, $organization)));
     }
 
+    /**
+     * Get a registry mirror.
+     */
     public function show(Request $request, Organization $organization, Mirror $mirror): MirrorData
     {
         $this->authorize('viewSettings', $organization);
@@ -80,6 +88,9 @@ class MirrorController extends ApiController
         return MirrorData::fromModel($mirror->loadCount($this->visiblePackagesCount($request, $organization)));
     }
 
+    /**
+     * Start a mirror sync.
+     */
     public function sync(Request $request, Organization $organization, Mirror $mirror): MirrorData
     {
         $this->authorize('viewSettings', $organization);
@@ -93,8 +104,10 @@ class MirrorController extends ApiController
     }
 
     /**
-     * Delete a mirror. Its packages are kept unless `delete_packages` is set,
-     * which also requires the `delete:packages` scope.
+     * Delete a registry mirror.
+     *
+     * Its packages are kept unless `delete_packages` is set, which also requires
+     * the `delete:packages` scope.
      */
     public function destroy(Request $request, Organization $organization, Mirror $mirror, HasHiddenPackagesAction $hasHiddenPackagesAction): Response
     {

@@ -1,6 +1,7 @@
 <?php
 
 use App\Services\OpenApi\DataToSchema;
+use App\Services\OpenApi\DocumentRequiredScope;
 use App\Services\OpenApi\PaginatedDataCollectionToSchema;
 use Dedoc\Scramble\Http\Middleware\RestrictedDocsAccess;
 use Dedoc\Scramble\SecurityDocumentation\MiddlewareAuthSecurityStrategy;
@@ -150,6 +151,7 @@ return [
 
     'extensions' => [
         DataToSchema::class,
+        DocumentRequiredScope::class,
         PaginatedDataCollectionToSchema::class,
     ],
 

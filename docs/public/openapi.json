@@ -7,7 +7,7 @@
     },
     "servers": [
         {
-            "url": "http://pricore.test/api/v1"
+            "url": "https://pricore.example.com/api/v1"
         }
     ],
     "security": [
@@ -19,6 +19,8 @@
         "/organizations/{organization}/invitations": {
             "get": {
                 "operationId": "v1.invitations.index",
+                "description": "Requires the `read:members` scope.",
+                "summary": "List pending invitations",
                 "tags": [
                     "Invitation"
                 ],
@@ -152,6 +154,25 @@
                             }
                         }
                     },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
                     "403": {
                         "$ref": "#/components/responses/AuthorizationException"
                     },
@@ -164,6 +185,8 @@
         "/organizations/{organization}/invitations/{invitation}/resend": {
             "post": {
                 "operationId": "v1.invitations.resend",
+                "description": "Requires the `write:members` scope.",
+                "summary": "Resend an invitation",
                 "tags": [
                     "Invitation"
                 ],
@@ -220,6 +243,25 @@
                             }
                         }
                     },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
                     "403": {
                         "$ref": "#/components/responses/AuthorizationException"
                     },
@@ -232,6 +274,8 @@
         "/organizations/{organization}/invitations/{invitation}": {
             "delete": {
                 "operationId": "v1.invitations.destroy",
+                "description": "Requires the `write:members` scope.",
+                "summary": "Cancel an invitation",
                 "tags": [
                     "Invitation"
                 ],
@@ -259,6 +303,25 @@
                     "204": {
                         "description": "No content"
                     },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
                     "403": {
                         "$ref": "#/components/responses/AuthorizationException"
                     },
@@ -271,6 +334,8 @@
         "/organizations/{organization}/members": {
             "get": {
                 "operationId": "v1.members.index",
+                "description": "Requires the `read:members` scope.",
+                "summary": "List members",
                 "tags": [
                     "Member"
                 ],
@@ -404,6 +469,25 @@
                             }
                         }
                     },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
                     "403": {
                         "$ref": "#/components/responses/AuthorizationException"
                     },
@@ -414,6 +498,8 @@
             },
             "post": {
                 "operationId": "v1.members.store",
+                "description": "Requires the `write:members` scope.",
+                "summary": "Invite someone to the organization by email",
                 "tags": [
                     "Member"
                 ],
@@ -452,6 +538,25 @@
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
                     },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
                     "403": {
                         "$ref": "#/components/responses/AuthorizationException"
                     },
@@ -464,6 +569,8 @@
         "/organizations/{organization}/members/{member}": {
             "patch": {
                 "operationId": "v1.members.update",
+                "description": "Requires the `write:members` scope.",
+                "summary": "Change a member's role",
                 "tags": [
                     "Member"
                 ],
@@ -511,6 +618,25 @@
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
                     },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
                     "403": {
                         "$ref": "#/components/responses/AuthorizationException"
                     },
@@ -521,6 +647,8 @@
             },
             "delete": {
                 "operationId": "v1.members.destroy",
+                "description": "Requires the `write:members` scope.",
+                "summary": "Remove a member",
                 "tags": [
                     "Member"
                 ],
@@ -570,6 +698,25 @@
                             }
                         }
                     },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
                     "403": {
                         "$ref": "#/components/responses/AuthorizationException"
                     },
@@ -582,6 +729,8 @@
         "/organizations/{organization}/mirrors": {
             "get": {
                 "operationId": "v1.mirrors.index",
+                "description": "Requires the `read:mirrors` scope.",
+                "summary": "List registry mirrors",
                 "tags": [
                     "Mirror"
                 ],
@@ -715,6 +864,25 @@
                             }
                         }
                     },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
                     "403": {
                         "$ref": "#/components/responses/AuthorizationException"
                     },
@@ -725,6 +893,8 @@
             },
             "post": {
                 "operationId": "v1.mirrors.store",
+                "description": "Requires the `write:mirrors` scope.",
+                "summary": "Add a registry mirror and start its first sync",
                 "tags": [
                     "Mirror"
                 ],
@@ -760,6 +930,25 @@
                             }
                         }
                     },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
                     "403": {
                         "$ref": "#/components/responses/AuthorizationException"
                     },
@@ -775,6 +964,8 @@
         "/organizations/{organization}/mirrors/{mirror}": {
             "get": {
                 "operationId": "v1.mirrors.show",
+                "description": "Requires the `read:mirrors` scope.",
+                "summary": "Get a registry mirror",
                 "tags": [
                     "Mirror"
                 ],
@@ -809,6 +1000,25 @@
                             }
                         }
                     },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
                     "403": {
                         "$ref": "#/components/responses/AuthorizationException"
                     },
@@ -819,7 +1029,8 @@
             },
             "delete": {
                 "operationId": "v1.mirrors.destroy",
-                "summary": "Delete a mirror. Its packages are kept unless `delete_packages` is set,\nwhich also requires the `delete:packages` scope",
+                "description": "Its packages are kept unless `delete_packages` is set, which also requires\nthe `delete:packages` scope.\n\nRequires the `delete:mirrors` scope.",
+                "summary": "Delete a registry mirror",
                 "tags": [
                     "Mirror"
                 ],
@@ -857,6 +1068,25 @@
                     "403": {
                         "$ref": "#/components/responses/AuthorizationException"
                     },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
                     },
@@ -869,6 +1099,8 @@
         "/organizations/{organization}/mirrors/{mirror}/sync": {
             "post": {
                 "operationId": "v1.mirrors.sync",
+                "description": "Requires the `write:mirrors` scope.",
+                "summary": "Start a mirror sync",
                 "tags": [
                     "Mirror"
                 ],
@@ -903,6 +1135,25 @@
                             }
                         }
                     },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
                     "403": {
                         "$ref": "#/components/responses/AuthorizationException"
                     },
@@ -915,6 +1166,7 @@
         "/organizations": {
             "get": {
                 "operationId": "v1.organizations.index",
+                "description": "Requires the `read:organizations` scope.",
                 "summary": "List organizations accessible to the authenticated token",
                 "tags": [
                     "Organization"
@@ -1037,12 +1289,32 @@
                                 }
                             }
                         }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
                     }
                 }
             },
             "post": {
                 "operationId": "v1.organizations.store",
-                "summary": "Create a new organization owned by the authenticated user",
+                "description": "You become its owner. Requires a personal access token.\n\nRequires the `write:organizations` scope.",
+                "summary": "Create an organization",
                 "tags": [
                     "Organization"
                 ],
@@ -1067,6 +1339,25 @@
                             }
                         }
                     },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
                     }
@@ -1076,6 +1367,8 @@
         "/organizations/{organization}": {
             "get": {
                 "operationId": "v1.organizations.show",
+                "description": "Requires the `read:organizations` scope.",
+                "summary": "Get an organization",
                 "tags": [
                     "Organization"
                 ],
@@ -1101,6 +1394,25 @@
                             }
                         }
                     },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
                     "403": {
                         "$ref": "#/components/responses/AuthorizationException"
                     },
@@ -1111,6 +1423,8 @@
             },
             "patch": {
                 "operationId": "v1.organizations.update",
+                "description": "Only the owner can change the slug, with a personal access token.\n\nRequires the `write:organizations` scope.",
+                "summary": "Update an organization",
                 "tags": [
                     "Organization"
                 ],
@@ -1146,6 +1460,25 @@
                             }
                         }
                     },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
                     "404": {
                         "$ref": "#/components/responses/ModelNotFoundException"
                     },
@@ -1159,6 +1492,8 @@
             },
             "delete": {
                 "operationId": "v1.organizations.destroy",
+                "description": "Only the owner can do this, with a personal access token.\n\nRequires the `delete:organizations` scope.",
+                "summary": "Delete an organization with everything in it",
                 "tags": [
                     "Organization"
                 ],
@@ -1177,6 +1512,25 @@
                     "204": {
                         "description": "No content"
                     },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
                     "403": {
                         "$ref": "#/components/responses/AuthorizationException"
                     },
@@ -1189,6 +1543,8 @@
         "/organizations/{organization}/packages": {
             "get": {
                 "operationId": "v1.packages.index",
+                "description": "Requires the `read:packages` scope.",
+                "summary": "List packages",
                 "tags": [
                     "Package"
                 ],
@@ -1322,6 +1678,25 @@
                             }
                         }
                     },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
                     "403": {
                         "$ref": "#/components/responses/AuthorizationException"
                     },
@@ -1334,6 +1709,8 @@
         "/organizations/{organization}/packages/{package}": {
             "get": {
                 "operationId": "v1.packages.show",
+                "description": "Requires the `read:packages` scope.",
+                "summary": "Get a package",
                 "tags": [
                     "Package"
                 ],
@@ -1368,6 +1745,25 @@
                             }
                         }
                     },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
                     "403": {
                         "$ref": "#/components/responses/AuthorizationException"
                     },
@@ -1378,6 +1774,8 @@
             },
             "delete": {
                 "operationId": "v1.packages.destroy",
+                "description": "Requires the `delete:packages` scope.",
+                "summary": "Delete a package with its versions and archives",
                 "tags": [
                     "Package"
                 ],
@@ -1405,6 +1803,25 @@
                     "204": {
                         "description": "No content"
                     },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
                     "403": {
                         "$ref": "#/components/responses/AuthorizationException"
                     },
@@ -1417,6 +1834,8 @@
         "/organizations/{organization}/packages/{package}/versions": {
             "get": {
                 "operationId": "v1.packages.versions.index",
+                "description": "Requires the `read:packages` scope.",
+                "summary": "List the versions of a package",
                 "tags": [
                     "PackageVersion"
                 ],
@@ -1559,6 +1978,25 @@
                             }
                         }
                     },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
                     "403": {
                         "$ref": "#/components/responses/AuthorizationException"
                     },
@@ -1571,6 +2009,8 @@
         "/organizations/{organization}/packages/{package}/versions/{version}": {
             "delete": {
                 "operationId": "v1.packages.versions.destroy",
+                "description": "Requires the `delete:packages` scope.",
+                "summary": "Delete a package version",
                 "tags": [
                     "PackageVersion"
                 ],
@@ -1607,6 +2047,25 @@
                     "204": {
                         "description": "No content"
                     },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
                     "403": {
                         "$ref": "#/components/responses/AuthorizationException"
                     },
@@ -1619,6 +2078,8 @@
         "/organizations/{organization}/repositories": {
             "get": {
                 "operationId": "v1.repositories.index",
+                "description": "Requires the `read:repositories` scope.",
+                "summary": "List repositories",
                 "tags": [
                     "Repository"
                 ],
@@ -1752,6 +2213,25 @@
                             }
                         }
                     },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
                     "403": {
                         "$ref": "#/components/responses/AuthorizationException"
                     },
@@ -1762,6 +2242,8 @@
             },
             "post": {
                 "operationId": "v1.repositories.store",
+                "description": "Repositories on GitHub, GitLab or Bitbucket use your own Git credentials, so adding\nthem requires a personal access token.\n\nRequires the `write:repositories` scope.",
+                "summary": "Add a repository and start its first sync",
                 "tags": [
                     "Repository"
                 ],
@@ -1797,6 +2279,25 @@
                             }
                         }
                     },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
                     "403": {
                         "$ref": "#/components/responses/AuthorizationException"
                     },
@@ -1812,6 +2313,8 @@
         "/organizations/{organization}/repositories/bulk": {
             "post": {
                 "operationId": "v1.repositories.bulk",
+                "description": "Requires a personal access token.\n\nRequires the `write:repositories` scope.",
+                "summary": "Add several repositories from one provider",
                 "tags": [
                     "Repository"
                 ],
@@ -1847,6 +2350,25 @@
                             }
                         }
                     },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
                     "403": {
                         "$ref": "#/components/responses/AuthorizationException"
                     },
@@ -1862,6 +2384,8 @@
         "/organizations/{organization}/repositories/{repository}": {
             "get": {
                 "operationId": "v1.repositories.show",
+                "description": "Requires the `read:repositories` scope.",
+                "summary": "Get a repository",
                 "tags": [
                     "Repository"
                 ],
@@ -1896,6 +2420,25 @@
                             }
                         }
                     },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
                     "403": {
                         "$ref": "#/components/responses/AuthorizationException"
                     },
@@ -1906,8 +2449,8 @@
             },
             "patch": {
                 "operationId": "v1.repositories.update",
-                "description": "`tag_format` describes tags that release a single package, such as `{package}@{version}`\nor `{path}/{version}`. Send `null` to treat every tag as a release of all packages.",
-                "summary": "Update a repository's monorepo package paths and tag format. Omit `package_paths` to\nleave them as they are, or send `null` to read the package from the repository root.\nPackages outside the new paths are removed and a full sync is started",
+                "description": "Omit `package_paths` to leave them as they are, or send `null` to read the package\nfrom the repository root.\nPackages outside the new paths are removed and a full sync is started.\n\n`tag_format` describes tags that release a single package, such as `{package}@{version}`\nor `{path}/{version}`. Send `null` to treat every tag as a release of all packages.\n\nRequires the `write:repositories` scope.",
+                "summary": "Update a repository's package paths and tag format",
                 "tags": [
                     "Repository"
                 ],
@@ -1954,6 +2497,25 @@
                     "403": {
                         "$ref": "#/components/responses/AuthorizationException"
                     },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
                     "404": {
                         "$ref": "#/components/responses/ModelNotFoundException"
                     },
@@ -1964,6 +2526,8 @@
             },
             "delete": {
                 "operationId": "v1.repositories.destroy",
+                "description": "Requires the `delete:repositories` scope.",
+                "summary": "Delete a repository",
                 "tags": [
                     "Repository"
                 ],
@@ -1994,6 +2558,25 @@
                     "403": {
                         "$ref": "#/components/responses/AuthorizationException"
                     },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
                     "404": {
                         "$ref": "#/components/responses/ModelNotFoundException"
                     }
@@ -2003,6 +2586,8 @@
         "/organizations/{organization}/repositories/{repository}/sync": {
             "post": {
                 "operationId": "v1.repositories.sync",
+                "description": "Requires the `write:repositories` scope.",
+                "summary": "Start a repository sync",
                 "tags": [
                     "Repository"
                 ],
@@ -2037,6 +2622,25 @@
                             }
                         }
                     },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
                     "403": {
                         "$ref": "#/components/responses/AuthorizationException"
                     },
@@ -2049,6 +2653,8 @@
         "/organizations/{organization}/tokens": {
             "get": {
                 "operationId": "v1.tokens.index",
+                "description": "Requires the `read:tokens` scope.",
+                "summary": "List the organization's access tokens",
                 "tags": [
                     "Token"
                 ],
@@ -2182,6 +2788,25 @@
                             }
                         }
                     },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
                     "403": {
                         "$ref": "#/components/responses/AuthorizationException"
                     },
@@ -2192,6 +2817,8 @@
             },
             "post": {
                 "operationId": "v1.tokens.store",
+                "description": "The response is the only time the token is shown.\n\nRequires the `write:tokens` scope.",
+                "summary": "Create an organization access token",
                 "tags": [
                     "Token"
                 ],
@@ -2227,6 +2854,25 @@
                             }
                         }
                     },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
                     "403": {
                         "$ref": "#/components/responses/AuthorizationException"
                     },
@@ -2242,6 +2888,8 @@
         "/organizations/{organization}/tokens/{token}": {
             "patch": {
                 "operationId": "v1.tokens.update",
+                "description": "Requires the `write:tokens` scope.",
+                "summary": "Update an organization access token",
                 "tags": [
                     "Token"
                 ],
@@ -2286,6 +2934,25 @@
                             }
                         }
                     },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
                     "403": {
                         "$ref": "#/components/responses/AuthorizationException"
                     },
@@ -2299,6 +2966,8 @@
             },
             "delete": {
                 "operationId": "v1.tokens.destroy",
+                "description": "Requires the `write:tokens` scope.",
+                "summary": "Revoke an organization access token",
                 "tags": [
                     "Token"
                 ],
@@ -2325,6 +2994,25 @@
                 "responses": {
                     "204": {
                         "description": "No content"
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
                     },
                     "403": {
                         "$ref": "#/components/responses/AuthorizationException"
@@ -2397,6 +3085,25 @@
                                 }
                             }
                         }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -2404,6 +3111,7 @@
         "/user/organizations": {
             "get": {
                 "operationId": "v1.user.organizations",
+                "description": "Requires the `read:organizations` scope.",
                 "summary": "List the organizations the authenticated user belongs to",
                 "tags": [
                     "User"
@@ -2526,6 +3234,25 @@
                                 }
                             }
                         }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -2533,6 +3260,8 @@
         "/user/tokens": {
             "get": {
                 "operationId": "v1.user.tokens.index",
+                "description": "Requires the `read:tokens` scope.",
+                "summary": "List your personal access tokens",
                 "tags": [
                     "UserToken"
                 ],
@@ -2654,11 +3383,32 @@
                                 }
                             }
                         }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
                     }
                 }
             },
             "post": {
                 "operationId": "v1.user.tokens.store",
+                "description": "The response is the only time the token is shown.\n\nRequires the `write:tokens` scope.",
+                "summary": "Create a personal access token",
                 "tags": [
                     "UserToken"
                 ],
@@ -2683,6 +3433,25 @@
                             }
                         }
                     },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
                     }
@@ -2692,6 +3461,8 @@
         "/user/tokens/{token}": {
             "patch": {
                 "operationId": "v1.user.tokens.update",
+                "description": "Requires the `write:tokens` scope.",
+                "summary": "Update a personal access token",
                 "tags": [
                     "UserToken"
                 ],
@@ -2727,6 +3498,25 @@
                             }
                         }
                     },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
                     "404": {
                         "$ref": "#/components/responses/ModelNotFoundException"
                     },
@@ -2737,6 +3527,8 @@
             },
             "delete": {
                 "operationId": "v1.user.tokens.destroy",
+                "description": "Requires the `write:tokens` scope.",
+                "summary": "Revoke a personal access token",
                 "tags": [
                     "UserToken"
                 ],
@@ -2754,6 +3546,25 @@
                 "responses": {
                     "204": {
                         "description": "No content"
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
                     },
                     "404": {
                         "$ref": "#/components/responses/ModelNotFoundException"
@@ -2877,6 +3688,13 @@
                     "provider": {
                         "$ref": "#/components/schemas/GitProvider"
                     },
+                    "git_credential_uuid": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "uuid"
+                    },
                     "repositories": {
                         "type": "array",
                         "items": {
@@ -2932,10 +3750,16 @@
                     "url": {
                         "type": "string"
                     },
+                    "syncMode": {
+                        "$ref": "#/components/schemas/MirrorSyncMode"
+                    },
                     "authType": {
                         "$ref": "#/components/schemas/MirrorAuthType"
                     },
                     "mirrorDist": {
+                        "type": "boolean"
+                    },
+                    "lazyDist": {
                         "type": "boolean"
                     },
                     "syncStatus": {
@@ -2965,14 +3789,24 @@
                     "uuid",
                     "name",
                     "url",
+                    "syncMode",
                     "authType",
                     "mirrorDist",
+                    "lazyDist",
                     "syncStatus",
                     "lastSyncedAt",
                     "packagesCount",
                     "createdAt"
                 ],
                 "title": "MirrorData"
+            },
+            "MirrorSyncMode": {
+                "type": "string",
+                "enum": [
+                    "full",
+                    "on_demand"
+                ],
+                "title": "MirrorSyncMode"
             },
             "OrganizationData": {
                 "type": "object",
@@ -3529,7 +4363,26 @@
                             "null"
                         ],
                         "items": {
-                            "$ref": "#/components/schemas/TokenScope"
+                            "type": "string",
+                            "enum": [
+                                "composer",
+                                "read:organizations",
+                                "write:organizations",
+                                "delete:organizations",
+                                "read:repositories",
+                                "write:repositories",
+                                "delete:repositories",
+                                "read:packages",
+                                "write:packages",
+                                "delete:packages",
+                                "read:members",
+                                "write:members",
+                                "read:mirrors",
+                                "write:mirrors",
+                                "delete:mirrors",
+                                "read:tokens",
+                                "write:tokens"
+                            ]
                         }
                     }
                 },
@@ -3548,6 +4401,9 @@
                     "url": {
                         "type": "string",
                         "maxLength": 2048
+                    },
+                    "sync_mode": {
+                        "$ref": "#/components/schemas/MirrorSyncMode"
                     },
                     "auth_type": {
                         "$ref": "#/components/schemas/MirrorAuthType"
@@ -3574,6 +4430,9 @@
                         "maxLength": 1024
                     },
                     "mirror_dist": {
+                        "type": "boolean"
+                    },
+                    "lazy_dist": {
                         "type": "boolean"
                     }
                 },
@@ -3622,6 +4481,13 @@
                         "maxLength": 255
                     },
                     "ssh_key_uuid": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "uuid"
+                    },
+                    "git_credential_uuid": {
                         "type": [
                             "string",
                             "null"
@@ -3684,29 +4550,6 @@
                 ],
                 "title": "TokenCreatedData"
             },
-            "TokenScope": {
-                "type": "string",
-                "enum": [
-                    "composer",
-                    "read:organizations",
-                    "write:organizations",
-                    "delete:organizations",
-                    "read:repositories",
-                    "write:repositories",
-                    "delete:repositories",
-                    "read:packages",
-                    "write:packages",
-                    "delete:packages",
-                    "read:members",
-                    "write:members",
-                    "read:mirrors",
-                    "write:mirrors",
-                    "delete:mirrors",
-                    "read:tokens",
-                    "write:tokens"
-                ],
-                "title": "TokenScope"
-            },
             "UpdateAccessTokenRequest": {
                 "type": "object",
                 "properties": {
@@ -3720,7 +4563,26 @@
                             "null"
                         ],
                         "items": {
-                            "$ref": "#/components/schemas/TokenScope"
+                            "type": "string",
+                            "enum": [
+                                "composer",
+                                "read:organizations",
+                                "write:organizations",
+                                "delete:organizations",
+                                "read:repositories",
+                                "write:repositories",
+                                "delete:repositories",
+                                "read:packages",
+                                "write:packages",
+                                "delete:packages",
+                                "read:members",
+                                "write:members",
+                                "read:mirrors",
+                                "write:mirrors",
+                                "delete:mirrors",
+                                "read:tokens",
+                                "write:tokens"
+                            ]
                         }
                     }
                 },

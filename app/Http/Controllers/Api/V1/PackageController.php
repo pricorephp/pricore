@@ -22,6 +22,8 @@ class PackageController extends ApiController
     ) {}
 
     /**
+     * List packages.
+     *
      * @return PaginatedDataCollection<array-key, PackageData>
      */
     public function index(Request $request, Organization $organization): PaginatedDataCollection
@@ -39,6 +41,9 @@ class PackageController extends ApiController
         return PackageData::collect($packages, PaginatedDataCollection::class);
     }
 
+    /**
+     * Get a package.
+     */
     public function show(Request $request, Organization $organization, Package $package): PackageData
     {
         $this->authorize('view', $organization);
@@ -49,6 +54,9 @@ class PackageController extends ApiController
         return PackageData::fromModel($package);
     }
 
+    /**
+     * Delete a package with its versions and archives.
+     */
     public function destroy(Request $request, Organization $organization, Package $package, RecordActivityTask $recordActivity, DispatchSecurityEventAction $dispatchSecurityEventAction): Response
     {
         $this->authorize('deleteRepository', $organization);

@@ -20,6 +20,8 @@ class PackageVersionController extends ApiController
     ) {}
 
     /**
+     * List the versions of a package.
+     *
      * @return PaginatedDataCollection<array-key, PackageVersionData>
      */
     public function index(Request $request, Organization $organization, Package $package): PaginatedDataCollection
@@ -39,6 +41,9 @@ class PackageVersionController extends ApiController
         return PackageVersionData::collect($versions, PaginatedDataCollection::class);
     }
 
+    /**
+     * Delete a package version.
+     */
     public function destroy(Request $request, Organization $organization, Package $package, PackageVersion $version, DispatchSecurityEventAction $dispatchSecurityEventAction): Response
     {
         $this->authorize('deleteRepository', $organization);

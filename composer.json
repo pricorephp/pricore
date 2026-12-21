@@ -112,6 +112,7 @@
             "@php artisan typescript:transform"
         ],
         "api:docs": [
+            "@putenv APP_URL=https://pricore.example.com",
             "@php artisan scramble:export --path=docs/public/openapi.json"
         ],
         "cloud:link": [

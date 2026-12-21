@@ -1,4 +1,8 @@
-# Dist Archives
+---
+description: How Pricore stores zip archives of package versions, and how to limit disk usage.
+---
+
+# Dist archives
 
 For every package version, Pricore stores a zip archive and tells Composer to download that instead of cloning the repository. Installs are faster, don't need Git or access to your Git server, and keep working when the Git provider is down.
 
@@ -6,7 +10,7 @@ This is on by default and needs no setup. This page explains how archives are st
 
 ## How it works
 
-During a sync, Pricore downloads an archive of each new version from GitHub, GitLab or Bitbucket, or creates one with `git archive` for Generic Git repositories. For packages in a [monorepo](/guide/repositories#monorepos), it cuts the package's directory out of the full archive.
+During a sync, Pricore downloads an archive of each new version from GitHub, GitLab or Bitbucket, or creates one with `git archive` for Generic Git repositories. For packages in a [monorepo](/guide/monorepos), it cuts the package's directory out of the full archive.
 
 The Composer metadata then contains both a `source` and a `dist` for each version:
 

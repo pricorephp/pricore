@@ -37,3 +37,21 @@ jobs:
 
       - name: Lint Frontend
         run: npm run lint
+
+  docs:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install Dependencies
+        run: npm ci --ignore-scripts
+
+      - name: Build Docs
+        run: npm run docs:build

@@ -23,6 +23,8 @@ class UserTokenController extends ApiController
     ) {}
 
     /**
+     * List your personal access tokens.
+     *
      * @return PaginatedDataCollection<array-key, AccessTokenData>
      */
     public function index(Request $request): PaginatedDataCollection
@@ -40,6 +42,11 @@ class UserTokenController extends ApiController
         return AccessTokenData::collect($tokens, PaginatedDataCollection::class);
     }
 
+    /**
+     * Create a personal access token.
+     *
+     * The response is the only time the token is shown.
+     */
     public function store(StoreAccessTokenRequest $request): TokenCreatedData
     {
         $this->requirePersonalAccessToken($request);
@@ -59,6 +66,9 @@ class UserTokenController extends ApiController
         );
     }
 
+    /**
+     * Update a personal access token.
+     */
     public function update(UpdateAccessTokenRequest $request, AccessToken $token): AccessTokenData
     {
         $this->requirePersonalAccessToken($request);
@@ -83,6 +93,9 @@ class UserTokenController extends ApiController
         return AccessTokenData::fromModel($token->refresh());
     }
 
+    /**
+     * Revoke a personal access token.
+     */
     public function destroy(Request $request, AccessToken $token): Response
     {
         $this->requirePersonalAccessToken($request);
