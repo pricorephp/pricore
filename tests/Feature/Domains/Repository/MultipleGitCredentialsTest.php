@@ -21,6 +21,7 @@ beforeEach(function () {
 
     $this->gitlabCom = UserGitCredential::factory()->for($this->user, 'user')->gitlab()->create([
         'credentials' => ['token' => 'glpat-public', 'url' => null],
+        'created_at' => now()->subMinute(),
     ]);
     $this->selfHosted = UserGitCredential::factory()->for($this->user, 'user')->gitlab()->create([
         'name' => 'Acme',

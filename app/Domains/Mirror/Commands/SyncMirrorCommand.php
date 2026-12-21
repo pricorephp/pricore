@@ -7,6 +7,7 @@ use App\Models\Mirror;
 use App\Models\Organization;
 use Illuminate\Console\Command;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
 
 use function Laravel\Prompts\spin;
 
@@ -62,8 +63,7 @@ class SyncMirrorCommand extends Command
 
         if ($organizationIdentifier = $this->option('organization')) {
             $organization = Organization::query()
-                ->where('uuid', $organizationIdentifier)
-                ->orWhere('slug', $organizationIdentifier)
+                ->where(Str::isUuid($organizationIdentifier) ? 'uuid' : 'slug', $organizationIdentifier)
                 ->first();
 
             if (! $organization) {
@@ -77,7 +77,7 @@ class SyncMirrorCommand extends Command
         }
 
         if ($mirrorUuid = $this->argument('mirror')) {
-            $mirror = Mirror::find($mirrorUuid);
+            $mirror = Str::isUuid($mirrorUuid) ? Mirror::find($mirrorUuid) : null;
 
             if (! $mirror) {
                 $this->error("Mirror '{$mirrorUuid}' not found.");

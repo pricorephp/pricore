@@ -239,13 +239,14 @@ class PublishArtifactAction
         }
 
         try {
-            $package = $organization->packages()->create([
+            // PostgreSQL aborts a surrounding transaction on the violation unless a savepoint contains it
+            $package = Package::query()->withSavepointIfNeeded(fn () => $organization->packages()->create([
                 'name' => $name,
                 'description' => $this->description($contents),
                 'type' => $this->type($contents),
                 'visibility' => 'private',
                 'is_artifact' => true,
-            ]);
+            ]));
         } catch (UniqueConstraintViolationException) {
             // Another upload created it in the meantime
             return $this->ensureExistingPackage(

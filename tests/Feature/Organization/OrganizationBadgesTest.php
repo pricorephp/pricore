@@ -25,7 +25,7 @@ function sharedOrganizationBadges(Assert $page): array
 it('shares no organization badges by default', function () {
     $this->actingAs($this->user)
         ->get('/organizations/first')
-        ->assertInertia(fn (Assert $page) => expect(sharedOrganizationBadges($page))->toBe(['first' => null, 'second' => null]));
+        ->assertInertia(fn (Assert $page) => expect(sharedOrganizationBadges($page))->toEqual(['first' => null, 'second' => null]));
 });
 
 it('shares the first badge a resolver returns for each organization', function () {
@@ -34,7 +34,7 @@ it('shares the first badge a resolver returns for each organization', function (
 
     $this->actingAs($this->user)
         ->get('/organizations/first')
-        ->assertInertia(fn (Assert $page) => expect(sharedOrganizationBadges($page))->toBe(['first' => 'Beta', 'second' => 'Fallback']));
+        ->assertInertia(fn (Assert $page) => expect(sharedOrganizationBadges($page))->toEqual(['first' => 'Beta', 'second' => 'Fallback']));
 });
 
 it('does not resolve badges for responses that are not pages', function () {

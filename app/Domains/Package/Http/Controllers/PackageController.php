@@ -24,6 +24,7 @@ use App\Models\PackageVersion;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -142,7 +143,7 @@ class PackageController extends Controller
 
         $activeVersion = function () use ($request, $package) {
             $versionUuid = $request->query('version');
-            if (! is_string($versionUuid) || $versionUuid === '') {
+            if (! is_string($versionUuid) || ! Str::isUuid($versionUuid)) {
                 return null;
             }
 

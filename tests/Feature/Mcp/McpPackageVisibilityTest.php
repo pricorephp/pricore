@@ -103,7 +103,7 @@ it('counts visible packages of several organizations in one query', function () 
             ->where('organizations', fn ($organizations) => collect($organizations)->pluck('packages_count', 'slug')->sortKeys()->all() == ['acme' => 1, 'beta' => 2, 'gamma' => 2])
             ->etc());
 
-    $packageQueries = collect(DB::getQueryLog())->filter(fn (array $query) => str_contains($query['query'], 'from "packages"'));
+    $packageQueries = collect(DB::getQueryLog())->filter(fn (array $query) => str_contains(unquotedSql($query['query']), 'from packages'));
 
     expect($packageQueries)->toHaveCount(1);
 });

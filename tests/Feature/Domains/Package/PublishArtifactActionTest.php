@@ -12,6 +12,8 @@ use App\Models\Organization;
 use App\Models\Package;
 use App\Models\PackageVersion;
 use App\Models\Repository;
+use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Tests\Fakes\FakePackageAccessResolver;
@@ -229,8 +231,8 @@ it('checks access to a package another upload created in the meantime', function
     $publishArtifactAction = app(PublishArtifactAction::class);
 
     $racing = true;
-    Package::creating(function (Package $package) use (&$racing) {
-        if ($racing && $package->name === 'acme/raced') {
+    DB::listen(function (QueryExecuted $event) use (&$racing) {
+        if ($racing && in_array('acme/raced', $event->bindings, true)) {
             $racing = false;
             Package::factory()->forOrganization($this->organization)->create(['name' => 'acme/raced', 'is_artifact' => true]);
         }

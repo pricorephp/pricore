@@ -142,8 +142,12 @@ class User extends Authenticatable implements MustVerifyEmail, OAuthenticatable,
 
     public function lastAccessedOrganization(): ?Organization
     {
+        // PostgreSQL sorts nulls first in descending order
         return $this->organizations()
+            ->orderByRaw('organization_users.last_accessed_at IS NULL')
             ->orderByDesc('organization_users.last_accessed_at')
+            ->orderBy('organization_users.created_at')
+            ->orderBy('organizations.slug')
             ->first();
     }
 

@@ -163,3 +163,11 @@ function testZipFileNames(string $path): array
 {
     return array_keys(array_filter(readTestZip($path), fn (?string $contents) => $contents !== null));
 }
+
+/**
+ * SQL without identifier quotes, which differ between database drivers.
+ */
+function unquotedSql(string $sql): string
+{
+    return str_replace(['"', '`'], '', $sql);
+}
