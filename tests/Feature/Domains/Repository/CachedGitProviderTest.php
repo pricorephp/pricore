@@ -114,3 +114,37 @@ it('throws when the clone is gone', function () {
         ->and(fn () => $this->provider->listDirectory($this->sha, ''))
         ->toThrow(GitProviderException::class, 'The repository clone is missing.');
 });
+
+it('reads several files through a single batch reader including binary and empty blobs', function () {
+    $payload = str_repeat("abc\0\n", 12000);
+    file_put_contents($this->directory.'/work/README.md', $payload);
+    file_put_contents($this->directory.'/work/empty', '');
+    runFixtureGit($this->directory.'/work', 'add', '.');
+    runFixtureGit($this->directory.'/work', 'commit', '-qm', 'more files');
+    runFixtureGit($this->directory.'/bare.git', 'fetch', '-q', 'origin', 'main');
+    $sha = runFixtureGit($this->directory.'/bare.git', 'rev-parse', 'FETCH_HEAD');
+
+    // Individual git show commands would go through the Laravel Process facade.
+    Process::fake();
+    expect($this->provider->getFileContent($sha, 'README.md'))->toBe($payload)
+        ->and($this->provider->getFileContent($sha, 'empty'))->toBe('')
+        ->and($this->provider->getFileContent($sha, 'composer.json'))->toBe('{"name": "acme/monorepo"}');
+    Process::assertNothingRan();
+});
+
+it('falls back to individual reads for a path that cannot be sent as one line', function () {
+    $path = "missing\n{$this->sha}:composer.json";
+    expect($this->provider->getFileContent($this->sha, $path))->toBeNull();
+
+    Process::fake(['*' => Process::result(output: 'individual')]);
+    expect($this->provider->getFileContent($this->sha, 'composer.json'))->toBe("individual\n");
+    Process::assertRan(['git', 'show', "{$this->sha}:composer.json"]);
+});
+
+it('checks the clone still exists between batch reads', function () {
+    $this->provider->getFileContent($this->sha, 'composer.json');
+    File::deleteDirectory($this->directory.'/bare.git');
+
+    expect(fn () => $this->provider->getFileContent($this->sha, 'composer.json'))
+        ->toThrow(GitProviderException::class, 'The repository clone is missing.');
+});
