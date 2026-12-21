@@ -20,6 +20,9 @@ return [
     ],
 
     'git' => [
+        'clone_cache_minutes' => (int) env('GIT_CLONE_CACHE_MINUTES', 0),
+        'clone_cache_max_mb' => (int) env('GIT_CLONE_CACHE_MAX_MB', 1024),
+
         'allowed_private_hosts' => array_values(array_filter(array_map(
             static fn (string $host): string => trim($host),
             explode(',', (string) env('GIT_ALLOWED_PRIVATE_HOSTS', '')),

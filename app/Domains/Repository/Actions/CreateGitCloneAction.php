@@ -4,17 +4,21 @@ namespace App\Domains\Repository\Actions;
 
 use App\Domains\Repository\Contracts\Enums\GitProvider;
 use App\Domains\Repository\Exceptions\GitProviderException;
+use App\Domains\Repository\Services\GitCloneCache;
 use App\Domains\Repository\Services\GitProviders\GenericGitProvider;
 use App\Domains\Repository\Services\GitRemotes\GitRemotePolicy;
 use App\Domains\Repository\Services\GitRemotes\ResolvedGitRemote;
 use App\Models\Repository;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Str;
+use Throwable;
 
 class CreateGitCloneAction
 {
     public function __construct(
         protected GitRemotePolicy $gitRemotePolicy,
+        protected GitCloneCache $gitCloneCache,
     ) {}
 
     public function handle(Repository $repository): ?string
@@ -27,17 +31,22 @@ class CreateGitCloneAction
         // predate that validation, and the host may have moved since it was added.
         $gitRemote = $this->gitRemotePolicy->resolve($repository->repo_identifier);
 
-        $clonePath = storage_path("app/git-clones/{$repository->uuid}");
+        $clonePath = $this->gitCloneCache->checkout($repository, $gitRemote);
 
-        if (is_dir($clonePath)) {
-            $this->updateClone($repository, $gitRemote, $clonePath);
+        try {
+            if (is_dir($clonePath)) {
+                $this->updateClone($repository, $gitRemote, $clonePath);
+            } else {
+                $this->createClone($repository, $gitRemote, $clonePath);
+            }
 
             return $clonePath;
+        } catch (Throwable $e) {
+            // A failed fetch must never expose stale refs to the next batch.
+            File::deleteDirectory($clonePath);
+
+            throw $e;
         }
-
-        $this->createClone($repository, $gitRemote, $clonePath);
-
-        return $clonePath;
     }
 
     protected function createClone(Repository $repository, ResolvedGitRemote $gitRemote, string $clonePath): void

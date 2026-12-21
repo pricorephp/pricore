@@ -187,6 +187,19 @@ S3_USE_PATH_STYLE_ENDPOINT=true
 
 `S3_URL` overrides `AWS_URL` in the same way.
 
+## Generic Git clone cache
+
+Pricore normally removes each bare clone when its sync finishes. To reuse downloaded Git objects between syncs, set a retention period and a total size limit for idle clones. For example, to keep clones for up to one hour with a shared budget of 1 GiB, set
+
+```dotenv
+GIT_CLONE_CACHE_MINUTES=60
+GIT_CLONE_CACHE_MAX_MB=1024
+```
+
+The default retention is zero, which disables reuse. The size limit defaults to 1024 MiB. Active syncs need additional space. Pricore fetches and prunes refs from the checked remote before using a cached clone. It skips caching URLs with HTTP credentials, passwords, query strings or fragments.
+
+The cache contains private repository history. Keep `storage/app/git-clones` private and accessible to the scheduler and all queue workers that handle the same sync. The scheduler removes expired clones hourly. Setting the retention period to zero also clears idle clones on the next hourly run.
+
 ## Private networks
 
 Organization admins can enter any URL as a Generic Git repository or a registry mirror. To stop them from reaching internal services, Pricore refuses URLs that resolve to private, loopback, link-local or other reserved IP addresses, including through redirects. If your Git server or Satis instance is on a private network, allow its exact hostname or IP:
