@@ -230,16 +230,8 @@ class PublishArtifactAction
     ): Package {
         $package = $organization->packages()->where('name', $name)->first();
 
-        // Uploaders can't publish to a package they may not see. Those who
-        // can't create packages get the same answer as for a missing one.
-        if ($package !== null && ! $this->packageAccessResolver->canAccess($uploader, $package)) {
-            throw $allowCreatingPackage
-                ? ArtifactRejectedException::conflict("The name {$name} is already taken in this organization.")
-                : $this->packageMissing($name);
-        }
-
         if ($package !== null) {
-            return $this->ensureArtifactPackage($package);
+            return $this->ensureExistingPackage($package, $name, $allowCreatingPackage, $uploader);
         }
 
         if (! $allowCreatingPackage) {
@@ -256,14 +248,32 @@ class PublishArtifactAction
             ]);
         } catch (UniqueConstraintViolationException) {
             // Another upload created it in the meantime
-            return $this->ensureArtifactPackage(
-                $organization->packages()->where('name', $name)->firstOrFail()
+            return $this->ensureExistingPackage(
+                $organization->packages()->where('name', $name)->firstOrFail(),
+                $name,
+                $allowCreatingPackage,
+                $uploader,
             );
         }
 
         $packageCreated = true;
 
         return $package;
+    }
+
+    /**
+     * Uploaders can't publish to a package they may not see. Those who can't
+     * create packages get the same answer as for a missing one.
+     */
+    protected function ensureExistingPackage(Package $package, string $name, bool $allowCreatingPackage, User|AccessToken|null $uploader): Package
+    {
+        if (! $this->packageAccessResolver->canAccess($uploader, $package)) {
+            throw $allowCreatingPackage
+                ? ArtifactRejectedException::conflict("The name {$name} is already taken in this organization.")
+                : $this->packageMissing($name);
+        }
+
+        return $this->ensureArtifactPackage($package);
     }
 
     protected function packageMissing(string $name): ArtifactRejectedException

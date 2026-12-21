@@ -11,6 +11,7 @@ use App\Domains\Package\Actions\BuildVisiblePackagesConstraintAction;
 use App\Domains\Package\Actions\HasHiddenPackagesAction;
 use App\Domains\Package\Contracts\Data\PackageData;
 use App\Domains\Package\Contracts\Interfaces\PackageAccessResolverInterface;
+use App\Domains\Package\Exceptions\HiddenPackagesException;
 use App\Domains\Repository\Actions\BulkCreateRepositoriesAction;
 use App\Domains\Repository\Actions\CreateRepositoryAction;
 use App\Domains\Repository\Actions\DeleteWebhookAction;
@@ -204,9 +205,13 @@ class RepositoryController extends Controller
         $this->authorize('deleteRepository', $organization);
 
         // Absent means "leave as is"; an explicit empty value clears the paths
-        $result = $request->has('package_paths')
-            ? $this->updatePackagePathsAction->handle($repository, $request->packagePaths(), $request->user())
-            : new UpdatePackagePathsResultData(changed: false, packagesRemoved: 0);
+        try {
+            $result = $request->has('package_paths')
+                ? $this->updatePackagePathsAction->handle($repository, $request->packagePaths(), $request->user(), $request->user())
+                : new UpdatePackagePathsResultData(changed: false, packagesRemoved: 0);
+        } catch (HiddenPackagesException $hiddenPackagesException) {
+            return back()->with('error', $hiddenPackagesException->getMessage());
+        }
 
         $tagFormatChanged = $request->has('tag_format')
             && $updateTagFormatAction->handle($repository, $request->validated('tag_format'));

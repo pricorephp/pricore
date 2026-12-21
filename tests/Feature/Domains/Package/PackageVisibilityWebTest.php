@@ -226,6 +226,18 @@ it('refuses to delete a repository with packages hidden from the user', function
         ->and($this->hidden->fresh())->not->toBeNull();
 });
 
+it('refuses package paths that would remove packages hidden from the user', function () {
+    actingAs($this->user)
+        ->from("/organizations/acme/repositories/{$this->repository->uuid}/edit")
+        ->patch("/organizations/acme/repositories/{$this->repository->uuid}", ['package_paths' => 'packages/*'])
+        ->assertRedirect("/organizations/acme/repositories/{$this->repository->uuid}/edit")
+        ->assertSessionHas('error', "These package paths would remove packages you can't access.");
+
+    expect($this->repository->fresh()->package_paths)->toBeNull()
+        ->and($this->hidden->fresh())->not->toBeNull()
+        ->and($this->visible->fresh())->not->toBeNull();
+});
+
 it('refuses to delete the packages of a mirror when some are hidden from the user', function () {
     actingAs($this->user)
         ->from('/organizations/acme/settings/mirrors')

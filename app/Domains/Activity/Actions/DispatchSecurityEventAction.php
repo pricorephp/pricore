@@ -12,8 +12,9 @@ use Illuminate\Database\Eloquent\Model;
 class DispatchSecurityEventAction
 {
     /**
-     * Without an explicit $actor, the access token authenticating the current
-     * request is the actor, or else the signed-in user.
+     * The access token authenticating the current request is always the actor,
+     * since it made the change, even when a $actor user is given (such as the
+     * token's owner). Otherwise the given actor, or else the signed-in user.
      *
      * @param  array{before?: array<string, mixed>, after?: array<string, mixed>}  $changes
      */
@@ -24,15 +25,19 @@ class DispatchSecurityEventAction
         array $changes = [],
         User|AccessToken|null $actor = null,
     ): void {
-        SecurityEventOccurred::dispatch($type, $organization, $actor ?? $this->currentActor(), $subject, $changes);
+        SecurityEventOccurred::dispatch($type, $organization, $this->actor($actor), $subject, $changes);
     }
 
-    protected function currentActor(): User|AccessToken|null
+    protected function actor(User|AccessToken|null $actor): User|AccessToken|null
     {
         $accessToken = request()->attributes->get('accessToken');
 
         if ($accessToken instanceof AccessToken) {
             return $accessToken;
+        }
+
+        if ($actor !== null) {
+            return $actor;
         }
 
         $user = auth()->user();

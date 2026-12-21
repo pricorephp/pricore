@@ -98,6 +98,28 @@ it('reports changed token scopes with the scopes before and after', function () 
         ]);
 });
 
+it('names the request token as the actor of scope changes made through the REST API', function () {
+    Event::fake([SecurityEventOccurred::class]);
+
+    $plainToken = organizationAccessToken($this->organization);
+    $requestToken = AccessToken::query()->where('token_hash', hash('sha256', $plainToken))->firstOrFail();
+    $ciToken = AccessToken::factory()->create([
+        'organization_uuid' => $this->organization->uuid,
+        'scopes' => [TokenScope::Composer->value],
+    ]);
+
+    $this->withToken($plainToken)
+        ->patchJson("/api/v1/organizations/acme/tokens/{$ciToken->uuid}", ['name' => 'CI', 'scopes' => ['composer', 'read:packages']])
+        ->assertOk();
+
+    $events = securityEvents(SecurityEventType::AccessTokenScopesChanged);
+
+    expect($events)->toHaveCount(1)
+        ->and($events[0]->actor)->toBeInstanceOf(AccessToken::class)
+        ->and($events[0]->actor->is($requestToken))->toBeTrue()
+        ->and($events[0]->subject->is($ciToken))->toBeTrue();
+});
+
 it('reports changed organization settings with the values before and after', function () {
     Event::fake([SecurityEventOccurred::class]);
 

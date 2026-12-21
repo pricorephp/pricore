@@ -107,6 +107,25 @@ it('refuses to delete a repository with packages hidden from the token', functio
         ->assertNoContent();
 });
 
+it('refuses package paths that would remove packages hidden from the token', function () {
+    $this->withToken($this->token)
+        ->patchJson("/api/v1/organizations/acme/repositories/{$this->repository->uuid}", ['package_paths' => ['packages/*']])
+        ->assertForbidden()
+        ->assertJsonPath('message', "These package paths would remove packages you can't access.");
+
+    expect($this->repository->fresh()->package_paths)->toBeNull()
+        ->and($this->hidden->fresh())->not->toBeNull()
+        ->and($this->visible->fresh())->not->toBeNull();
+
+    $this->fakePackageAccessResolver->hiddenPackageNames = ['vendor/hidden'];
+
+    $this->withToken($this->token)
+        ->patchJson("/api/v1/organizations/acme/repositories/{$this->repository->uuid}", ['package_paths' => ['packages/*']])
+        ->assertOk();
+
+    expect($this->hidden->fresh())->toBeNull();
+});
+
 it('refuses to delete the packages of a mirror when some are hidden from the token', function () {
     $this->withToken($this->token)
         ->deleteJson("/api/v1/organizations/acme/mirrors/{$this->mirror->uuid}?delete_packages=1")

@@ -6,6 +6,7 @@ use App\Domains\Activity\Actions\RecordActivityTask;
 use App\Domains\Activity\Contracts\Enums\ActivityType;
 use App\Domains\Package\Actions\BuildVisiblePackagesConstraintAction;
 use App\Domains\Package\Actions\HasHiddenPackagesAction;
+use App\Domains\Package\Exceptions\HiddenPackagesException;
 use App\Domains\Repository\Actions\BulkCreateRepositoriesAction;
 use App\Domains\Repository\Actions\CreateRepositoryAction;
 use App\Domains\Repository\Actions\DeleteWebhookAction;
@@ -133,7 +134,11 @@ class RepositoryController extends ApiController
         $this->ensureBelongsToOrganization($organization, $repository);
 
         if ($request->has('package_paths')) {
-            $updatePackagePathsAction->handle($repository, $request->packagePaths(), $request->user());
+            try {
+                $updatePackagePathsAction->handle($repository, $request->packagePaths(), $this->accessToken($request), $request->user());
+            } catch (HiddenPackagesException $hiddenPackagesException) {
+                abort(403, $hiddenPackagesException->getMessage());
+            }
         }
 
         if ($request->has('tag_format')) {
