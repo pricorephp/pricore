@@ -107,7 +107,7 @@ class CreateTokenCommand extends Command
             $domain = config('app.url');
             $domain = str_replace(['http://', 'https://'], '', $domain);
 
-            $this->line("  composer config --global --auth http-basic.{$domain} {$result->plainToken} ''");
+            $this->line("  composer config --global --auth http-basic.{$domain} token {$result->plainToken}");
             $this->newLine();
             $this->line('  Or using Bearer authentication:');
             $this->line("  composer config --global --auth bearer.{$domain} {$result->plainToken}");
