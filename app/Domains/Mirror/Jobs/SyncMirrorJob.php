@@ -7,6 +7,7 @@ use App\Domains\Mirror\Actions\RemoveStaleMirrorVersionsAction;
 use App\Domains\Mirror\Actions\ResolveMirrorReferenceTask;
 use App\Domains\Mirror\Events\MirrorSyncStatusUpdated;
 use App\Domains\Mirror\Exceptions\MirrorSyncException;
+use App\Domains\Mirror\Services\MirrorVersionSnapshot;
 use App\Domains\Mirror\Services\RegistryClient\RegistryClientFactory;
 use App\Domains\Repository\Contracts\Data\ComposerMetadataData;
 use App\Domains\Repository\Contracts\Data\DistArchiveData;
@@ -21,6 +22,7 @@ use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
@@ -58,6 +60,14 @@ class SyncMirrorJob implements ShouldBeUnique, ShouldQueue
         ));
 
         try {
+            // On-demand packages can also be updated outside a batch and must
+            // still read upstream in the version job.
+            $snapshot = null;
+            if (! $this->mirror->isOnDemand()) {
+                DB::table('mirrors')->where('uuid', $this->mirror->uuid)->update(['current_sync_uuid' => $syncLog->uuid]);
+                $snapshot = new MirrorVersionSnapshot($syncLog->uuid);
+            }
+
             // Taken before upstream is read, so stale-version removal cannot
             // delete a release an on-demand refresh writes during this sync.
             $listedAt = now();
@@ -120,7 +130,25 @@ class SyncMirrorJob implements ShouldBeUnique, ShouldQueue
                 throw reset($failedPackageExceptions);
             }
 
-            $staleVersionsRemoved = $removeStaleMirrorVersionsAction->handle($this->mirror, $allPackageVersions, $listedAt);
+            // A second discovery can finish first. Its unchanged releases
+            // would have old timestamps and look stale to the earlier list.
+            $staleVersionsRemoved = DB::transaction(function () use ($snapshot, $removeStaleMirrorVersionsAction, $allPackageVersions, $listedAt): ?int {
+                if ($snapshot && ! $snapshot->isCurrent($this->mirror->uuid)) {
+                    return null;
+                }
+
+                return $removeStaleMirrorVersionsAction->handle($this->mirror, $allPackageVersions, $listedAt);
+            });
+
+            if ($staleVersionsRemoved === null) {
+                $syncLog->update([
+                    'status' => SyncStatus::Success,
+                    'completed_at' => now(),
+                    'details' => ['superseded' => true],
+                ]);
+
+                return;
+            }
 
             $totalVersions = array_sum(array_map('count', $allPackageVersions));
 
@@ -153,10 +181,12 @@ class SyncMirrorJob implements ShouldBeUnique, ShouldQueue
                         continue;
                     }
 
+                    $snapshot?->store($packageName, $version, $composerJson);
                     $jobs[] = new SyncMirrorVersionJob(
                         $this->mirror,
                         $packageName,
                         $version,
+                        $snapshot ? $syncLog->uuid : null,
                     );
                 }
             }
@@ -212,10 +242,13 @@ class SyncMirrorJob implements ShouldBeUnique, ShouldQueue
             'completed_at' => now(),
         ]);
 
-        $this->mirror->update([
-            'sync_status' => RepositorySyncStatus::Ok,
-            'last_synced_at' => now(),
-        ]);
+        $updated = Mirror::query()->whereKey($this->mirror->uuid)
+            ->where(fn ($query) => $query->whereNull('current_sync_uuid')->orWhere('current_sync_uuid', $syncLog->uuid))
+            ->update(['sync_status' => RepositorySyncStatus::Ok, 'last_synced_at' => now()]);
+
+        if (! $updated) {
+            return;
+        }
 
         $this->mirror->refresh();
 
@@ -239,9 +272,13 @@ class SyncMirrorJob implements ShouldBeUnique, ShouldQueue
             'error_message' => $e->getMessage(),
         ]);
 
-        $this->mirror->update([
-            'sync_status' => RepositorySyncStatus::Failed,
-        ]);
+        $updated = Mirror::query()->whereKey($this->mirror->uuid)
+            ->where(fn ($query) => $query->whereNull('current_sync_uuid')->orWhere('current_sync_uuid', $syncLog->uuid))
+            ->update(['sync_status' => RepositorySyncStatus::Failed]);
+
+        if (! $updated) {
+            return;
+        }
 
         event(new MirrorSyncStatusUpdated(
             organizationUuid: $this->mirror->organization_uuid,
