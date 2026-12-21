@@ -30,11 +30,6 @@ class RecordDistArchiveAction
         }
 
         return DB::transaction(function () use ($version, $archive, $organizationSlug, $reference): DistArchive {
-            $existingPath = DistArchive::query()
-                ->where('package_version_uuid', $version->uuid)
-                ->where('source_reference', $reference)
-                ->value('path');
-
             $distArchive = DistArchive::query()->updateOrCreate(
                 [
                     'package_version_uuid' => $version->uuid,
@@ -51,7 +46,8 @@ class RecordDistArchiveAction
 
             // Only reachable when the organization slug or package name changed
             // under an existing archive; without this the old file is stranded.
-            if ($existingPath && $existingPath !== $archive->path) {
+            $existingPath = $distArchive->getPrevious()['path'] ?? null;
+            if (is_string($existingPath) && $existingPath !== $archive->path) {
                 Storage::disk(config('pricore.dist.disk'))->delete($existingPath);
             }
 
