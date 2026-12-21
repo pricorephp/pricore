@@ -13,13 +13,16 @@ use Spatie\TypeScriptTransformer\Attributes\TypeScript;
 class SecurityRemedyData extends Data
 {
     /**
+     * @param  array<int, RemedyAdvisoryData>  $advisories  The most severe first
      * @param  array<int, string>  $versions  Of the package that is affected
      */
     public function __construct(
+        public string $packageName,
         public ?string $dependencyName,
         public ?string $fixedIn,
-        public int $advisoryCount,
+        public string $summary,
         public AdvisorySeverity $highestSeverity,
+        public array $advisories,
         public array $versions,
     ) {}
 }

@@ -7,7 +7,6 @@ use App\Domains\Package\Contracts\Enums\PackageSource;
 use App\Domains\Package\Contracts\Enums\PackageStatus;
 use App\Domains\Package\Contracts\Interfaces\PackageAccessResolverInterface;
 use App\Domains\Repository\Contracts\Enums\RepositorySyncStatus;
-use App\Domains\Security\Contracts\Enums\AdvisoryExposure;
 use App\Models\AccessToken;
 use App\Models\Organization;
 use App\Models\Package;
@@ -80,7 +79,7 @@ class FilterPackagesAction
     public function applyStatus(Builder $query, PackageStatus $status): Builder
     {
         return match ($status) {
-            PackageStatus::Vulnerable => $query->whereHas('advisoryMatches', fn (Builder $matches) => $matches->where('exposure', AdvisoryExposure::Affected)),
+            PackageStatus::Vulnerable => $query->whereHas('advisoryMatches', fn (Builder $matches) => $matches->actionable()),
             PackageStatus::SyncFailed => $query->where(fn (Builder $query) => $query
                 ->whereRelation('repository', 'sync_status', RepositorySyncStatus::Failed)
                 ->orWhereRelation('mirror', 'sync_status', RepositorySyncStatus::Failed)),

@@ -21,6 +21,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Organization;
 use App\Models\Package;
 use App\Models\PackageVersion;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -121,7 +122,7 @@ class PackageController extends Controller
 
         $versions = function () use ($package, $query, $type) {
             $versionsQuery = $package->versions()
-                ->with('advisoryMatches.advisory')
+                ->with(['advisoryMatches' => fn (HasMany $matches) => $matches->withDismissed()->with('advisory')])
                 ->when($query, fn ($q) => $q->where(function ($q) use ($query) {
                     $q->whereLike('version', "%{$query}%")
                         ->orWhereLike('source_reference', "%{$query}%");
@@ -146,7 +147,7 @@ class PackageController extends Controller
                 return null;
             }
 
-            $version = $package->versions()->with('advisoryMatches.advisory')->find($versionUuid);
+            $version = $package->versions()->with(['advisoryMatches' => fn (HasMany $matches) => $matches->withDismissed()->with('advisory')])->find($versionUuid);
 
             return $version ? $this->versionDetail($package, $version) : null;
         };

@@ -61,7 +61,7 @@ class PackageVersionData extends Data
         $highestAffectedSeverity = null;
         if ($vulnerabilityCount > 0) {
             $highestSeverity = static::highestSeverity($version->advisoryMatches);
-            $affectedMatches = $version->advisoryMatches->filter(fn (SecurityAdvisoryMatch $match) => $match->exposure->isAffected());
+            $affectedMatches = $version->advisoryMatches->filter(fn (SecurityAdvisoryMatch $match): bool => $match->needsAction());
             $affectedCount = $affectedMatches->count();
             $highestAffectedSeverity = static::highestSeverity($affectedMatches);
         }

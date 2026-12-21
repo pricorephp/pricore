@@ -20,6 +20,7 @@ use App\Domains\Repository\Http\Controllers\SyncWebhookController;
 use App\Domains\Repository\Http\Controllers\TagFormatPreviewController;
 use App\Domains\Search\Http\Controllers\SearchController;
 use App\Domains\Security\Http\Controllers\ScanSecurityController;
+use App\Domains\Security\Http\Controllers\SecurityDismissalController;
 use App\Domains\Security\Http\Controllers\SecurityOverviewController;
 use App\Domains\Security\Http\Controllers\SecuritySettingsController;
 use App\Domains\Token\Http\Controllers\TokenController;
@@ -68,6 +69,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::delete('organizations/{organization:slug}/packages/{package:uuid}/versions/{version:uuid}', [PackageVersionController::class, 'destroy'])->name('organizations.packages.versions.destroy');
         Route::get('organizations/{organization:slug}/security', [SecurityOverviewController::class, 'index'])->name('organizations.security.index');
         Route::post('organizations/{organization:slug}/security/scan', ScanSecurityController::class)->name('organizations.security.scan');
+        Route::post('organizations/{organization:slug}/security/dismissals', [SecurityDismissalController::class, 'store'])->name('organizations.security.dismissals.store');
+        Route::delete('organizations/{organization:slug}/security/dismissals', [SecurityDismissalController::class, 'destroy'])->name('organizations.security.dismissals.destroy');
         Route::get('organizations/{organization:slug}/repositories', [RepositoryController::class, 'index'])->name('organizations.repositories.index');
         Route::post('organizations/{organization:slug}/repositories', [RepositoryController::class, 'store'])->name('organizations.repositories.store');
         Route::post('organizations/{organization:slug}/repositories/bulk', [RepositoryController::class, 'bulkStore'])->name('organizations.repositories.bulk-store');

@@ -9,6 +9,7 @@ use App\Domains\Security\Actions\MatchAdvisoriesForPackageAction;
 use App\Models\Mirror;
 use App\Models\Package;
 use App\Models\Repository;
+use App\Models\SecurityAdvisoryMatch;
 use Illuminate\Bus\Batchable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Database\Eloquent\Builder;
@@ -54,8 +55,8 @@ class ScanPackageVersionsJob implements ShouldQueue
 
     /**
      * Full scans include every version so the package page shows advisories for old
-     * versions too, but only new matches on the versions the security
-     * overview considers are reported: old releases of mirrored packages
+     * versions too, but only findings that need action in the versions the
+     * security overview considers are reported: old releases of mirrored packages
      * would otherwise flood the activity log and admins' inboxes.
      */
     public function handle(
@@ -69,24 +70,28 @@ class ScanPackageVersionsJob implements ShouldQueue
             return;
         }
 
-        $matchesCreated = $matchAdvisoriesForPackageAction->handle($this->package, $this->pendingOnly);
+        // Stored timestamps have no fractions of a second.
+        $startedAt = now()->startOfSecond();
 
-        if ($matchesCreated === []) {
-            return;
-        }
+        $matchAdvisoriesForPackageAction->handle($this->package, $this->pendingOnly);
 
-        $relevantMatchesCreated = array_sum(array_intersect_key(
-            $matchesCreated,
-            array_flip($collectRelevantPackageVersionUuidsAction->handle($this->package)),
-        ));
+        $newFindings = SecurityAdvisoryMatch::query()
+            ->actionable()
+            ->whereIn('package_version_uuid', $collectRelevantPackageVersionUuidsAction->handle($this->package))
+            ->whereNull('notified_at')
+            // Includes matches that were avoidable before
+            ->where('updated_at', '>=', $startedAt)
+            ->get(['security_advisory_uuid', 'dependency_name'])
+            ->unique(fn (SecurityAdvisoryMatch $match) => $match->security_advisory_uuid.strtolower($match->dependency_name ?? ''))
+            ->count();
 
-        if ($relevantMatchesCreated === 0) {
+        if ($newFindings === 0) {
             return;
         }
 
         Log::info('Security scan found new advisory matches', [
             'package' => $this->package->name,
-            'matches_created' => $relevantMatchesCreated,
+            'matches_created' => $newFindings,
         ]);
 
         $recordActivityTask->handle(
@@ -95,7 +100,7 @@ class ScanPackageVersionsJob implements ShouldQueue
             subject: $this->package,
             properties: [
                 'name' => $this->package->name,
-                'matches_created' => $relevantMatchesCreated,
+                'matches_created' => $newFindings,
             ],
         );
 

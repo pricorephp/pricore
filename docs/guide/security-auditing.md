@@ -29,7 +29,21 @@ The page can be filtered by severity. With a [registry mirror](/guide/registry-m
 
 On a package page, every version that needs action shows how many advisories affect it and the highest severity. Open a version to see each advisory with its CVE, severity, a link to the disclosure, the dependency that caused it and the version with the fix.
 
-When a scan finds new vulnerabilities in the latest stable release of a package or a dev version of one of your own packages, it appears in the organization's activity and owners and admins get an email. Findings are collected for 10 minutes and sent as one email, so a sync that scans many packages, such as a mirror sync, doesn't send one per package.
+## Dismissing advisories
+
+Owners and admins can dismiss advisories that need no work, such as one in a feature you don't use. Select **Dismiss** next to a finding on the Security page, choose which advisories it applies to, and give a reason and how long it lasts.
+
+Dismissed advisories no longer count anywhere and send no email. A dismissal covers all versions of that package, including later ones, but only for the dependency it was made for. Advisories published later show up as usual. When a dismissal expires, the advisory returns to the list.
+
+Choose **Dismissed** on the Security page to see who dismissed what and why, or to restore it.
+
+Dismissing only affects Pricore. `composer audit` still reports the advisory, unless the project [ignores it](https://getcomposer.org/doc/06-config.md#audit).
+
+## Email notifications
+
+When a scan finds vulnerabilities that need action in the latest stable release of a package or a dev version of one of your own packages, it appears in the organization's activity and owners and admins get an email that says what resolves them.
+
+Avoidable, development only and dismissed advisories are not emailed. A problem that was already reported isn't either when a new release or branch still has it. Findings are collected for 10 minutes and sent as one email, so a sync that scans many packages, such as a mirror sync, doesn't send one per package.
 
 ## Malware
 

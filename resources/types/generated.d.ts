@@ -19,7 +19,7 @@ createdAt: string | null,
 }
 namespace Enums {
 export type ActivityType = 'repository.added' | 'repository.removed' | 'repository.synced' | 'repository.sync_failed' | 'package.created' | 'package.removed' | 'package.version_uploaded' | 'member.added' | 'member.removed' | 'member.role_changed' | 'invitation.sent' | 'token.created' | 'token.updated' | 'token.revoked' | 'ssh_key.generated' | 'ssh_key.deleted' | 'mirror.added' | 'mirror.removed' | 'mirror.synced' | 'mirror.sync_failed' | 'security.vulnerabilities_detected' | 'settings.anonymous_access_enabled' | 'settings.anonymous_access_disabled';
-export type SecurityEventType = 'access_token.first_used' | 'access_token.scopes_changed' | 'organization.settings_changed' | 'ssh_key.added' | 'ssh_key.removed' | 'package_version.uploaded' | 'package_version.deleted' | 'package.deleted';
+export type SecurityEventType = 'access_token.first_used' | 'access_token.scopes_changed' | 'organization.settings_changed' | 'ssh_key.added' | 'ssh_key.removed' | 'package_version.uploaded' | 'package_version.deleted' | 'package.deleted' | 'vulnerabilities.dismissed' | 'vulnerabilities.restored';
 }
 }
 }
@@ -555,6 +555,12 @@ otherCount: number,
 remedies: App.Domains.Security.Contracts.Data.SecurityRemedyData[],
 mirrorName: string | null,
 };
+export type RemedyAdvisoryData = {
+uuid: string,
+title: string,
+cve: string | null,
+severity: App.Domains.Security.Contracts.Enums.AdvisorySeverity,
+};
 export type SecurityAdvisoryData = {
 uuid: string,
 advisoryId: string,
@@ -573,12 +579,27 @@ matchType: App.Domains.Security.Contracts.Enums.AdvisoryMatchType,
 dependencyName: string | null,
 exposure: App.Domains.Security.Contracts.Enums.AdvisoryExposure,
 fixedIn: string | null,
+isDismissed: boolean,
+};
+export type SecurityDismissalData = {
+uuids: string[],
+packageUuid: string,
+packageName: string,
+dependencyName: string | null,
+advisoryTitles: string[],
+reasonLabel: string,
+note: string | null,
+dismissedBy: string | null,
+dismissedAt: string,
+expiresAt: string | null,
 };
 export type SecurityRemedyData = {
+packageName: string,
 dependencyName: string | null,
 fixedIn: string | null,
-advisoryCount: number,
+summary: string,
 highestSeverity: App.Domains.Security.Contracts.Enums.AdvisorySeverity,
+advisories: App.Domains.Security.Contracts.Data.RemedyAdvisoryData[],
 versions: string[],
 };
 export type SecurityStatsData = {
@@ -600,6 +621,7 @@ namespace Enums {
 export type AdvisoryExposure = 'affected' | 'avoidable' | 'development';
 export type AdvisoryMatchType = 'direct' | 'dependency';
 export type AdvisorySeverity = 'critical' | 'high' | 'medium' | 'low' | 'unknown';
+export type DismissalReason = 'not_affected' | 'accepted_risk' | 'fix_planned';
 }
 }
 }
