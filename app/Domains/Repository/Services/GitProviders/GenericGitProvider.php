@@ -18,6 +18,8 @@ class GenericGitProvider extends AbstractGitProvider
 {
     protected ?ResolvedGitRemote $gitRemote = null;
 
+    private ?string $advertisedRefs = null;
+
     protected function configureHttpClient(): PendingRequest
     {
         // Not used for Generic Git, but required by abstract class
@@ -29,7 +31,7 @@ class GenericGitProvider extends AbstractGitProvider
      */
     public function getTags(): array
     {
-        $output = $this->runGitCommand(['ls-remote', '--tags', '--refs', '--', $this->gitRemote()->url]);
+        $output = $this->advertisedRefs ?? $this->runGitCommand(['ls-remote', '--tags', '--refs', '--', $this->gitRemote()->url]);
 
         return $this->parseLsRemoteOutput($output, 'refs/tags/');
     }
@@ -39,7 +41,7 @@ class GenericGitProvider extends AbstractGitProvider
      */
     public function getBranches(): array
     {
-        $output = $this->runGitCommand(['ls-remote', '--heads', '--', $this->gitRemote()->url]);
+        $output = $this->advertisedRefs ?? $this->runGitCommand(['ls-remote', '--heads', '--', $this->gitRemote()->url]);
 
         return $this->parseLsRemoteOutput($output, 'refs/heads/');
     }
@@ -133,8 +135,12 @@ class GenericGitProvider extends AbstractGitProvider
     {
         $redactedUrl = static::redactUrlCredentials($this->repositoryIdentifier);
 
+        // A sync asks for both lists immediately after checking access. Keep the
+        // advertisement on this provider only, refreshing it on every check.
+        $this->advertisedRefs = null;
+
         try {
-            $this->runGitCommand(['ls-remote', '--', $this->gitRemote()->url, 'HEAD']);
+            $this->advertisedRefs = $this->runGitCommand(['ls-remote', '--refs', '--heads', '--tags', '--', $this->gitRemote()->url]);
         } catch (UnsafeGitRemoteException $e) {
             throw $e;
         } catch (GitProviderException $e) {
