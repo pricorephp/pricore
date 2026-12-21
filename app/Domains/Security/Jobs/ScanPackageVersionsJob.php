@@ -21,7 +21,9 @@ class ScanPackageVersionsJob implements ShouldQueue
 
     public int $timeout = 120;
 
-    public int $tries = 1;
+    public int $tries = 3;
+
+    public int $backoff = 60;
 
     // Already queued jobs predate the incremental flag and must scan every version.
     public bool $pendingOnly = false;

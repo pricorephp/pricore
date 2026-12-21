@@ -507,6 +507,12 @@ namespace Data {
 export type AdvisorySyncResultData = {
 advisoriesAdded: number,
 advisoriesUpdated: number,
+advisoriesRemoved: number,
+};
+export type AdvisorySyncStatusData = {
+lastSyncedAt: string | null,
+isStale: boolean,
+lastSyncFailed: boolean,
 };
 export type ComposerAdvisoryData = {
 advisoryId: string,
@@ -531,6 +537,7 @@ criticalCount: number,
 highCount: number,
 mediumCount: number,
 lowCount: number,
+unknownCount: number,
 totalCount: number,
 mirrorName: string | null,
 };
@@ -558,11 +565,57 @@ criticalCount: number,
 highCount: number,
 mediumCount: number,
 lowCount: number,
+unknownCount: number,
 };
 }
 namespace Enums {
 export type AdvisoryMatchType = 'direct' | 'dependency';
 export type AdvisorySeverity = 'critical' | 'high' | 'medium' | 'low' | 'unknown';
+}
+}
+}
+namespace Telemetry {
+namespace Contracts {
+namespace Data {
+export type TelemetryReportData = {
+schema: number,
+instance_id: string,
+pricore_version: string,
+php_version: string,
+install_method: string,
+os: string,
+arch: string,
+database: string,
+queue: string,
+dist_disk: string,
+features: {
+dist: boolean,
+mcp: boolean,
+reverb: boolean,
+mail: boolean,
+github_oauth: boolean,
+gitlab_oauth: boolean,
+on_demand_mirrors: boolean,
+},
+counts: {
+users: string,
+organizations: string,
+repositories: {
+github: string,
+gitlab: string,
+bitbucket: string,
+git: string,
+},
+packages: {
+repository: string,
+mirror: string,
+upload: string,
+},
+versions: string,
+downloads_30d: string,
+access_tokens: string,
+},
+};
 }
 }
 }

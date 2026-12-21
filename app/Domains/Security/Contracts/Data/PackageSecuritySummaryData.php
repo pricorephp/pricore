@@ -16,6 +16,7 @@ class PackageSecuritySummaryData extends Data
         public int $highCount,
         public int $mediumCount,
         public int $lowCount,
+        public int $unknownCount,
         public int $totalCount,
         public ?string $mirrorName = null,
     ) {}

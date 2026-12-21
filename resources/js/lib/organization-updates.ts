@@ -108,7 +108,7 @@ export function listenForOrganizationUpdates(
             if (page === 'dashboard') schedule('securityStats');
             else {
                 onScanComplete?.();
-                schedule('stats', 'packages', 'lastSyncedAt');
+                schedule('stats', 'packages', 'advisorySyncStatus');
             }
         });
     }

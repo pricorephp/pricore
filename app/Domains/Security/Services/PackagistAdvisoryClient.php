@@ -54,6 +54,13 @@ class PackagistAdvisoryClient
             );
         }
 
-        return $response->json('advisories', []);
+        $advisories = $response->json('advisories');
+
+        // An error page served with a 200 must not pass for an empty feed.
+        if (! is_array($advisories)) {
+            throw new AdvisorySyncException('Failed to fetch advisories from Packagist: unexpected response body');
+        }
+
+        return $advisories;
     }
 }

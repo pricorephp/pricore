@@ -80,7 +80,7 @@ test('clears the scan indicator and reloads only security results', (t) => {
     emit('.security.advisories-updated');
     flush();
     assert.equal(onScanComplete.mock.calls.length, 1);
-    assert.deepEqual(visits[0].only, ['stats', 'packages', 'lastSyncedAt']);
+    assert.deepEqual(visits[0].only, ['stats', 'packages', 'advisorySyncStatus']);
 });
 
 test('updates dashboard totals on removal but skips them during sync', (t) => {

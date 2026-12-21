@@ -18,7 +18,12 @@ import AppLayout from '@/layouts/app-layout';
 import { createOrganizationBreadcrumb } from '@/lib/breadcrumbs';
 import { cn } from '@/lib/utils';
 import { Deferred, Head, Link, usePage } from '@inertiajs/react';
-import { ArrowRight, ShieldCheck } from 'lucide-react';
+import {
+    ArrowRight,
+    ShieldCheck,
+    ShieldQuestion,
+    TriangleAlert,
+} from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 
@@ -35,6 +40,8 @@ type OrganizationStatsData =
 type RepositoryHealthData =
     App.Domains.Repository.Contracts.Data.RepositoryHealthData;
 type SecurityStatsData = App.Domains.Security.Contracts.Data.SecurityStatsData;
+type AdvisorySyncStatusData =
+    App.Domains.Security.Contracts.Data.AdvisorySyncStatusData;
 
 interface OrganizationShowProps {
     organization: OrganizationData;
@@ -47,6 +54,7 @@ interface OrganizationShowProps {
         counts: Record<'success' | 'danger' | 'pending', number>;
     };
     securityStats?: SecurityStatsData;
+    advisorySyncStatus: AdvisorySyncStatusData;
     activityLogs?: ActivityLogData[];
     frequentPackages?: FrequentPackageData[];
 }
@@ -59,6 +67,7 @@ export default function OrganizationShow({
     gitCredentials = [],
     repositories: { items: repositories, counts: repositoryCounts },
     securityStats,
+    advisorySyncStatus,
     activityLogs,
     frequentPackages,
 }: OrganizationShowProps) {
@@ -152,6 +161,8 @@ export default function OrganizationShow({
                         <SecurityPanel
                             organizationSlug={organization.slug}
                             stats={securityStats}
+                            syncStatus={advisorySyncStatus}
+                            auditsEnabled={organization.securityAuditsEnabled}
                         />
                     </Deferred>
                     <DownloadChart
@@ -350,20 +361,34 @@ const SEVERITIES = [
     { key: 'highCount', label: 'High', color: 'bg-orange-500' },
     { key: 'mediumCount', label: 'Medium', color: 'bg-amber-500' },
     { key: 'lowCount', label: 'Low', color: 'bg-blue-500' },
+    { key: 'unknownCount', label: 'Unknown', color: 'bg-muted-foreground' },
 ] as const;
 
 function SecurityPanel({
     organizationSlug,
     stats,
+    syncStatus,
+    auditsEnabled,
 }: {
     organizationSlug: string;
     stats?: SecurityStatsData;
+    syncStatus: AdvisorySyncStatusData;
+    auditsEnabled: boolean;
 }) {
     if (!stats) {
         return <SecurityPanelSkeleton />;
     }
 
     const total = stats.totalVulnerabilities;
+    const uncheckedReason = !auditsEnabled
+        ? 'Security scanning is turned off.'
+        : !syncStatus.lastSyncedAt
+          ? 'Security advisories have not been downloaded yet.'
+          : syncStatus.isStale
+            ? 'Security advisories are out of date.'
+            : syncStatus.lastSyncFailed
+              ? 'The last advisory sync failed.'
+              : null;
 
     return (
         <Card className="h-full">
@@ -378,7 +403,15 @@ function SecurityPanel({
                 </Link>
             </CardHeader>
             <CardContent className="flex flex-1 flex-col">
-                {total === 0 ? (
+                {total === 0 && uncheckedReason ? (
+                    <div className="flex flex-1 flex-col items-center justify-center gap-2 py-6 text-center">
+                        <ShieldQuestion className="size-8 text-muted-foreground" />
+                        <div className="font-medium">Not up to date</div>
+                        <p className="text-muted-foreground">
+                            {uncheckedReason}
+                        </p>
+                    </div>
+                ) : total === 0 ? (
                     <div className="flex flex-1 flex-col items-center justify-center gap-2 py-6 text-center">
                         <ShieldCheck className="size-8 text-emerald-500" />
                         <div className="font-medium">
@@ -390,6 +423,12 @@ function SecurityPanel({
                     </div>
                 ) : (
                     <div className="space-y-5">
+                        {uncheckedReason && (
+                            <p className="flex items-center gap-2 text-sm text-amber-700 dark:text-amber-400">
+                                <TriangleAlert className="size-4 shrink-0" />
+                                {uncheckedReason}
+                            </p>
+                        )}
                         <div>
                             <div className="text-3xl font-semibold tracking-tight tabular-nums">
                                 {total}
@@ -416,7 +455,10 @@ function SecurityPanel({
                             ))}
                         </div>
                         <dl className="grid grid-cols-2 gap-x-4 gap-y-2">
-                            {SEVERITIES.map((severity) => (
+                            {SEVERITIES.filter(
+                                ({ key }) =>
+                                    key !== 'unknownCount' || stats[key] > 0,
+                            ).map((severity) => (
                                 <div
                                     key={severity.key}
                                     className="flex items-center justify-between gap-2"

@@ -6,10 +6,10 @@ use App\Domains\Organization\Contracts\Data\OrganizationData;
 use App\Domains\Package\Contracts\Interfaces\PackageAccessResolverInterface;
 use App\Domains\Security\Actions\BuildSecurityStatsAction;
 use App\Domains\Security\Actions\CollectRelevantVersionUuidsAction;
+use App\Domains\Security\Contracts\Data\AdvisorySyncStatusData;
 use App\Domains\Security\Contracts\Data\PackageSecuritySummaryData;
 use App\Domains\Security\Contracts\Enums\AdvisorySeverity;
 use App\Http\Controllers\Controller;
-use App\Models\AdvisorySyncMetadata;
 use App\Models\Organization;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\Request;
@@ -65,6 +65,7 @@ class SecurityOverviewController extends Controller
                 DB::raw("SUM(CASE WHEN security_advisories.severity = 'high' THEN 1 ELSE 0 END) as high_count"),
                 DB::raw("SUM(CASE WHEN security_advisories.severity = 'medium' THEN 1 ELSE 0 END) as medium_count"),
                 DB::raw("SUM(CASE WHEN security_advisories.severity = 'low' THEN 1 ELSE 0 END) as low_count"),
+                DB::raw("SUM(CASE WHEN security_advisories.severity = 'unknown' THEN 1 ELSE 0 END) as unknown_count"),
             ])
             ->groupBy('packages.uuid', 'packages.name', 'mirrors.name')
             ->orderByRaw("SUM(CASE WHEN security_advisories.severity = 'critical' THEN 1 ELSE 0 END) DESC")
@@ -78,6 +79,7 @@ class SecurityOverviewController extends Controller
                 highCount: (int) $row->high_count,
                 mediumCount: (int) $row->medium_count,
                 lowCount: (int) $row->low_count,
+                unknownCount: (int) $row->unknown_count,
                 totalCount: (int) $row->total_count,
                 mirrorName: $row->mirror_name,
             ));
@@ -91,7 +93,7 @@ class SecurityOverviewController extends Controller
                 'source' => $sourceFilter,
             ],
             'hasMirrors' => fn () => $organization->mirrors()->exists(),
-            'lastSyncedAt' => fn () => AdvisorySyncMetadata::first()?->last_synced_at?->toISOString(),
+            'advisorySyncStatus' => fn () => AdvisorySyncStatusData::current(),
         ]);
     }
 }

@@ -15,6 +15,7 @@ use App\Domains\Repository\Actions\BuildRepositoryHealthAction;
 use App\Domains\Repository\Contracts\Enums\RepositorySyncStatus;
 use App\Domains\Security\Actions\BuildSecurityStatsAction;
 use App\Domains\Security\Actions\CollectRelevantVersionUuidsAction;
+use App\Domains\Security\Contracts\Data\AdvisorySyncStatusData;
 use App\Http\Controllers\Controller;
 use App\Models\Organization;
 use App\Models\User;
@@ -79,6 +80,7 @@ class OrganizationController extends Controller
                     forAdvisoryJoin: true,
                 ),
             )),
+            'advisorySyncStatus' => fn () => AdvisorySyncStatusData::current(),
             'activityLogs' => Inertia::defer(fn () => $organization->activityLogs()
                 ->withoutHiddenPackages($this->packageAccessResolver->visiblePackagesQuery($user, $organization))
                 ->with('actor')
