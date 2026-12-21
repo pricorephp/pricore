@@ -3,6 +3,7 @@
 namespace App\Domains\Repository\Actions;
 
 use App\Domains\Repository\Contracts\Data\ComposerMetadataData;
+use App\Domains\Repository\Contracts\Data\DistArchiveData;
 use App\Domains\Repository\Contracts\Data\RefData;
 use App\Domains\Repository\Contracts\Data\RefTargetData;
 use App\Domains\Repository\Contracts\Data\SyncRefResultData;
@@ -12,12 +13,14 @@ use App\Domains\Repository\Services\PackagePaths\PackagePathPattern;
 use App\Domains\Repository\Services\RepositoryFileCache;
 use App\Domains\Repository\Services\TagFormats\TagFormat;
 use App\Exceptions\ComposerMetadataException;
+use App\Models\DistArchive;
 use App\Models\Package;
 use App\Models\PackageVersion;
 use App\Models\Repository;
 use App\Models\RepositoryEmptyRef;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
 
 class SyncRefAction
 {
@@ -26,6 +29,7 @@ class SyncRefAction
         protected FindOrCreatePackageAction $findOrCreatePackageAction,
         protected FetchReadmeAction $fetchReadmeAction,
         protected SyncDistArchiveAction $syncDistArchiveAction,
+        protected RecordDistArchiveAction $recordDistArchiveAction,
         protected DetachDistArchivesTask $detachDistArchivesTask,
         protected RepositoryFileCache $repositoryFileCache,
     ) {}
@@ -125,9 +129,10 @@ class SyncRefAction
 
                 $syncedPackageUuids[] = $package->uuid;
 
-                match ($this->syncVersion($provider, $repository, $ref, $package, $metadata, $path, $format, $target, $revision)) {
+                match ($this->syncVersion($provider, $repository, $ref, $package, $metadata, $path, $format, $target, $revision, $result)) {
                     'added' => $result->added++,
                     'updated' => $result->updated++,
+                    'failed' => null,
                     default => $result->skipped++,
                 };
             }
@@ -192,7 +197,14 @@ class SyncRefAction
     }
 
     /**
-     * @return 'added'|'updated'|'skipped'
+     * With dist archives enabled, a version is published or moved only once its
+     * archive is stored. Otherwise a lock file resolved in between would pin the
+     * commit without a dist and install from source only. A version not published
+     * yet is still written and counted, but marked failed and hidden from the
+     * metadata, so the next sync retries it even when its ref released other
+     * packages fine.
+     *
+     * @return 'added'|'updated'|'skipped'|'failed'
      */
     protected function syncVersion(
         GitProviderInterface $provider,
@@ -204,6 +216,7 @@ class SyncRefAction
         ?TagFormat $format,
         RefTargetData $target,
         string $revision,
+        SyncRefResultData $result,
     ): string {
         $sourcePath = $path === '' ? null : $path;
 
@@ -236,23 +249,50 @@ class SyncRefAction
             // Retry an archive that failed to build. One removed on purpose,
             // such as by release retention, is not marked and stays removed.
             if (config('pricore.dist.enabled') && $existingVersion->dist_failed_at) {
-                $this->syncDistArchiveAction->handle($provider, $existingVersion, $package, $repository);
+                return $this->retryFailedDist($provider, $repository, $package, $existingVersion, $result) ? 'skipped' : 'failed';
             }
 
             return 'skipped';
         }
 
+        // Before the archive: a rate limit queues the commit's retry, which
+        // must find the row written right after
         $readme = $this->repositoryFileCache->remember(
             $repository, $ref->commit, self::join($path, 'README.md'),
             fn () => $this->fetchReadmeAction->handle($provider, $revision, $path),
         );
         $sourceUrl = $provider->getRepositoryUrl();
+        $distEnabled = (bool) config('pricore.dist.enabled');
+        $dist = $distEnabled
+            ? $this->syncDistArchiveAction->handle($provider, new PackageVersion([
+                'package_uuid' => $package->uuid,
+                'version' => $metadata->version,
+                'source_url' => $sourceUrl,
+                'source_reference' => $ref->commit,
+                'source_path' => $sourcePath,
+            ]), $package, $repository, $result)
+            : null;
+        $distFailedAt = $distEnabled && $dist === null ? now() : null;
 
-        $result = DB::transaction(function () use ($metadata, $ref, $package, $sourceUrl, $sourcePath, $readme): array {
+        $organizationSlug = $repository->organization->slug;
+
+        $status = DB::transaction(function () use ($metadata, $ref, $package, $sourceUrl, $sourcePath, $readme, $dist, $distFailedAt, $organizationSlug, $packageTag): string {
+            // Re-read under a lock: another ref of the same version may have
+            // published it while the archive was downloading
             $version = PackageVersion::query()
                 ->where('package_uuid', $package->uuid)
                 ->where('version', $metadata->version)
+                ->lockForUpdate()
                 ->first();
+
+            if ($version && $packageTag !== null && $version->source_tag === $packageTag) {
+                return 'skipped';
+            }
+
+            // A published version keeps its previous commit and archive
+            if ($version && $distFailedAt !== null && $version->dist_failed_at === null) {
+                return 'failed';
+            }
 
             if ($version) {
                 // The archive still describes the old commit, so release it
@@ -268,9 +308,12 @@ class SyncRefAction
                     'source_reference' => $ref->commit,
                     'source_tag' => $ref->name,
                     'source_path' => $sourcePath,
+                    'dist_failed_at' => $distFailedAt,
                 ]);
 
-                return ['status' => 'updated', 'version' => $version];
+                $this->recordDist($version, $dist, $organizationSlug);
+
+                return 'updated';
             }
 
             $version = PackageVersion::create([
@@ -284,16 +327,59 @@ class SyncRefAction
                 'source_tag' => $ref->name,
                 'source_path' => $sourcePath,
                 'released_at' => now(),
+                'dist_failed_at' => $distFailedAt,
             ]);
 
-            return ['status' => 'added', 'version' => $version];
+            $this->recordDist($version, $dist, $organizationSlug);
+
+            return 'added';
         });
 
-        if (config('pricore.dist.enabled')) {
-            $this->syncDistArchiveAction->handle($provider, $result['version'], $package, $repository);
+        // The package tag released the version while this archive was building.
+        // At the same commit the path is the archive that tag recorded.
+        if ($status === 'skipped' && $dist !== null && ! DistArchive::query()->where('path', $dist->path)->exists()) {
+            Storage::disk(config('pricore.dist.disk'))->delete($dist->path);
         }
 
-        return $result['status'];
+        // The commit's retry job only finds versions already at that commit, so
+        // a published one moves with the sync that starts once this batch ends
+        // and waits for the limit to reset
+        if ($status === 'failed' && $result->distRateLimited) {
+            Repository::query()->whereKey($repository->uuid)->update(['sync_requested_at' => now()]);
+        }
+
+        return $status;
+    }
+
+    protected function recordDist(PackageVersion $version, ?DistArchiveData $dist, string $organizationSlug): void
+    {
+        if ($dist !== null) {
+            $this->recordDistArchiveAction->handle($version, $dist, $organizationSlug);
+        }
+    }
+
+    /**
+     * A version marked failed is hidden from the metadata until its archive
+     * builds here. Returns whether it did.
+     */
+    protected function retryFailedDist(
+        GitProviderInterface $provider,
+        Repository $repository,
+        Package $package,
+        PackageVersion $version,
+        SyncRefResultData $result,
+    ): bool {
+        $dist = $this->syncDistArchiveAction->handle($provider, $version, $package, $repository, $result);
+
+        if ($dist === null) {
+            $version->update(['dist_failed_at' => now()]);
+
+            return false;
+        }
+
+        $this->recordDistArchiveAction->handle($version, $dist, $repository->organization->slug);
+
+        return true;
     }
 
     /**

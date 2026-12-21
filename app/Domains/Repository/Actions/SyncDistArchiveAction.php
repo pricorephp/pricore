@@ -2,6 +2,8 @@
 
 namespace App\Domains\Repository\Actions;
 
+use App\Domains\Repository\Contracts\Data\DistArchiveData;
+use App\Domains\Repository\Contracts\Data\SyncRefResultData;
 use App\Domains\Repository\Contracts\Interfaces\GitProviderInterface;
 use App\Domains\Repository\Exceptions\GitProviderRateLimitedException;
 use App\Domains\Repository\Jobs\Middleware\ReleaseWhenRateLimited;
@@ -15,44 +17,56 @@ class SyncDistArchiveAction
 {
     public function __construct(
         protected CreateDistArchiveAction $createDistArchiveAction,
-        protected RecordDistArchiveAction $recordDistArchiveAction,
     ) {}
 
+    /**
+     * Build the archive of a version, saved or not yet, without recording it.
+     * A failure is listed in the sync result; a rate limit also queues a retry
+     * of the commit.
+     */
     public function handle(
         GitProviderInterface $provider,
         PackageVersion $version,
         Package $package,
         Repository $repository,
-    ): void {
+        SyncRefResultData $result,
+    ): ?DistArchiveData {
         try {
             $version->setRelation('package', $package);
-            $organizationSlug = $repository->organization->slug;
 
-            $dist = $this->createDistArchiveAction->handle($provider, $version, $organizationSlug);
-
-            if ($dist) {
-                $this->recordDistArchiveAction->handle($version, $dist, $organizationSlug);
-
-                return;
-            }
+            $dist = $this->createDistArchiveAction->handle($provider, $version, $repository->organization->slug);
+            $error = $dist === null ? 'The provider returned no archive' : null;
         } catch (GitProviderRateLimitedException $e) {
-            $version->update(['dist_failed_at' => now()]);
             ReleaseWhenRateLimited::remember($repository->uuid, $e->retryAfter);
+            $result->distRateLimited = true;
 
             if ($version->source_reference) {
                 RetryDistArchivesJob::dispatch($repository->uuid, $version->source_reference)->delay($e->retryAfter);
             }
 
-            return;
+            $dist = null;
+            $error = $e->getMessage();
         } catch (\Throwable $e) {
             Log::warning('Failed to create dist archive', [
                 'package' => $package->name,
                 'version' => $version->version,
+                'reference' => $version->source_reference,
                 'error' => $e->getMessage(),
             ]);
+
+            $dist = null;
+            $error = $e->getMessage();
         }
 
-        // Marks the version for a retry on the next sync.
-        $version->update(['dist_failed_at' => now()]);
+        if ($error !== null) {
+            $result->distFailures[] = [
+                'package' => $package->name,
+                'version' => $version->version,
+                'reference' => (string) $version->source_reference,
+                'error' => $error,
+            ];
+        }
+
+        return $dist;
     }
 }
