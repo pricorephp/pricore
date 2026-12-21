@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\AccessToken;
+use App\Models\Mirror;
 use App\Models\Organization;
 use App\Models\Package;
 use App\Models\PackageVersion;
@@ -118,4 +119,25 @@ it('keeps stable and dev metadata apart', function () {
         ->assertOk()
         ->assertJsonCount(1, 'packages.acme/package')
         ->assertJsonPath('packages.acme/package.0.version', 'dev-main');
+});
+
+it('does not read the package list for on-demand root metadata, including revalidation', function () {
+    Mirror::factory()->forOrganization($this->organization)->onDemand()->create();
+    DB::enableQueryLog();
+    $response = $this->withToken('metadata-cache-token')->getJson('/acme/packages.json')
+        ->assertOk()->assertJsonMissingPath('available-packages');
+    $this->withToken('metadata-cache-token')->withHeader('If-None-Match', $response->headers->get('ETag'))
+        ->getJson('/acme/packages.json')->assertNotModified();
+
+    expect(collect(DB::getQueryLog())->pluck('query')->filter(fn ($sql) => str_contains($sql, 'from "packages"')))->toBeEmpty();
+});
+
+it('does not hydrate README content for Composer metadata', function () {
+    $this->version->update(['readme' => str_repeat('x', 8192)]);
+    $loaded = [];
+    PackageVersion::retrieved(function (PackageVersion $version) use (&$loaded) {
+        $loaded[] = array_key_exists('readme', $version->getAttributes());
+    });
+    ($this->getMetadata)()->assertOk()->assertJsonPath('packages.acme/package.0.version', '1.0.0');
+    expect($loaded)->toBe([false]);
 });

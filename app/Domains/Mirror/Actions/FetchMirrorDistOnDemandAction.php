@@ -33,20 +33,13 @@ class FetchMirrorDistOnDemandAction
      */
     public function handle(
         Organization $organization,
-        string $packageName,
+        Package $package,
         string $version,
         string $reference,
     ): ?string {
-        $package = Package::query()
-            ->where('organization_uuid', $organization->uuid)
-            ->where('name', $packageName)
-            ->whereNotNull('mirror_uuid')
-            ->with('mirror')
-            ->first();
+        $mirror = $package->mirror;
 
-        $mirror = $package?->mirror;
-
-        if (! $package || ! $mirror || ! $mirror->downloadsDistsOnDemand()) {
+        if (! $mirror || ! $mirror->downloadsDistsOnDemand()) {
             return null;
         }
 
@@ -57,6 +50,8 @@ class FetchMirrorDistOnDemandAction
             ->get()
             ->sortByDesc(fn (PackageVersion $packageVersion): bool => $packageVersion->version === $version)
             ->first();
+
+        $packageVersion?->setRelation('package', $package);
 
         if (! $packageVersion || ! $packageVersion->fetchesDistOnDemand()) {
             return null;

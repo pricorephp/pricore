@@ -160,7 +160,10 @@ class MetadataController extends Controller
                 $versionsQuery()
                     ->chaperone()
                     ->orderBy('released_at', 'desc')
-                    ->get()
+                    ->get([
+                        'uuid', 'package_uuid', 'version', 'normalized_version', 'composer_json',
+                        'source_reference', 'source_url', 'source_path', 'dist_url', 'dist_shasum', 'released_at',
+                    ])
                     ->map(fn (PackageVersion $version) => VersionMetadataData::fromPackageVersion($version)->toArray())
                     ->all()
             );
