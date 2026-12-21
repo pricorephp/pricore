@@ -12,6 +12,7 @@ use App\Domains\Organization\Requests\StoreOrganizationRequest;
 use App\Domains\Package\Contracts\Data\FrequentPackageData;
 use App\Domains\Package\Contracts\Interfaces\PackageAccessResolverInterface;
 use App\Domains\Repository\Actions\BuildRepositoryHealthAction;
+use App\Domains\Repository\Contracts\Enums\RepositorySyncStatus;
 use App\Domains\Security\Actions\BuildSecurityStatsAction;
 use App\Domains\Security\Actions\CollectRelevantVersionUuidsAction;
 use App\Http\Controllers\Controller;
@@ -50,24 +51,26 @@ class OrganizationController extends Controller
         /** @var User $user */
         $user = auth()->user();
 
-        $gitCredentials = $user->gitCredentials()
+        $gitCredentials = fn () => once(fn () => $user->gitCredentials()
             ->orderBy('provider')
             ->oldest()
-            ->get();
-
-        $configuredProviders = $gitCredentials
-            ->map(fn (UserGitCredential $credential) => $credential->provider->value)
-            ->unique()
-            ->values()
-            ->toArray();
+            ->get());
+        $repositoryCounts = fn () => once(fn () => $this->repositoryCounts($organization));
 
         return Inertia::render('organizations/show', [
-            'organization' => OrganizationData::fromModel($organization),
-            'stats' => $this->buildStats->handle($organization, $user),
-            'onboarding' => $this->buildOnboarding->handle($organization, $user),
-            'configuredProviders' => $configuredProviders,
-            'gitCredentials' => $gitCredentials->map(fn (UserGitCredential $credential) => GitCredentialData::fromModel($credential)),
-            'repositories' => $this->buildRepositoryHealthAction->handle($organization, $user),
+            'organization' => fn () => OrganizationData::fromModel($organization),
+            'stats' => fn () => $this->buildStats->handle($organization, $user, array_sum($repositoryCounts())),
+            'onboarding' => fn () => $this->buildOnboarding->handle($organization, $user),
+            'configuredProviders' => fn () => $gitCredentials()
+                ->map(fn (UserGitCredential $credential) => $credential->provider->value)
+                ->unique()
+                ->values()
+                ->all(),
+            'gitCredentials' => fn () => $gitCredentials()->map(fn (UserGitCredential $credential) => GitCredentialData::fromModel($credential)),
+            'repositories' => fn () => [
+                'items' => $this->buildRepositoryHealthAction->handle($organization, $user),
+                'counts' => $repositoryCounts(),
+            ],
             'securityStats' => Inertia::defer(fn () => $this->buildSecurityStatsAction->handle(
                 $organization,
                 $this->collectRelevantVersionUuidsAction->handle(
@@ -99,6 +102,24 @@ class OrganizationController extends Controller
                 ->map(fn ($p) => FrequentPackageData::fromModel($p))
             ),
         ]);
+    }
+
+    /**
+     * @return array{success: int, danger: int, pending: int}
+     */
+    private function repositoryCounts(Organization $organization): array
+    {
+        $counts = $organization->repositories()
+            ->selectRaw('COALESCE(sync_status, ?) AS status_group, COUNT(*) AS total', [RepositorySyncStatus::Pending->value])
+            ->groupBy('status_group')
+            ->toBase()
+            ->pluck('total', 'status_group');
+
+        return [
+            'success' => (int) $counts->get(RepositorySyncStatus::Ok->value, 0),
+            'danger' => (int) $counts->get(RepositorySyncStatus::Failed->value, 0),
+            'pending' => (int) $counts->get(RepositorySyncStatus::Pending->value, 0),
+        ];
     }
 
     public function store(StoreOrganizationRequest $request): RedirectResponse
