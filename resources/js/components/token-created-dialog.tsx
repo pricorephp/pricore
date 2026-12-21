@@ -117,7 +117,7 @@ export default function TokenCreatedDialog({
                                 variant="secondary"
                                 size="icon"
                                 onClick={() => copyToClipboard(token, 'token')}
-                                className="shrink-0"
+                                className="size-10 shrink-0"
                             >
                                 {copied === 'token' ? (
                                     <Check className="h-4 w-4" />
