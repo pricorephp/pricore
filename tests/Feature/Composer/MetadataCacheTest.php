@@ -34,7 +34,7 @@ beforeEach(function () {
     $this->versionLoads = 0;
 
     DB::listen(function ($query) {
-        if (str_contains($query->sql, 'order by "released_at"')) {
+        if (str_contains(unquotedSql($query->sql), 'order by released_at')) {
             $this->versionLoads++;
         }
     });
@@ -129,7 +129,7 @@ it('does not read the package list for on-demand root metadata, including revali
     $this->withToken('metadata-cache-token')->withHeader('If-None-Match', $response->headers->get('ETag'))
         ->getJson('/acme/packages.json')->assertNotModified();
 
-    expect(collect(DB::getQueryLog())->pluck('query')->filter(fn ($sql) => str_contains($sql, 'from "packages"')))->toBeEmpty();
+    expect(collect(DB::getQueryLog())->pluck('query')->filter(fn ($sql) => str_contains(unquotedSql($sql), 'from packages')))->toBeEmpty();
 });
 
 it('does not hydrate README content for Composer metadata', function () {

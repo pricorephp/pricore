@@ -64,7 +64,7 @@ it('serves versions of registries that are not backed by Git', function () {
     $reference = sha1('tags/5.0.0');
 
     expect($version['version'])->toBe('5.0.0')
-        ->and($version['source'])->toBe($this->source)
+        ->and($version['source'])->toEqual($this->source)
         ->and($version['dist']['url'])->toBe(url("/acme/dists/wp-plugin/akismet/5.0.0/{$reference}.zip"));
 
     $this->withHeaders($this->composerHeaders)

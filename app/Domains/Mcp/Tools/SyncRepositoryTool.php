@@ -7,6 +7,7 @@ use App\Domains\Repository\Actions\RequestRepositorySyncAction;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\JsonSchema\Types\Type;
+use Illuminate\Support\Str;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
 use Laravel\Mcp\Server\Attributes\Description;
@@ -35,9 +36,9 @@ class SyncRepositoryTool extends Tool
 
         $repository = $organization->repositories()
             ->where(fn (Builder $query) => $query
-                ->where('uuid', $repositoryReference)
-                ->orWhere('repo_identifier', $repositoryReference)
-                ->orWhere('name', $repositoryReference))
+                ->where('repo_identifier', $repositoryReference)
+                ->orWhere('name', $repositoryReference)
+                ->when(Str::isUuid($repositoryReference), fn (Builder $query) => $query->orWhere('uuid', $repositoryReference)))
             ->first();
 
         if ($repository === null) {

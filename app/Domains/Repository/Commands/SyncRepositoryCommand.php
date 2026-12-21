@@ -7,6 +7,7 @@ use App\Models\Organization;
 use App\Models\Repository;
 use Illuminate\Console\Command;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
 
 use function Laravel\Prompts\spin;
 
@@ -72,8 +73,7 @@ class SyncRepositoryCommand extends Command
 
         if ($organizationIdentifier = $this->option('organization')) {
             $organization = Organization::query()
-                ->where('uuid', $organizationIdentifier)
-                ->orWhere('slug', $organizationIdentifier)
+                ->where(Str::isUuid($organizationIdentifier) ? 'uuid' : 'slug', $organizationIdentifier)
                 ->first();
 
             if (! $organization) {
@@ -87,7 +87,7 @@ class SyncRepositoryCommand extends Command
         }
 
         if ($repositoryUuid = $this->argument('repository')) {
-            $repository = Repository::find($repositoryUuid);
+            $repository = Str::isUuid($repositoryUuid) ? Repository::find($repositoryUuid) : null;
 
             if (! $repository) {
                 $this->error("Repository '{$repositoryUuid}' not found.");

@@ -53,3 +53,84 @@ jobs:
 
       - name: Tests
         run: ./vendor/bin/pest
+
+  database:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        # The oldest database versions the documentation lists as supported
+        include:
+          - name: MySQL 8.0
+            connection: mysql
+            image: mysql:8.0
+            port: 3306
+            health-cmd: mysqladmin ping -h 127.0.0.1 -ppassword
+          - name: PostgreSQL 14
+            connection: pgsql
+            image: postgres:14
+            port: 5432
+            health-cmd: pg_isready -U pricore
+
+    services:
+      database:
+        image: ${{ matrix.image }}
+        env:
+          MYSQL_DATABASE: pricore
+          MYSQL_USER: pricore
+          MYSQL_PASSWORD: password
+          MYSQL_ROOT_PASSWORD: password
+          POSTGRES_DB: pricore
+          POSTGRES_USER: pricore
+          POSTGRES_PASSWORD: password
+        ports:
+          - ${{ matrix.port }}:${{ matrix.port }}
+        options: >-
+          --health-cmd "${{ matrix.health-cmd }}"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          tools: composer:v2
+          coverage: none
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install Node Dependencies
+        run: npm ci
+
+      - name: Install Dependencies
+        run: composer install --no-interaction --prefer-dist --optimize-autoloader
+
+      - name: Build Assets
+        run: npm run build
+
+      - name: Copy Environment File
+        run: cp .env.example .env
+
+      - name: Generate Application Key
+        run: php artisan key:generate
+
+      - name: Tests
+        run: ./vendor/bin/pest
+        env:
+          DB_CONNECTION: ${{ matrix.connection }}
+          DB_HOST: 127.0.0.1
+          DB_PORT: ${{ matrix.port }}
+          DB_DATABASE: pricore
+          DB_USERNAME: pricore
+          DB_PASSWORD: password

@@ -206,7 +206,7 @@ it('reports the version, install method and features from the configuration', fu
 
     expect($report['pricore_version'])->toBe('1.14.2')
         ->and($report['install_method'])->toBe('docker')
-        ->and($report['database'])->toBe('sqlite')
+        ->and($report['database'])->toBe(DB::connection()->getDriverName())
         ->and($report['features']['dist'])->toBeFalse()
         ->and($report['features']['mail'])->toBeTrue()
         ->and($report['features']['github_oauth'])->toBeTrue()
