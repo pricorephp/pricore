@@ -89,6 +89,7 @@ export function listenForOrganizationUpdates(
                     activityType === 'repository.removed'
                 ) {
                     repositories();
+                    if (page === 'dashboard') schedule('stats');
                 }
                 if (
                     page === 'mirrors' &&

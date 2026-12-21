@@ -30,6 +30,7 @@ test('merges dashboard updates and waits for pending reloads', (t) => {
         'repositories',
         'repositoryCounts',
         'activityLogs',
+        'stats',
         'securityStats',
     ]);
 
@@ -81,4 +82,21 @@ test('clears the scan indicator and reloads only security results', (t) => {
     flush();
     assert.equal(onScanComplete.mock.calls.length, 1);
     assert.deepEqual(visits[0].only, ['stats', 'packages', 'lastSyncedAt']);
+});
+
+test('updates dashboard totals on removal but skips them during sync', (t) => {
+    const { emit, visits, flush } = subscribe(t, { page: 'dashboard' });
+    emit('.repository.sync.status-updated');
+    flush();
+    assert.deepEqual(visits[0].only, ['repositories', 'repositoryCounts']);
+    visits[0].finish();
+
+    emit('.activity.recorded', { activityType: 'repository.removed' });
+    flush();
+    assert.deepEqual(visits[1].only, [
+        'activityLogs',
+        'repositories',
+        'repositoryCounts',
+        'stats',
+    ]);
 });
