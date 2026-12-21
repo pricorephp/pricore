@@ -5,7 +5,6 @@ import { EmptyState } from '@/components/empty-state';
 import GitProviderIcon, {
     getProviderColor,
 } from '@/components/git-provider-icon';
-import { VersionDownloadChart } from '@/components/stats/version-download-chart';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -26,6 +25,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Separator } from '@/components/ui/separator';
+import { Skeleton } from '@/components/ui/skeleton';
 import {
     Tooltip,
     TooltipContent,
@@ -36,7 +36,7 @@ import { useDebounce } from '@/hooks/use-debounce';
 import AppLayout from '@/layouts/app-layout';
 import { createOrganizationBreadcrumb } from '@/lib/breadcrumbs';
 import { cn, formatBytes } from '@/lib/utils';
-import { Head, Link, router, usePage } from '@inertiajs/react';
+import { Head, Link, router, usePage, WhenVisible } from '@inertiajs/react';
 import {
     BookOpen,
     Boxes,
@@ -67,7 +67,13 @@ import {
     X,
 } from 'lucide-react';
 import { DateTime } from 'luxon';
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+
+const VersionDownloadChart = lazy(() =>
+    import('@/components/stats/version-download-chart').then((module) => ({
+        default: module.VersionDownloadChart,
+    })),
+);
 
 type PackageTab = 'overview' | 'stats' | 'versions';
 
@@ -106,6 +112,7 @@ interface PackageShowProps {
     organization: OrganizationData;
     package: PackageData;
     downloadStats: PackageDownloadStatsData;
+    versionDailyDownloads?: App.Domains.Package.Contracts.Data.VersionDailyDownloadData[];
     versions: {
         data: PackageVersionData[];
         links: Array<{
@@ -543,9 +550,8 @@ function DownloadMetric({
 
 function StatsTabContent({
     downloadStats,
-}: {
-    downloadStats: PackageDownloadStatsData;
-}) {
+    versionDailyDownloads,
+}: Pick<PackageShowProps, 'downloadStats' | 'versionDailyDownloads'>) {
     const currentPeriod = downloadStats.currentPeriodDownloads;
     const previousPeriod = downloadStats.previousPeriodDownloads;
 
@@ -603,11 +609,18 @@ function StatsTabContent({
                 </DownloadMetric>
             </div>
 
-            <VersionDownloadChart
-                title="Downloads (Last 30 Days)"
-                versionData={downloadStats.versionDailyDownloads}
-                fallbackData={downloadStats.dailyDownloads}
-            />
+            <WhenVisible
+                data="versionDailyDownloads"
+                fallback={<Skeleton className="h-80 w-full" />}
+            >
+                <Suspense fallback={<Skeleton className="h-80 w-full" />}>
+                    <VersionDownloadChart
+                        title="Downloads (Last 30 Days)"
+                        versionData={versionDailyDownloads ?? []}
+                        fallbackData={downloadStats.dailyDownloads}
+                    />
+                </Suspense>
+            </WhenVisible>
         </div>
     );
 }
@@ -959,6 +972,7 @@ export default function PackageShow({
     organization,
     package: pkg,
     downloadStats,
+    versionDailyDownloads,
     versions,
     filters,
     canManageVersions,
@@ -985,7 +999,11 @@ export default function PackageShow({
 
     const debouncedQuery = useDebounce(queryFilter, 300);
 
-    const isInitialMount = useRef(true);
+    const requestedFilters = useRef({
+        query: queryFilter,
+        type: typeFilter,
+        page,
+    });
 
     useEffect(() => {
         if (typeof window === 'undefined') {
@@ -1009,11 +1027,21 @@ export default function PackageShow({
     }, [activeTab]);
 
     useEffect(() => {
-        if (isInitialMount.current) {
-            isInitialMount.current = false;
-
+        // Resetting the page while typing must wait for the new query too.
+        const previous = requestedFilters.current;
+        if (
+            queryFilter !== debouncedQuery ||
+            (previous.query === debouncedQuery &&
+                previous.type === typeFilter &&
+                previous.page === page)
+        ) {
             return;
         }
+        requestedFilters.current = {
+            query: debouncedQuery,
+            type: typeFilter,
+            page,
+        };
 
         const params: Record<string, string> = {};
         if (debouncedQuery) {
@@ -1033,6 +1061,7 @@ export default function PackageShow({
             `/organizations/${organization.slug}/packages/${pkg.uuid}`,
             params,
             {
+                only: ['versions', 'filters', 'activeVersion'],
                 preserveScroll: true,
                 preserveState: true,
                 replace: true,
@@ -1043,7 +1072,14 @@ export default function PackageShow({
         // the params above so the URL stays in sync when a filter changes
         // while the user is on a non-default tab.
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [debouncedQuery, typeFilter, page, organization.slug, pkg.uuid]);
+    }, [
+        queryFilter,
+        debouncedQuery,
+        typeFilter,
+        page,
+        organization.slug,
+        pkg.uuid,
+    ]);
 
     const hasActiveFilters = queryFilter !== '' || typeFilter !== 'all';
 
@@ -1072,7 +1108,11 @@ export default function PackageShow({
                 ),
                 version: versionUuid,
             },
-            { preserveScroll: true, preserveState: true },
+            {
+                only: ['activeVersion'],
+                preserveScroll: true,
+                preserveState: true,
+            },
         );
     };
 
@@ -1084,7 +1124,12 @@ export default function PackageShow({
         router.get(
             `/organizations/${organization.slug}/packages/${pkg.uuid}`,
             query,
-            { preserveScroll: true, preserveState: true, replace: true },
+            {
+                only: ['activeVersion'],
+                preserveScroll: true,
+                preserveState: true,
+                replace: true,
+            },
         );
     };
 
@@ -1287,7 +1332,10 @@ export default function PackageShow({
                         )}
 
                         {activeTab === 'stats' && (
-                            <StatsTabContent downloadStats={downloadStats} />
+                            <StatsTabContent
+                                downloadStats={downloadStats}
+                                versionDailyDownloads={versionDailyDownloads}
+                            />
                         )}
 
                         {activeTab === 'versions' && (

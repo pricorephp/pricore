@@ -128,6 +128,7 @@ export default function Packages({
         }
 
         router.get(index.url(organization.slug), params, {
+            only: ['packages', 'filters'],
             preserveState: true,
             preserveScroll: true,
             replace: true,
@@ -585,6 +586,7 @@ function PageLink({
     return (
         <Link
             href={url}
+            only={['packages', 'filters']}
             aria-label={label}
             aria-current={active ? 'page' : undefined}
             preserveState

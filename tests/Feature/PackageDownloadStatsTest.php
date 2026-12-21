@@ -1,10 +1,12 @@
 <?php
 
 use App\Domains\Organization\Contracts\Enums\OrganizationRole;
+use App\Http\Middleware\HandleInertiaRequests;
 use App\Models\Organization;
 use App\Models\Package;
 use App\Models\PackageDownload;
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 uses()->group('packages', 'downloads');
@@ -32,8 +34,22 @@ describe('package download stats', function () {
             ->has('downloadStats')
             ->has('downloadStats.totalDownloads')
             ->has('downloadStats.dailyDownloads')
-            ->has('downloadStats.versionDailyDownloads')
+            ->missing('versionDailyDownloads')
         );
+    });
+
+    it('skips download and view queries when reloading versions', function () {
+        DB::enableQueryLog();
+        $this->actingAs($this->user)->withHeaders([
+            'X-Inertia' => 'true',
+            'X-Inertia-Version' => app(HandleInertiaRequests::class)->version(request()) ?? '',
+            'X-Inertia-Partial-Component' => 'organizations/packages/show',
+            'X-Inertia-Partial-Data' => 'versions,filters',
+        ])->get("/organizations/{$this->organization->slug}/packages/{$this->package->uuid}")
+            ->assertOk()->assertJsonMissingPath('props.downloadStats')->assertJsonStructure(['props' => ['versions', 'filters']]);
+
+        $sql = implode(' ', array_column(DB::getQueryLog(), 'query'));
+        expect($sql)->not->toContain('package_downloads')->not->toContain('package_views');
     });
 
     it('counts total downloads correctly', function () {
@@ -68,9 +84,14 @@ describe('package download stats', function () {
             ->get("/organizations/{$this->organization->slug}/packages/{$this->package->uuid}");
 
         $response->assertInertia(fn ($page) => $page
-            ->has('downloadStats.versionDailyDownloads', 2)
-            ->where('downloadStats.versionDailyDownloads.0.version', '1.0.0')
-            ->where('downloadStats.versionDailyDownloads.1.version', '2.0.0')
+            ->missing('versionDailyDownloads')
+            ->reloadOnly('versionDailyDownloads', fn ($reload) => $reload
+                ->missing('versions')
+                ->missing('downloadStats')
+                ->has('versionDailyDownloads', 2)
+                ->where('versionDailyDownloads.0.version', '1.0.0')
+                ->where('versionDailyDownloads.1.version', '2.0.0')
+            )
         );
     });
 
@@ -90,7 +111,7 @@ describe('package download stats', function () {
         $response->assertInertia(fn ($page) => $page
             ->where('downloadStats.totalDownloads', 0)
             ->has('downloadStats.dailyDownloads', 30)
-            ->has('downloadStats.versionDailyDownloads', 0)
+            ->reloadOnly('versionDailyDownloads', fn ($reload) => $reload->has('versionDailyDownloads', 0))
         );
     });
 

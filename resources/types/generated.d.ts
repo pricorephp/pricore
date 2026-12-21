@@ -252,7 +252,6 @@ totalDownloads: number,
 currentPeriodDownloads: number,
 previousPeriodDownloads: number,
 dailyDownloads: App.Domains.Organization.Contracts.Data.DailyDownloadData[],
-versionDailyDownloads: App.Domains.Package.Contracts.Data.VersionDailyDownloadData[],
 };
 export type PackageFacetsData = {
 total: number,
