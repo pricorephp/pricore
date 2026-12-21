@@ -12,7 +12,6 @@ class PackageDownloadStatsData extends Data
 {
     /**
      * @param  array<int, DailyDownloadData>  $dailyDownloads
-     * @param  array<int, VersionDailyDownloadData>  $versionDailyDownloads
      */
     public function __construct(
         public int $totalDownloads,
@@ -20,7 +19,5 @@ class PackageDownloadStatsData extends Data
         public int $previousPeriodDownloads,
         #[TypeScriptType('array<'.DailyDownloadData::class.'>')]
         public array $dailyDownloads,
-        #[TypeScriptType('array<'.VersionDailyDownloadData::class.'>')]
-        public array $versionDailyDownloads,
     ) {}
 }

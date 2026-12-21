@@ -9,6 +9,7 @@ use App\Domains\Activity\Contracts\Enums\SecurityEventType;
 use App\Domains\Organization\Contracts\Data\OrganizationData;
 use App\Domains\Package\Actions\BuildPackageDownloadStatsAction;
 use App\Domains\Package\Actions\BuildPackageFacetsAction;
+use App\Domains\Package\Actions\BuildVersionDownloadStatsAction;
 use App\Domains\Package\Actions\FilterPackagesAction;
 use App\Domains\Package\Actions\RecordPackageViewTask;
 use App\Domains\Package\Contracts\Data\PackageData;
@@ -32,6 +33,7 @@ class PackageController extends Controller
 
     public function __construct(
         protected BuildPackageDownloadStatsAction $downloadStats,
+        protected BuildVersionDownloadStatsAction $versionDownloadStats,
         protected RecordPackageViewTask $recordPackageView,
         protected RecordActivityTask $recordActivityTask,
         protected FilterPackagesAction $filterPackagesAction,
@@ -59,7 +61,7 @@ class PackageController extends Controller
             'organization' => OrganizationData::fromModel($organization),
             'packages' => $packages,
             'filters' => $packageFiltersData,
-            'facets' => $this->buildPackageFacetsAction->handle($organization, $request->user()),
+            'facets' => fn () => $this->buildPackageFacetsAction->handle($organization, $request->user()),
             'canUploadPackages' => request()->user()?->can('managePackages', $organization) ?? false,
             'maxUploadSize' => config('pricore.uploads.max_size'),
         ]);
@@ -108,80 +110,80 @@ class PackageController extends Controller
 
         abort_unless($this->packageAccessResolver->canAccess($request->user(), $package), 404);
 
-        if ($request->user() && ! $request->hasAny(['query', 'type', 'page', 'version'])) {
+        if ($request->user() && ! $request->hasHeader('X-Inertia-Partial-Data') && ! $request->hasAny(['query', 'type', 'page', 'version'])) {
             $this->recordPackageView->handle($request->user(), $package);
         }
 
-        $package->load('organization', 'repository', 'mirror');
+        $package->setRelation('organization', $organization);
 
         $query = $request->query('query', '');
         $type = $request->query('type', '');
 
-        $versionsQuery = $package->versions()
-            ->with('advisoryMatches.advisory')
-            ->when($query, fn ($q) => $q->where(function ($q) use ($query) {
-                $q->whereLike('version', "%{$query}%")
-                    ->orWhereLike('source_reference', "%{$query}%");
-            }))
-            ->when($type === 'stable', fn ($q) => $q->stable())
-            ->when($type === 'dev', fn ($q) => $q->dev())
-            ->orderBySemanticVersion('desc');
-
-        $versions = $versionsQuery
-            ->paginate(15)
-            ->withQueryString()
-            ->through(fn ($version) => PackageVersionData::fromModel(
-                $version,
-                $package->repository?->provider,
-                $package->repository?->repo_identifier
-            ));
-
-        $versionUuid = $request->query('version');
-        $activeVersion = null;
-
-        if ($versionUuid) {
-            $versionModel = $package->versions()
+        $versions = function () use ($package, $query, $type) {
+            $versionsQuery = $package->versions()
                 ->with('advisoryMatches.advisory')
-                ->where('uuid', $versionUuid)
-                ->first();
+                ->when($query, fn ($q) => $q->where(function ($q) use ($query) {
+                    $q->whereLike('version', "%{$query}%")
+                        ->orWhereLike('source_reference', "%{$query}%");
+                }))
+                ->when($type === 'stable', fn ($q) => $q->stable())
+                ->when($type === 'dev', fn ($q) => $q->dev())
+                ->orderBySemanticVersion('desc');
 
-            if ($versionModel) {
-                $activeVersion = PackageVersionDetailData::fromModel(
-                    $versionModel,
+            return $versionsQuery
+                ->paginate(15)
+                ->withQueryString()
+                ->through(fn ($version) => PackageVersionData::fromModel(
+                    $version,
                     $package->repository?->provider,
-                    $package->repository?->repo_identifier,
-                    $package->repository?->custom_base_url,
-                );
+                    $package->repository?->repo_identifier
+                ));
+        };
+
+        $activeVersion = function () use ($request, $package) {
+            $versionUuid = $request->query('version');
+            if (! is_string($versionUuid) || $versionUuid === '') {
+                return null;
             }
-        }
 
-        $primaryVersionModel = $package->versions()->stable()->orderBySemanticVersion('desc')->first()
-            ?? $package->versions()->orderBySemanticVersion('desc')->first();
+            $version = $package->versions()->with('advisoryMatches.advisory')->find($versionUuid);
 
-        $primaryVersion = $primaryVersionModel
-            ? PackageVersionDetailData::fromModel(
-                $primaryVersionModel,
-                $package->repository?->provider,
-                $package->repository?->repo_identifier,
-                $package->repository?->custom_base_url,
-            )
-            : null;
+            return $version ? $this->versionDetail($package, $version) : null;
+        };
+
+        $primaryVersion = function () use ($package) {
+            $version = $package->versions()->stable()->orderBySemanticVersion('desc')->first()
+                ?? $package->versions()->orderBySemanticVersion('desc')->first();
+
+            return $version ? $this->versionDetail($package, $version) : null;
+        };
 
         return Inertia::render('organizations/packages/show', [
             'organization' => OrganizationData::fromModel($organization),
-            'package' => PackageData::fromModel($package),
+            'package' => fn () => PackageData::fromModel($package),
             'versions' => $versions,
             'filters' => [
                 'query' => $query,
                 'type' => $type,
             ],
-            'downloadStats' => $this->downloadStats->handle($package),
-            'canManageVersions' => request()->user()?->can('deleteRepository', $organization) ?? false,
-            'canDeletePackage' => request()->user()?->can('deleteRepository', $organization) ?? false,
-            'canUploadVersions' => $package->is_artifact && (request()->user()?->can('managePackages', $organization) ?? false),
+            'downloadStats' => fn () => $this->downloadStats->handle($package),
+            'versionDailyDownloads' => Inertia::optional(fn () => $this->versionDownloadStats->handle($package)),
+            'canManageVersions' => fn () => request()->user()?->can('deleteRepository', $organization) ?? false,
+            'canDeletePackage' => fn () => request()->user()?->can('deleteRepository', $organization) ?? false,
+            'canUploadVersions' => fn () => $package->is_artifact && (request()->user()?->can('managePackages', $organization) ?? false),
             'maxUploadSize' => config('pricore.uploads.max_size'),
             'activeVersion' => $activeVersion,
             'primaryVersion' => $primaryVersion,
         ]);
+    }
+
+    private function versionDetail(Package $package, PackageVersion $version): PackageVersionDetailData
+    {
+        return PackageVersionDetailData::fromModel(
+            $version,
+            $package->repository?->provider,
+            $package->repository?->repo_identifier,
+            $package->repository?->custom_base_url,
+        );
     }
 }
