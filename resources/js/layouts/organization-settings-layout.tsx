@@ -172,7 +172,7 @@ function SettingsContent({ children }: PropsWithChildren) {
                 <aside
                     className={cn(
                         'w-full shrink-0',
-                        hasBadges ? 'lg:w-56' : 'lg:w-48',
+                        hasBadges ? 'lg:w-60' : 'lg:w-48',
                     )}
                 >
                     <nav className="flex flex-col space-y-6">
@@ -203,11 +203,13 @@ function SettingsContent({ children }: PropsWithChildren) {
                                             >
                                                 <Link href={item.href}>
                                                     <item.icon className="h-4 w-4" />
-                                                    {item.title}
+                                                    <span className="min-w-0 truncate">
+                                                        {item.title}
+                                                    </span>
                                                     {item.badge && (
                                                         <Badge
                                                             variant="outline"
-                                                            className="ml-auto text-[10px]"
+                                                            className="ml-auto shrink-0 text-[10px]"
                                                         >
                                                             {item.badge}
                                                         </Badge>
