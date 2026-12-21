@@ -15,6 +15,8 @@ use Illuminate\Support\Collection;
 
 class BuildRepositoryHealthAction
 {
+    public const int REPOSITORY_LIMIT = 6;
+
     public const int RECENT_SYNCS_LIMIT = 10;
 
     public function __construct(
@@ -27,10 +29,16 @@ class BuildRepositoryHealthAction
     public function handle(Organization $organization, User|AccessToken|null $actor): Collection
     {
         $repositories = $organization->repositories()
+            ->select(['uuid', 'name', 'provider', 'repo_identifier', 'sync_status', 'last_synced_at'])
             ->withCount(['packages' => $this->buildVisiblePackagesConstraintAction->handle($actor, $organization)])
+            ->orderByRaw('CASE sync_status WHEN ? THEN 0 WHEN ? THEN 2 ELSE 1 END', [
+                RepositorySyncStatus::Failed->value, RepositorySyncStatus::Ok->value,
+            ])
             ->orderByRaw('last_synced_at IS NULL')
             ->orderByDesc('last_synced_at')
             ->orderBy('name')
+            ->orderBy('uuid')
+            ->limit(static::REPOSITORY_LIMIT)
             ->get();
 
         $recentSyncs = $this->recentSyncsByRepository($repositories->pluck('uuid')->all());
@@ -46,13 +54,7 @@ class BuildRepositoryHealthAction
                 lastSyncedAt: $repository->last_synced_at,
                 packagesCount: $repository->packages_count ?? 0,
                 recentSyncs: $recentSyncs->get($repository->uuid, collect())->values()->all(),
-            ))
-            ->sortBy(fn (RepositoryHealthData $repository) => match ($repository->syncStatus) {
-                RepositorySyncStatus::Failed => 0,
-                RepositorySyncStatus::Pending, null => 1,
-                RepositorySyncStatus::Ok => 2,
-            })
-            ->values();
+            ));
     }
 
     /**

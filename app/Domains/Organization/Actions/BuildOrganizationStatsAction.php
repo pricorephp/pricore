@@ -15,13 +15,13 @@ class BuildOrganizationStatsAction
         protected PackageAccessResolverInterface $packageAccessResolver,
     ) {}
 
-    public function handle(Organization $organization, User|AccessToken|null $actor): OrganizationStatsData
+    public function handle(Organization $organization, User|AccessToken|null $actor, int $repositoriesCount): OrganizationStatsData
     {
         $downloads = $this->downloadStats->handle($organization, $actor);
 
         return new OrganizationStatsData(
             packagesCount: $this->packageAccessResolver->visiblePackagesQuery($actor, $organization)->count(),
-            repositoriesCount: $organization->repositories()->count(),
+            repositoriesCount: $repositoriesCount,
             tokensCount: $organization->accessTokens()->count(),
             membersCount: $organization->members()->count(),
             totalDownloads: $downloads['totalDownloads'],

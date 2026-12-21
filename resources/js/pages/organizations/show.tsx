@@ -43,6 +43,7 @@ interface OrganizationShowProps {
     configuredProviders?: string[];
     gitCredentials?: App.Domains.Organization.Contracts.Data.GitCredentialData[];
     repositories: RepositoryHealthData[];
+    repositoryCounts: Record<'success' | 'danger' | 'pending', number>;
     securityStats?: SecurityStatsData;
     activityLogs?: ActivityLogData[];
     frequentPackages?: FrequentPackageData[];
@@ -55,6 +56,7 @@ export default function OrganizationShow({
     configuredProviders = [],
     gitCredentials = [],
     repositories,
+    repositoryCounts,
     securityStats,
     activityLogs,
     frequentPackages,
@@ -93,7 +95,11 @@ export default function OrganizationShow({
                             <span>&middot;</span>
                             <SummaryLink
                                 href={`/organizations/${organization.slug}/repositories`}
-                                count={stats.repositoriesCount}
+                                count={
+                                    repositoryCounts.success +
+                                    repositoryCounts.danger +
+                                    repositoryCounts.pending
+                                }
                                 noun="repository"
                                 plural="repositories"
                             />
@@ -106,7 +112,7 @@ export default function OrganizationShow({
                         </p>
                     </div>
                     {repositories.length > 0 && (
-                        <HealthSummary repositories={repositories} />
+                        <HealthSummary counts={repositoryCounts} />
                     )}
                 </header>
 
@@ -126,15 +132,13 @@ export default function OrganizationShow({
                             linkLabel="All repositories"
                         />
                         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                            {repositories
-                                .slice(0, REPOSITORY_TILE_LIMIT)
-                                .map((repository) => (
-                                    <RepositoryTile
-                                        key={repository.uuid}
-                                        organizationSlug={organization.slug}
-                                        repository={repository}
-                                    />
-                                ))}
+                            {repositories.map((repository) => (
+                                <RepositoryTile
+                                    key={repository.uuid}
+                                    organizationSlug={organization.slug}
+                                    repository={repository}
+                                />
+                            ))}
                         </div>
                     </section>
                 )}
@@ -198,8 +202,6 @@ export default function OrganizationShow({
     );
 }
 
-const REPOSITORY_TILE_LIMIT = 6;
-
 function SummaryLink({
     href,
     count,
@@ -250,18 +252,10 @@ function SectionHeader({
 }
 
 function HealthSummary({
-    repositories,
+    counts,
 }: {
-    repositories: RepositoryHealthData[];
+    counts: OrganizationShowProps['repositoryCounts'];
 }) {
-    const counts = {
-        success: repositories.filter((r) => r.syncStatus === 'ok').length,
-        danger: repositories.filter((r) => r.syncStatus === 'failed').length,
-        pending: repositories.filter(
-            (r) => r.syncStatus === 'pending' || r.syncStatus === null,
-        ).length,
-    };
-
     const items = [
         { tone: 'success' as const, count: counts.success, label: 'healthy' },
         { tone: 'danger' as const, count: counts.danger, label: 'failing' },
