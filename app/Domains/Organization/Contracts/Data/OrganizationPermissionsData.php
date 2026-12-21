@@ -20,12 +20,14 @@ class OrganizationPermissionsData extends Data
 
     public static function fromUserAndOrganization(User $user, Organization $organization): self
     {
+        $context = [$organization, $organization->pivot];
+
         return new self(
-            canViewSettings: $user->can('viewSettings', $organization),
-            canManageMembers: $user->can('manageMembers', $organization),
+            canViewSettings: $user->can('viewSettings', $context),
+            canManageMembers: $user->can('manageMembers', $context),
             canDeleteOrganization: $user->can('delete', $organization),
             canUpdateSlug: $user->can('updateSlug', $organization),
-            canManageRepository: $user->can('deleteRepository', $organization),
+            canManageRepository: $user->can('deleteRepository', $context),
         );
     }
 }
