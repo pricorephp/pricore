@@ -97,3 +97,18 @@ it('returns null when the version has no source reference', function () {
     expect(($this->record)($packageVersion, 'some/path.zip', 'sha'))->toBeNull()
         ->and(DistArchive::query()->count())->toBe(0);
 });
+
+it('deletes only the old file when a renamed package records a new path for the same commit', function () {
+    $version = PackageVersion::factory()->forPackage($this->package)->create();
+    $disk = Storage::disk('local');
+    $disk->put('old.zip', 'before');
+    $disk->put('new.zip', 'after');
+
+    ($this->record)($version, 'old.zip', 'sha-one');
+    ($this->record)($version, 'new.zip', 'sha-two');
+    ($this->record)($version, 'new.zip', 'sha-two');
+
+    $disk->assertMissing('old.zip');
+    $disk->assertExists('new.zip');
+    expect(DistArchive::query()->sole()->path)->toBe('new.zip');
+});

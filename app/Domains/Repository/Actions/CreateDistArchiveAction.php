@@ -10,6 +10,10 @@ use Illuminate\Support\Str;
 
 class CreateDistArchiveAction
 {
+    public function __construct(
+        protected CopyMatchingDistArchiveAction $copyMatchingDistArchiveAction = new CopyMatchingDistArchiveAction,
+    ) {}
+
     public function handle(
         GitProviderInterface $provider,
         PackageVersion $version,
@@ -22,11 +26,13 @@ class CreateDistArchiveAction
         $tempPath = sys_get_temp_dir().'/pricore-dist-'.Str::random(16).'.zip';
 
         try {
-            if (! $provider->downloadArchive($version->source_reference, $tempPath, $version->source_path)) {
+            $shasum = $this->copyMatchingDistArchiveAction->handle($version, $organizationSlug, $tempPath);
+
+            if ($shasum === null && ! $provider->downloadArchive($version->source_reference, $tempPath, $version->source_path)) {
                 return null;
             }
 
-            $shasum = hash_file('sha1', $tempPath);
+            $shasum ??= hash_file('sha1', $tempPath);
             $size = filesize($tempPath);
 
             if ($shasum === false || $size === false) {
