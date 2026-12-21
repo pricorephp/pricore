@@ -2,6 +2,7 @@
 
 use App\Domains\Token\Services\AccessTokenResolver;
 use App\Models\Organization;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 
@@ -29,3 +30,15 @@ it('prints a Composer command with the token as password', function (string $app
     'without port' => ['https://pricore.example.com', 'pricore.example.com'],
     'with port' => ['http://localhost:8134', 'localhost:8134'],
 ]);
+
+it('prints the Composer command for a user-scoped token', function () {
+    config(['app.url' => 'https://pricore.example.com']);
+    $user = User::factory()->create();
+
+    $this->artisan('token:create', ['--user' => $user->uuid, '--name' => 'Laptop', '--expires' => 'never'])
+        ->expectsQuestion('Token type', 'user')
+        ->expectsOutputToContain('composer config --global --auth http-basic.pricore.example.com token ')
+        ->assertSuccessful();
+
+    expect($user->accessTokens()->count())->toBe(1);
+});

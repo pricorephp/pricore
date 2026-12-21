@@ -8,6 +8,7 @@ use App\Domains\Token\Contracts\Enums\TokenScope;
 use App\Domains\Token\Services\TokenScopeRegistry;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\JsonSchema\Types\Type;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
@@ -49,7 +50,7 @@ class CreateAccessTokenTool extends Tool
             actor: $this->user($request),
         );
 
-        $domain = parse_url(url('/'), PHP_URL_HOST);
+        $domain = Str::of(url('/'))->after('://')->before('/');
 
         return Response::structured([
             'name' => $tokenCreatedData->name,
