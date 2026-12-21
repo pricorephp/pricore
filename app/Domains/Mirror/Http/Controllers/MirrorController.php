@@ -70,7 +70,9 @@ class MirrorController
 
         $packages = $this->packageAccessResolver->visiblePackagesQuery($request->user(), $organization)
             ->where('packages.mirror_uuid', $mirror->uuid)
+            ->with(['repository', 'mirror'])
             ->withCount('versions')
+            ->withLatestStableVersion()
             ->latest('updated_at')
             ->limit(static::PACKAGE_PREVIEW_LIMIT)
             ->get()

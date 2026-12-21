@@ -102,6 +102,32 @@ class Package extends Model
     }
 
     /**
+     * @param  Builder<Package>  $query
+     * @return Builder<Package>
+     */
+    public function scopeWithLatestStableVersion(Builder $query): Builder
+    {
+        return $query->addSelect([
+            'latest_stable_version' => PackageVersion::query()
+                ->select('version')
+                ->whereColumn('package_uuid', 'packages.uuid')
+                ->stable()
+                ->orderBySemanticVersion()
+                ->limit(1),
+        ]);
+    }
+
+    public function latestStableVersionName(): ?string
+    {
+        // A projected null means the package has no stable release.
+        if (array_key_exists('latest_stable_version', $this->getAttributes())) {
+            return $this->getAttribute('latest_stable_version');
+        }
+
+        return $this->versions()->stable()->orderBySemanticVersion()->value('version');
+    }
+
+    /**
      * Every archive built for this package, across all its versions. Denormalized
      * onto the package so files can be purged in bulk before a cascade delete.
      *

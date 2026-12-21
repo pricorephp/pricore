@@ -31,6 +31,7 @@ class PackageController extends ApiController
         $packages = $this->packageAccessResolver->visiblePackagesQuery($this->accessToken($request), $organization)
             ->with(['repository', 'mirror'])
             ->withCount('versions')
+            ->withLatestStableVersion()
             ->orderBy('name')
             ->paginate($this->perPage($request))
             ->through(fn ($package) => PackageData::fromModel($package));

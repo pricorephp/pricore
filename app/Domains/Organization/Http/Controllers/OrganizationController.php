@@ -92,6 +92,7 @@ class OrganizationController extends Controller
                 ->orderByRaw('packages.mirror_uuid is not null')
                 ->orderBy('packages.name')
                 ->select('packages.*', DB::raw('COALESCE(package_views.view_count, 0) as user_view_count'))
+                ->withLatestStableVersion()
                 ->limit(10)
                 ->get()
                 ->map(fn ($p) => FrequentPackageData::fromModel($p))
