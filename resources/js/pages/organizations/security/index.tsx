@@ -1,4 +1,6 @@
 import ScanSecurityController from '@/actions/App/Domains/Security/Http/Controllers/ScanSecurityController';
+import SecurityDismissalController from '@/actions/App/Domains/Security/Http/Controllers/SecurityDismissalController';
+import DismissAdvisoriesDialog from '@/components/dismiss-advisories-dialog';
 import HeadingSmall from '@/components/heading-small';
 import { StatCard } from '@/components/stats/stat-card';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -17,7 +19,6 @@ import AppLayout from '@/layouts/app-layout';
 import { createOrganizationBreadcrumb } from '@/lib/breadcrumbs';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import {
-    ChevronRight,
     Copy,
     LoaderCircle,
     RefreshCw,
@@ -36,6 +37,10 @@ type PackageSecuritySummaryData =
 type SecurityStatsData = App.Domains.Security.Contracts.Data.SecurityStatsData;
 type MalwarePackageData =
     App.Domains.Security.Contracts.Data.MalwarePackageData;
+type SecurityRemedyData =
+    App.Domains.Security.Contracts.Data.SecurityRemedyData;
+type SecurityDismissalData =
+    App.Domains.Security.Contracts.Data.SecurityDismissalData;
 type AdvisorySyncStatusData =
     App.Domains.Security.Contracts.Data.AdvisorySyncStatusData;
 
@@ -46,11 +51,14 @@ interface SecurityIndexProps {
     filters: {
         severity: string;
         source: '' | 'own' | 'mirror';
-        show: '' | 'all';
+        show: '' | 'all' | 'dismissed';
     };
     hasMirrors: boolean;
     advisorySyncStatus: AdvisorySyncStatusData;
     malwarePackages: MalwarePackageData[];
+    dismissals: SecurityDismissalData[];
+    dismissalReasons: Record<string, string>;
+    canDismiss: boolean;
 }
 
 function SeverityDot({
@@ -216,53 +224,146 @@ function MalwareSection({
     );
 }
 
-function remedyText(
-    remedy: PackageSecuritySummaryData['remedies'][number],
-    isMirrored: boolean,
-): string {
-    const { dependencyName, fixedIn } = remedy;
-
-    if (!dependencyName) {
-        return fixedIn
-            ? `The package itself is vulnerable. Fixed in ${fixedIn}.`
-            : 'The package itself is vulnerable, and no fixed version is known.';
-    }
-
-    if (!fixedIn) {
-        return `Replace ${dependencyName}: no fixed version is known.`;
-    }
-
-    // Only the maintainers of a mirrored package can change what it requires.
-    return isMirrored
-        ? `Requires a vulnerable version of ${dependencyName}, fixed in ${fixedIn}. Check for a newer release or an alternative.`
-        : `Raise ${dependencyName} to a fixed version, such as ${fixedIn}.`;
-}
-
 const MAX_REMEDIES = 5;
 
-function Remedies({ pkg }: { pkg: PackageSecuritySummaryData }) {
+function Remedies({
+    pkg,
+    onDismiss,
+}: {
+    pkg: PackageSecuritySummaryData;
+    onDismiss: ((remedy: SecurityRemedyData) => void) | null;
+}) {
+    const [expanded, setExpanded] = useState(false);
+
     if (pkg.remedies.length === 0) return null;
 
-    const hidden = pkg.remedies.length - MAX_REMEDIES;
+    const hidden = expanded ? 0 : pkg.remedies.length - MAX_REMEDIES;
 
     return (
         <ul className="mt-2 space-y-1 text-sm">
-            {pkg.remedies.slice(0, MAX_REMEDIES).map((remedy) => (
-                <li key={`${remedy.dependencyName}|${remedy.fixedIn}`}>
-                    {remedyText(remedy, pkg.mirrorName !== null)}{' '}
-                    <span className="text-muted-foreground">
-                        {remedy.advisoryCount}{' '}
-                        {remedy.advisoryCount === 1 ? 'advisory' : 'advisories'}{' '}
-                        in {remedy.versions.slice(0, 3).join(', ')}
-                        {remedy.versions.length > 3 &&
-                            ` and ${remedy.versions.length - 3} more`}
-                    </span>
-                </li>
-            ))}
+            {pkg.remedies
+                .slice(0, expanded ? undefined : MAX_REMEDIES)
+                .map((remedy) => (
+                    <li
+                        key={`${remedy.dependencyName}|${remedy.fixedIn}`}
+                        className="flex items-start justify-between gap-4"
+                    >
+                        <span>
+                            {remedy.summary}{' '}
+                            <span className="text-muted-foreground">
+                                {remedy.advisories.length}{' '}
+                                {remedy.advisories.length === 1
+                                    ? 'advisory'
+                                    : 'advisories'}{' '}
+                                in {remedy.versions.slice(0, 3).join(', ')}
+                                {remedy.versions.length > 3 &&
+                                    ` and ${remedy.versions.length - 3} more`}
+                            </span>
+                        </span>
+                        {onDismiss && (
+                            <button
+                                type="button"
+                                onClick={() => onDismiss(remedy)}
+                                className="shrink-0 text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+                            >
+                                Dismiss
+                            </button>
+                        )}
+                    </li>
+                ))}
             {hidden > 0 && (
-                <li className="text-muted-foreground">and {hidden} more</li>
+                <li>
+                    <button
+                        type="button"
+                        onClick={() => setExpanded(true)}
+                        className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+                    >
+                        Show {hidden} more
+                    </button>
+                </li>
             )}
         </ul>
+    );
+}
+
+function DismissalList({
+    organization,
+    dismissals,
+    canDismiss,
+}: {
+    organization: OrganizationData;
+    dismissals: SecurityDismissalData[];
+    canDismiss: boolean;
+}) {
+    if (dismissals.length === 0) {
+        return (
+            <Card>
+                <CardContent className="py-12 text-center">
+                    <Shield className="mx-auto mb-3 h-10 w-10 text-muted-foreground/50" />
+                    <p className="text-lg font-medium">Nothing dismissed</p>
+                </CardContent>
+            </Card>
+        );
+    }
+
+    return (
+        <CardList>
+            {dismissals.map((dismissal, index) => (
+                <div
+                    key={dismissal.uuids[0]}
+                    className={`flex items-start justify-between gap-4 px-5 py-4 ${index < dismissals.length - 1 ? 'border-b' : ''}`}
+                >
+                    <div className="min-w-0 space-y-1 text-sm">
+                        <Link
+                            href={`/organizations/${organization.slug}/packages/${dismissal.packageUuid}`}
+                            className="text-base font-medium hover:underline"
+                        >
+                            {dismissal.packageName}
+                        </Link>
+                        <p>
+                            {dismissal.advisoryTitles.length === 1
+                                ? dismissal.advisoryTitles[0]
+                                : `${dismissal.advisoryTitles.length} advisories`}
+                            {dismissal.dependencyName &&
+                                ` for ${dismissal.dependencyName}`}
+                        </p>
+                        <p className="text-muted-foreground">
+                            {dismissal.reasonLabel}
+                            {dismissal.note && `: ${dismissal.note}`}
+                        </p>
+                        <p className="text-muted-foreground">
+                            Dismissed by{' '}
+                            {dismissal.dismissedBy ?? 'a removed user'}{' '}
+                            {DateTime.fromISO(
+                                dismissal.dismissedAt,
+                            ).toRelative()}
+                            {dismissal.expiresAt
+                                ? `, until ${DateTime.fromISO(dismissal.expiresAt).toLocaleString(DateTime.DATE_MED)}`
+                                : ', until restored'}
+                        </p>
+                    </div>
+                    {canDismiss && (
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() =>
+                                router.delete(
+                                    SecurityDismissalController.destroy.url(
+                                        organization.slug,
+                                    ),
+                                    {
+                                        data: { dismissals: dismissal.uuids },
+                                        preserveScroll: true,
+                                    },
+                                )
+                            }
+                        >
+                            Restore
+                        </Button>
+                    )}
+                </div>
+            ))}
+        </CardList>
     );
 }
 
@@ -274,6 +375,9 @@ export default function SecurityIndex({
     hasMirrors,
     advisorySyncStatus,
     malwarePackages,
+    dismissals,
+    dismissalReasons,
+    canDismiss,
 }: SecurityIndexProps) {
     const { auth } = usePage<{
         auth: { organizations: OrganizationData[] };
@@ -294,6 +398,10 @@ export default function SecurityIndex({
         organization.securityAuditsEnabled,
     );
 
+    const [dismissing, setDismissing] = useState<{
+        packageUuid: string;
+        remedy: SecurityRemedyData;
+    } | null>(null);
     const [scanning, setScanning] = useState(false);
     const onScanComplete = useCallback(() => setScanning(false), []);
     const subscribed = useOrganizationChannel(organization.uuid, {
@@ -436,9 +544,11 @@ export default function SecurityIndex({
                         <HeadingSmall
                             title="Affected Packages"
                             description={
-                                filters.show
-                                    ? 'Every advisory for the latest or dev version, including those that updating dependencies avoids'
-                                    : 'The latest or dev version is vulnerable, or allows no fixed version of a dependency'
+                                filters.show === 'dismissed'
+                                    ? 'Advisories an admin decided need no action. Those that expire return to the list'
+                                    : filters.show
+                                      ? 'Every advisory for the latest or dev version, including those that updating dependencies avoids'
+                                      : 'The latest or dev version is vulnerable, or allows no fixed version of a dependency'
                             }
                         />
                         <div className="flex flex-wrap items-center gap-2">
@@ -446,7 +556,11 @@ export default function SecurityIndex({
                                 value={filters.show || 'affected'}
                                 onValueChange={(value) =>
                                     applyFilters({
-                                        show: value === 'all' ? 'all' : '',
+                                        show:
+                                            value === 'affected'
+                                                ? ''
+                                                : (value as
+                                                      'all' | 'dismissed'),
                                     })
                                 }
                             >
@@ -459,6 +573,9 @@ export default function SecurityIndex({
                                     </SelectItem>
                                     <SelectItem value="all">
                                         All advisories
+                                    </SelectItem>
+                                    <SelectItem value="dismissed">
+                                        Dismissed
                                     </SelectItem>
                                 </SelectContent>
                             </Select>
@@ -522,7 +639,13 @@ export default function SecurityIndex({
                         </div>
                     </div>
 
-                    {packages.length === 0 ? (
+                    {filters.show === 'dismissed' ? (
+                        <DismissalList
+                            organization={organization}
+                            dismissals={dismissals}
+                            canDismiss={canDismiss}
+                        />
+                    ) : packages.length === 0 ? (
                         <Card>
                             <CardContent className="py-12 text-center">
                                 <Shield className="mx-auto mb-3 h-10 w-10 text-muted-foreground/50" />
@@ -559,16 +682,18 @@ export default function SecurityIndex({
                     ) : (
                         <CardList>
                             {packages.map((pkg, index) => (
-                                <Link
+                                <div
                                     key={pkg.packageUuid}
-                                    href={`/organizations/${organization.slug}/packages/${pkg.packageUuid}`}
-                                    className={`flex items-center gap-4 px-5 py-4 transition-colors hover:bg-muted/50 ${index < packages.length - 1 ? 'border-b' : ''}`}
+                                    className={`px-5 py-4 ${index < packages.length - 1 ? 'border-b' : ''}`}
                                 >
                                     <div className="min-w-0 flex-1">
                                         <div className="flex items-center gap-2">
-                                            <span className="truncate font-medium">
+                                            <Link
+                                                href={`/organizations/${organization.slug}/packages/${pkg.packageUuid}`}
+                                                className="truncate font-medium hover:underline"
+                                            >
                                                 {pkg.packageName}
-                                            </span>
+                                            </Link>
                                             {pkg.mirrorName && (
                                                 <Badge variant="outline">
                                                     <Copy />
@@ -604,15 +729,36 @@ export default function SecurityIndex({
                                                 </span>
                                             )}
                                         </div>
-                                        <Remedies pkg={pkg} />
+                                        <Remedies
+                                            pkg={pkg}
+                                            onDismiss={
+                                                canDismiss
+                                                    ? (remedy) =>
+                                                          setDismissing({
+                                                              packageUuid:
+                                                                  pkg.packageUuid,
+                                                              remedy,
+                                                          })
+                                                    : null
+                                            }
+                                        />
                                     </div>
-                                    <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
-                                </Link>
+                                </div>
                             ))}
                         </CardList>
                     )}
                 </div>
             </div>
+
+            {dismissing && (
+                <DismissAdvisoriesDialog
+                    organizationSlug={organization.slug}
+                    packageUuid={dismissing.packageUuid}
+                    remedy={dismissing.remedy}
+                    reasons={dismissalReasons}
+                    onClose={() => setDismissing(null)}
+                />
+            )}
         </AppLayout>
     );
 }

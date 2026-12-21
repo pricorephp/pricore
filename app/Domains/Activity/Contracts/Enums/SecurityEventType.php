@@ -12,6 +12,8 @@ enum SecurityEventType: string
     case PackageVersionUploaded = 'package_version.uploaded';
     case PackageVersionDeleted = 'package_version.deleted';
     case PackageDeleted = 'package.deleted';
+    case VulnerabilitiesDismissed = 'vulnerabilities.dismissed';
+    case VulnerabilitiesRestored = 'vulnerabilities.restored';
 
     public function label(): string
     {
@@ -24,6 +26,8 @@ enum SecurityEventType: string
             self::PackageVersionUploaded => 'Package version uploaded',
             self::PackageVersionDeleted => 'Package version deleted',
             self::PackageDeleted => 'Package deleted',
+            self::VulnerabilitiesDismissed => 'Vulnerabilities dismissed',
+            self::VulnerabilitiesRestored => 'Dismissed vulnerabilities restored',
         };
     }
 

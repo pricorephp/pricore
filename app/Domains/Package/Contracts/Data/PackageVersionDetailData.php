@@ -74,7 +74,7 @@ class PackageVersionDetailData extends Data
         $advisoryMatchesData = null;
         if ($version->relationLoaded('advisoryMatches') && $version->advisoryMatches->isNotEmpty()) {
             $advisoryMatchesData = $version->advisoryMatches
-                ->sortByDesc(fn ($match) => [$match->exposure->isAffected(), $match->advisory->severity->weight()])
+                ->sortByDesc(fn ($match) => [$match->needsAction(), $match->advisory->severity->weight()])
                 ->values()
                 ->map(fn ($match) => SecurityAdvisoryMatchData::fromModel($match))
                 ->all();

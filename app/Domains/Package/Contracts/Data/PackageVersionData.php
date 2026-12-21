@@ -52,16 +52,17 @@ class PackageVersionData extends Data
             );
         }
 
-        $vulnerabilityCount = $version->relationLoaded('advisoryMatches')
-            ? $version->advisoryMatches->count()
-            : 0;
+        $matches = $version->relationLoaded('advisoryMatches')
+            ? $version->advisoryMatches->reject(fn (SecurityAdvisoryMatch $match): bool => (bool) $match->is_dismissed)
+            : collect();
+        $vulnerabilityCount = $matches->count();
 
         $highestSeverity = null;
         $affectedCount = 0;
         $highestAffectedSeverity = null;
         if ($vulnerabilityCount > 0) {
-            $highestSeverity = static::highestSeverity($version->advisoryMatches);
-            $affectedMatches = $version->advisoryMatches->filter(fn (SecurityAdvisoryMatch $match) => $match->exposure->isAffected());
+            $highestSeverity = static::highestSeverity($matches);
+            $affectedMatches = $matches->filter(fn (SecurityAdvisoryMatch $match): bool => $match->needsAction());
             $affectedCount = $affectedMatches->count();
             $highestAffectedSeverity = static::highestSeverity($affectedMatches);
         }

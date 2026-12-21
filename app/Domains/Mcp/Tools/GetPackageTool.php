@@ -102,6 +102,7 @@ class GetPackageTool extends Tool
             'require_dev' => $composerJson['require-dev'] ?? [],
             'autoload' => $composerJson['autoload'] ?? null,
             'advisories' => $version->advisoryMatches()
+                ->withDismissed()
                 ->with('advisory')
                 ->get()
                 ->map(fn (SecurityAdvisoryMatch $match): array => [
@@ -113,6 +114,7 @@ class GetPackageTool extends Tool
                     'affected_versions' => $match->advisory->affected_versions,
                     'exposure' => $match->exposure->value,
                     'fixed_in' => $match->fixed_in,
+                    'dismissed' => (bool) $match->is_dismissed,
                     'link' => $match->advisory->link,
                 ])
                 ->all(),

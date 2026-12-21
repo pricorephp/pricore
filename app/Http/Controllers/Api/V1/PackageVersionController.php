@@ -9,6 +9,7 @@ use App\Domains\Package\Contracts\Interfaces\PackageAccessResolverInterface;
 use App\Models\Organization;
 use App\Models\Package;
 use App\Models\PackageVersion;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Spatie\LaravelData\PaginatedDataCollection;
@@ -33,7 +34,7 @@ class PackageVersionController extends ApiController
         $repoIdentifier = $package->repository?->repo_identifier;
 
         $versions = $package->versions()
-            ->with('advisoryMatches.advisory')
+            ->with(['advisoryMatches' => fn (HasMany $matches) => $matches->withDismissed()->with('advisory')])
             ->orderBySemanticVersion('desc')
             ->paginate($this->perPage($request))
             ->through(fn ($version) => PackageVersionData::fromModel($version, $provider, $repoIdentifier));

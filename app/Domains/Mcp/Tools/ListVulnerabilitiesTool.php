@@ -8,6 +8,7 @@ use App\Domains\Security\Actions\CollectRelevantVersionUuidsAction;
 use App\Domains\Security\Contracts\Enums\AdvisoryExposure;
 use App\Domains\Security\Contracts\Enums\AdvisorySeverity;
 use App\Models\SecurityAdvisoryMatch;
+use App\Models\SecurityDismissal;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\JsonSchema\Types\Type;
@@ -21,7 +22,7 @@ use Laravel\Mcp\Server\Tool;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('list-vulnerabilities')]
-#[Description('List the security advisories affecting an organization\'s packages, either directly or through their dependencies. Only the latest stable version of each package and the dev branches of packages that are not mirrored are checked, like the Security page. Exposure tells what a result means: "affected" needs action, as the version itself is vulnerable or allows no fixed version of a dependency; "avoidable" also allows versions past the affected ones, so updating the dependency is usually enough; "development" concerns a require-dev dependency.')]
+#[Description('List the security advisories affecting an organization\'s packages, either directly or through their dependencies. Only the latest stable version of each package and the dev branches of packages that are not mirrored are checked, like the Security page, and advisories that an admin dismissed are left out. Exposure tells what a result means: "affected" needs action, as the version itself is vulnerable or allows no fixed version of a dependency; "avoidable" also allows versions past the affected ones, so updating the dependency is usually enough; "development" concerns a require-dev dependency.')]
 #[IsReadOnly]
 class ListVulnerabilitiesTool extends Tool
 {
@@ -54,6 +55,7 @@ class ListVulnerabilitiesTool extends Tool
             ->select('security_advisory_matches.*')
             ->joinSub($relevantVersionUuids, 'relevant_versions', 'relevant_versions.uuid', '=', 'security_advisory_matches.package_version_uuid')
             ->join('security_advisories', 'security_advisories.uuid', '=', 'security_advisory_matches.security_advisory_uuid')
+            ->whereNotExists(SecurityDismissal::forOuterMatch())
             ->with(['advisory', 'packageVersion.package'])
             ->when($validated['package'] ?? null, fn (Builder $query, string $package) => $query
                 ->whereHas('packageVersion.package', fn (Builder $query) => $query->where('name', $package)))

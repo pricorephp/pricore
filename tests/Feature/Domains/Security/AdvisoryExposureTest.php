@@ -125,13 +125,11 @@ it('counts a problem that branches share once and tells how to resolve it', func
         ->where('stats.affectedPackages', 1)
         ->where('packages.0.totalCount', 2)
         ->has('packages.0.remedies', 1)
-        ->where('packages.0.remedies.0', [
-            'dependencyName' => 'lib/old',
-            'fixedIn' => '2.0.0',
-            'advisoryCount' => 2,
-            'highestSeverity' => 'critical',
-            'versions' => ['1.0.0', 'dev-main'],
-        ])
+        ->where('packages.0.remedies.0.summary', 'Raise lib/old to a fixed version, such as 2.0.0.')
+        ->where('packages.0.remedies.0.highestSeverity', 'critical')
+        ->where('packages.0.remedies.0.versions', ['1.0.0', 'dev-main'])
+        ->has('packages.0.remedies.0.advisories', 2)
+        ->where('packages.0.remedies.0.advisories.0.severity', 'critical')
     );
 });
 

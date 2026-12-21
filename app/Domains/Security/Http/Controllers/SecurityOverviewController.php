@@ -8,12 +8,16 @@ use App\Domains\Security\Actions\BuildFindingsQueryAction;
 use App\Domains\Security\Actions\BuildSecurityStatsAction;
 use App\Domains\Security\Actions\CollectRelevantVersionUuidsAction;
 use App\Domains\Security\Actions\ListMalwarePackagesAction;
+use App\Domains\Security\Actions\ListSecurityDismissalsAction;
 use App\Domains\Security\Actions\ListSecurityRemediesAction;
 use App\Domains\Security\Contracts\Data\AdvisorySyncStatusData;
 use App\Domains\Security\Contracts\Data\PackageSecuritySummaryData;
 use App\Domains\Security\Contracts\Enums\AdvisorySeverity;
+use App\Domains\Security\Contracts\Enums\DismissalReason;
 use App\Http\Controllers\Controller;
 use App\Models\Organization;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -29,6 +33,7 @@ class SecurityOverviewController extends Controller
         protected BuildSecurityStatsAction $buildSecurityStatsAction,
         protected BuildFindingsQueryAction $buildFindingsQueryAction,
         protected ListSecurityRemediesAction $listSecurityRemediesAction,
+        protected ListSecurityDismissalsAction $listSecurityDismissalsAction,
         protected ListMalwarePackagesAction $listMalwarePackagesAction,
         protected PackageAccessResolverInterface $packageAccessResolver,
     ) {}
@@ -38,7 +43,7 @@ class SecurityOverviewController extends Controller
         $this->authorize('view', $organization);
 
         $severity = $request->enum('severity', AdvisorySeverity::class);
-        $showAll = $request->query('show') === 'all';
+        $show = in_array($request->query('show'), ['all', 'dismissed'], true) ? $request->query('show') : '';
         $sourceFilter = in_array($request->query('source'), ['own', 'mirror'], true) ? $request->query('source') : '';
 
         $relevantVersionUuids = $this->collectRelevantVersionUuidsAction->handle(
@@ -49,15 +54,23 @@ class SecurityOverviewController extends Controller
 
         $stats = fn () => $this->buildSecurityStatsAction->handle($organization, $relevantVersionUuids);
 
-        $packageSummaries = function () use ($organization, $relevantVersionUuids, $severity, $sourceFilter, $showAll) {
-            $remedies = $this->listSecurityRemediesAction->handle($organization, $relevantVersionUuids, $severity);
+        $packageSummaries = function () use ($organization, $relevantVersionUuids, $severity, $sourceFilter, $show) {
+            if ($show === 'dismissed') {
+                return [];
+            }
+
+            $remedies = $this->listSecurityRemediesAction->handle(
+                $organization,
+                $relevantVersionUuids,
+                $severity ? fn (QueryBuilder $query) => $query->where('security_advisories.severity', $severity->value) : null,
+            );
 
             return DB::query()
                 ->fromSub($this->buildFindingsQueryAction->handle($organization, $relevantVersionUuids), 'findings')
                 ->join('packages', 'findings.package_uuid', '=', 'packages.uuid')
                 ->leftJoin('mirrors', 'packages.mirror_uuid', '=', 'mirrors.uuid')
                 ->when($severity?->value, fn ($q, string $severity) => $q->where('findings.severity', $severity))
-                ->when(! $showAll, fn ($q) => $q->where('findings.is_affected', 1))
+                ->when($show !== 'all', fn ($q) => $q->where('findings.is_affected', 1))
                 ->when($sourceFilter === 'own', fn ($q) => $q->whereNull('packages.mirror_uuid'))
                 ->when($sourceFilter === 'mirror', fn ($q) => $q->whereNotNull('packages.mirror_uuid'))
                 ->select([
@@ -101,9 +114,17 @@ class SecurityOverviewController extends Controller
             ),
             'filters' => [
                 'severity' => $severity->value ?? '',
-                'show' => $showAll ? 'all' : '',
+                'show' => $show,
                 'source' => $sourceFilter,
             ],
+            'dismissals' => fn () => $this->listSecurityDismissalsAction->handle(
+                $this->packageAccessResolver->visiblePackagesQuery($request->user(), $organization)
+                    ->when($sourceFilter === 'own', fn (Builder $query) => $query->whereNull('packages.mirror_uuid'))
+                    ->when($sourceFilter === 'mirror', fn (Builder $query) => $query->whereNotNull('packages.mirror_uuid')),
+                $severity,
+            ),
+            'dismissalReasons' => DismissalReason::options(),
+            'canDismiss' => $request->user()?->can('managePackages', $organization) ?? false,
             'hasMirrors' => fn () => $organization->mirrors()->exists(),
             'advisorySyncStatus' => fn () => AdvisorySyncStatusData::current(),
         ]);

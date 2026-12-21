@@ -18,6 +18,7 @@ class SecurityAdvisoryMatchData extends Data
         public ?string $dependencyName,
         public AdvisoryExposure $exposure,
         public ?string $fixedIn,
+        public bool $isDismissed,
     ) {}
 
     public static function fromModel(SecurityAdvisoryMatch $match): self
@@ -29,6 +30,7 @@ class SecurityAdvisoryMatchData extends Data
             dependencyName: $match->dependency_name,
             exposure: $match->exposure,
             fixedIn: $match->fixed_in,
+            isDismissed: (bool) $match->is_dismissed,
         );
     }
 }

@@ -38,7 +38,7 @@ export function AdvisoryMatchCard({
     match: SecurityAdvisoryMatchData;
 }) {
     const { advisory, exposure } = match;
-    const isAffected = exposure === 'affected';
+    const needsAction = exposure === 'affected' && !match.isDismissed;
     const isSevere =
         advisory.severity === 'critical' || advisory.severity === 'high';
 
@@ -60,12 +60,15 @@ export function AdvisoryMatchCard({
                 {explanation(match)}
             </p>
             <div className="flex flex-wrap items-center gap-1.5">
+                {match.isDismissed && (
+                    <Badge variant="outline">Dismissed</Badge>
+                )}
                 {exposure !== 'affected' && (
                     <Badge variant="outline">{exposureLabels[exposure]}</Badge>
                 )}
                 <Badge
                     variant={
-                        isAffected && isSevere ? 'destructive' : 'secondary'
+                        needsAction && isSevere ? 'destructive' : 'secondary'
                     }
                     className="capitalize"
                 >
