@@ -166,3 +166,19 @@ it('requests a full scan only when audits are re-enabled', function () {
     Bus::assertBatchCount(1);
     Bus::assertBatched(fn ($batch) => $batch->jobs->count() === 1 && ! $batch->jobs->first()->pendingOnly);
 });
+
+it('retains mixed-case direct and dependency matches across incremental and full scans', function () {
+    $this->package->update(['name' => 'Vendor/Demo']);
+    $version = PackageVersion::factory()->forPackage($this->package)->create([
+        'normalized_version' => '1.0.0.0',
+        'composer_json' => ['require' => ['Acme/Lib' => '^1.0']],
+    ]);
+    SecurityAdvisory::factory()->forPackage('vendor/demo')->affectedVersions('*')->create();
+    SecurityAdvisory::factory()->forPackage('ACME/lib')->affectedVersions('<1.1')->create();
+
+    expect($this->scan->handle($this->package, true))->toBe([$version->uuid => 2]);
+    $ids = $version->advisoryMatches()->pluck('uuid')->all();
+    expect($this->scan->handle($this->package))->toBe([])
+        ->and($version->advisoryMatches()->pluck('uuid')->all())->toEqualCanonicalizing($ids)
+        ->and($version->advisoryMatches()->whereNotNull('dependency_name')->value('dependency_name'))->toBe('Acme/Lib');
+});

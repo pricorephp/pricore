@@ -77,6 +77,7 @@ class MatchAdvisoriesForPackageAction
      */
     private function matchChunk(string $packageName, Collection $versions): array
     {
+        $packageName = strtolower($packageName);
         $names = [$packageName => true];
         $requirements = [];
         foreach ($versions as $version) {
@@ -84,16 +85,24 @@ class MatchAdvisoriesForPackageAction
             $dependencies = array_merge($json['require'] ?? [], $json['require-dev'] ?? []);
             foreach ($dependencies as $name => $constraint) {
                 if (is_string($name) && str_contains($name, '/')) {
-                    $names[$name] = true;
+                    $names[strtolower($name)] = true;
                     $requirements[$version->uuid][$name] = $constraint;
                 }
             }
         }
 
+        // Use the ordinary index for case-insensitive MySQL collations and
+        // the expression index on SQLite and PostgreSQL.
+        $connection = (new SecurityAdvisory)->getConnection();
+        $column = in_array($connection->getDriverName(), ['mysql', 'mariadb'], true)
+            && str_ends_with((string) $connection->getConfig('collation'), '_ci')
+            ? 'package_name'
+            : DB::raw('LOWER(package_name)');
+
         $advisories = [];
         foreach (array_chunk(array_keys($names), 500) as $chunk) {
-            foreach (SecurityAdvisory::whereIn('package_name', $chunk)->get(['uuid', 'package_name', 'affected_versions']) as $advisory) {
-                $advisories[$advisory->package_name][] = $advisory;
+            foreach (SecurityAdvisory::whereIn($column, $chunk)->get(['uuid', 'package_name', 'affected_versions']) as $advisory) {
+                $advisories[strtolower($advisory->package_name)][] = $advisory;
             }
         }
 
@@ -113,7 +122,7 @@ class MatchAdvisoriesForPackageAction
             }
 
             foreach ($requirements[$version->uuid] ?? [] as $name => $constraint) {
-                foreach ($advisories[$name] ?? [] as $advisory) {
+                foreach ($advisories[strtolower($name)] ?? [] as $advisory) {
                     if (! $constraint || $this->constraintsIntersect($constraint, $advisory->affected_versions)) {
                         $matches[] = [$advisory->uuid, AdvisoryMatchType::Dependency, $name];
                     }
