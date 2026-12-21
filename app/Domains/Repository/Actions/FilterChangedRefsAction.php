@@ -31,7 +31,7 @@ class FilterChangedRefsAction
     public function handle(RefsCollectionData $refs, Repository $repository): RefsCollectionData
     {
         $format = TagFormat::forRepository($repository);
-        $tagNames = collect($refs->tags->toCollection())->pluck('name')->all();
+        $tagNames = collect($refs->tags->toCollection())->pluck('name')->flip()->all();
 
         if ($format !== null) {
             $refs = $this->withoutIgnoredTags($refs, $format);
@@ -113,8 +113,9 @@ class FilterChangedRefsAction
         return PackageVersion::query()
             ->whereIn('package_uuid', $packageUuids)
             ->whereNotNull('source_reference')
+            ->toBase()
             ->get(['version', 'source_reference', 'source_tag', 'dist_failed_at'])
-            ->map(fn (PackageVersion $pv) => new ExistingVersionData(
+            ->map(fn (object $pv) => new ExistingVersionData(
                 version: $pv->version,
                 sourceReference: (string) $pv->source_reference,
                 distFailed: $retryFailedDists && $pv->dist_failed_at !== null,

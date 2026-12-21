@@ -42,22 +42,24 @@ class RemoveStaleVersionsAction
             ->values()
             ->all();
 
+        $sharedSet = $format === null ? [] : array_fill_keys($sharedVersions, true);
         $versionsByPackageKey = $targets->reject(fn (RefTargetData $target) => $target->isShared())
             ->groupBy('packageKey')
-            ->map(fn (Collection $packageTargets) => $packageTargets->pluck('version')->all());
+            ->map(fn (Collection $packageTargets) => $packageTargets->pluck('version')->flip()->all());
 
-        $tagNames = collect($refs->tags->toCollection())->pluck('name')->all();
+        $tagNames = collect($refs->tags->toCollection())->pluck('name')->flip()->all();
 
         // Deleted one model at a time so the deleting hook removes each version's
         // archive files; a bulk delete fires no events and strands them.
         $deleted = 0;
 
         PackageVersion::query()
+            ->select(['uuid', 'package_uuid', 'source_tag', 'source_path', 'version', 'dist_path'])
             ->with('package:uuid,name')
             ->whereIn('package_uuid', $packageUuids)
             ->when($format === null, fn ($query) => $query->whereNotIn('version', $sharedVersions))
-            ->lazyById(100, 'uuid')
-            ->filter(function (PackageVersion $version) use ($format, $sharedVersions, $versionsByPackageKey, $tagNames) {
+            ->lazyById(500, 'uuid')
+            ->filter(function (PackageVersion $version) use ($format, $sharedSet, $versionsByPackageKey, $tagNames) {
                 if ($format === null) {
                     return true;
                 }
@@ -68,8 +70,8 @@ class RemoveStaleVersionsAction
 
                 $packageKey = $format->keyFor($version->source_path, $version->package->name);
 
-                return ! in_array($version->version, $sharedVersions, true)
-                    && ($packageKey === null || ! in_array($version->version, $versionsByPackageKey->get($packageKey, []), true));
+                return ! isset($sharedSet[$version->version])
+                    && ($packageKey === null || ! isset($versionsByPackageKey->get($packageKey, [])[$version->version]));
             })
             ->each(function (PackageVersion $version) use (&$deleted) {
                 $version->delete();

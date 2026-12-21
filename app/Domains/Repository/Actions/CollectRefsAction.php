@@ -20,40 +20,19 @@ class CollectRefsAction
         $tags = $provider->getTags();
         $branches = $provider->getBranches();
 
-        $sortedTags = array_map(
-            fn (array $tag) => [...$tag, 'isTag' => true],
+        $tagRefs = array_map(
+            fn (array $tag) => new RefData($tag['name'], $tag['commit'], isTag: true),
             $this->sortTagsByVersion($tags),
         );
-        $sortedBranches = $this->sortBranchesByPriority($branches);
-
-        // Process tags first (newest first), then branches
-        $all = array_merge($sortedTags, $sortedBranches);
+        $branchRefs = array_map(
+            fn (array $branch) => new RefData($branch['name'], $branch['commit']),
+            $this->sortBranchesByPriority($branches),
+        );
 
         return new RefsCollectionData(
-            tags: new DataCollection(
-                RefData::class,
-                array_map(
-                    /** @param array<string, mixed> $ref */
-                    fn (array $ref) => RefData::from($ref),
-                    $sortedTags
-                )
-            ),
-            branches: new DataCollection(
-                RefData::class,
-                array_map(
-                    /** @param array<string, mixed> $ref */
-                    fn (array $ref) => RefData::from($ref),
-                    $sortedBranches
-                )
-            ),
-            all: new DataCollection(
-                RefData::class,
-                array_map(
-                    /** @param array<string, mixed> $ref */
-                    fn (array $ref) => RefData::from($ref),
-                    $all
-                )
-            ),
+            tags: new DataCollection(RefData::class, $tagRefs),
+            branches: new DataCollection(RefData::class, $branchRefs),
+            all: new DataCollection(RefData::class, array_merge($tagRefs, $branchRefs)),
         );
     }
 
