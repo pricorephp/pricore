@@ -158,6 +158,7 @@ DIST_DISK=s3
 | `DIST_DISK` | `local` or `s3` | `local` |
 | `DIST_SIGNED_URL_EXPIRY` | Lifetime in minutes of the S3 download links Composer is redirected to | `30` |
 | `DIST_KEEP_DETACHED_DAYS` | Days to keep archives of commits a branch has moved past. Unset keeps them forever. | - |
+| `DIST_KEEP_DOWNLOADED_DAYS` | Days retention keeps an archive after its last download (`0` turns it off) | `90` |
 | `ARTIFACT_MAX_SIZE` | Maximum size of an uploaded package archive, in megabytes | `64` |
 | `ARTIFACT_UPLOAD_RATE_LIMIT` | Uploads per minute per token | `30` |
 
