@@ -50,8 +50,9 @@ export function listenForOrganizationUpdates(
     }
 
     const repositories = () => {
-        if (page === 'dashboard') schedule('repositories', 'repositoryCounts');
-        if (page === 'repositories') schedule('repositories');
+        if (page === 'dashboard' || page === 'repositories') {
+            schedule('repositories');
+        }
     };
 
     if (page === 'repository' || page === 'mirror') {
