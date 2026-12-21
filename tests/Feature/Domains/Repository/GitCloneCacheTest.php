@@ -11,6 +11,7 @@ use Illuminate\Process\PendingProcess;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Process;
+use Symfony\Component\Yaml\Yaml;
 
 beforeEach(function () {
     $this->root = sys_get_temp_dir().'/pricore-idle-'.bin2hex(random_bytes(6));
@@ -147,3 +148,13 @@ it('cleans abandoned checkouts after a day', function () {
 
     expect(is_dir($path))->toBeFalse();
 });
+
+it('passes the same retention and budget to every clone consumer', function (string $file) {
+    $compose = Yaml::parseFile(base_path($file));
+    foreach (['app', 'horizon', 'scheduler'] as $service) {
+        expect($compose['services'][$service]['environment'])->toContain(
+            'GIT_CLONE_CACHE_MINUTES=${GIT_CLONE_CACHE_MINUTES:-0}',
+            'GIT_CLONE_CACHE_MAX_MB=${GIT_CLONE_CACHE_MAX_MB:-1024}',
+        );
+    }
+})->with(['docker-compose.yml', 'docker-compose.dev.yml']);

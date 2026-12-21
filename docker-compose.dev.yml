@@ -20,6 +20,8 @@ services:
       - REDIS_HOST=redis
       - REDIS_PORT=6379
       - CACHE_STORE=redis
+      - GIT_CLONE_CACHE_MINUTES=${GIT_CLONE_CACHE_MINUTES:-0}
+      - GIT_CLONE_CACHE_MAX_MB=${GIT_CLONE_CACHE_MAX_MB:-1024}
       - SESSION_DRIVER=redis
       - QUEUE_CONNECTION=redis
       - BROADCAST_CONNECTION=${BROADCAST_CONNECTION:-reverb}
@@ -63,6 +65,8 @@ services:
       - REDIS_HOST=redis
       - REDIS_PORT=6379
       - CACHE_STORE=redis
+      - GIT_CLONE_CACHE_MINUTES=${GIT_CLONE_CACHE_MINUTES:-0}
+      - GIT_CLONE_CACHE_MAX_MB=${GIT_CLONE_CACHE_MAX_MB:-1024}
       - QUEUE_CONNECTION=redis
       - BROADCAST_CONNECTION=${BROADCAST_CONNECTION:-reverb}
       - REVERB_APP_ID=${REVERB_APP_ID:-pricore-local}
@@ -103,6 +107,8 @@ services:
       - REDIS_HOST=redis
       - REDIS_PORT=6379
       - CACHE_STORE=redis
+      - GIT_CLONE_CACHE_MINUTES=${GIT_CLONE_CACHE_MINUTES:-0}
+      - GIT_CLONE_CACHE_MAX_MB=${GIT_CLONE_CACHE_MAX_MB:-1024}
       - QUEUE_CONNECTION=redis
     networks:
       - pricore-network

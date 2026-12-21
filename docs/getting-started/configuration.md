@@ -196,6 +196,8 @@ GIT_CLONE_CACHE_MINUTES=60
 GIT_CLONE_CACHE_MAX_MB=1024
 ```
 
+The supplied Compose files pass both settings to the app, Horizon and the scheduler. After editing `.env`, recreate these services with `docker compose up -d app horizon scheduler`. Use the same values for all three services in custom deployments.
+
 The default retention is zero, which disables reuse. The size limit defaults to 1024 MiB. Active syncs need additional space. Pricore fetches and prunes refs from the checked remote before using a cached clone. It skips caching URLs with HTTP credentials, passwords, query strings or fragments.
 
 The cache contains private repository history. Keep `storage/app/git-clones` private and accessible to the scheduler and all queue workers that handle the same sync. The scheduler removes expired clones hourly. Setting the retention period to zero also clears idle clones on the next hourly run.
