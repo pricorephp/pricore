@@ -28,12 +28,16 @@ abstract class AbstractGitProvider implements GitProviderInterface
      */
     protected array $fullArchives = [];
 
+    /** @var array<string, true> Full downloads that failed during this ref job. */
+    private array $failedArchives = [];
+
     /**
      * @param  array<string, mixed>  $credentials
      */
     public function __construct(
         protected string $repositoryIdentifier,
-        protected array $credentials
+        protected array $credentials,
+        private bool $shareRootArchive = true,
     ) {
         $this->http = $this->configureHttpClient();
     }
@@ -139,7 +143,8 @@ abstract class AbstractGitProvider implements GitProviderInterface
     {
         $path = trim((string) $path, '/');
 
-        if ($path === '') {
+        // A root-only repository never needs a second copy of the full zip.
+        if ($path === '' && ! $this->shareRootArchive) {
             return $this->downloadVerifiedArchive($ref, $outputPath);
         }
 
@@ -147,6 +152,10 @@ abstract class AbstractGitProvider implements GitProviderInterface
 
         if ($fullArchive === null) {
             return false;
+        }
+
+        if ($path === '') {
+            return copy($fullArchive, $outputPath);
         }
 
         return (new ZipSubtreeExtractor)->extract(
@@ -190,6 +199,10 @@ abstract class AbstractGitProvider implements GitProviderInterface
 
     protected function fullArchive(string $ref): ?string
     {
+        if (isset($this->failedArchives[$ref])) {
+            return null;
+        }
+
         $cached = $this->fullArchives[$ref] ?? null;
 
         if ($cached !== null && file_exists($cached)) {
@@ -198,17 +211,24 @@ abstract class AbstractGitProvider implements GitProviderInterface
 
         $tempPath = sys_get_temp_dir().'/pricore-archive-'.Str::random(16).'.zip';
 
-        if (! $this->downloadVerifiedArchive($ref, $tempPath)) {
-            if (file_exists($tempPath)) {
-                unlink($tempPath);
+        try {
+            if (! $this->downloadVerifiedArchive($ref, $tempPath)) {
+                return null;
             }
 
-            return null;
+            $this->fullArchives[$ref] = $tempPath;
+
+            return $tempPath;
+        } finally {
+            // A failed download affects every sibling, a missing subtree only one.
+            if (($this->fullArchives[$ref] ?? null) !== $tempPath) {
+                $this->failedArchives[$ref] = true;
+
+                if (file_exists($tempPath)) {
+                    unlink($tempPath);
+                }
+            }
         }
-
-        $this->fullArchives[$ref] = $tempPath;
-
-        return $tempPath;
     }
 
     public function getRepositoryIdentifier(): string
