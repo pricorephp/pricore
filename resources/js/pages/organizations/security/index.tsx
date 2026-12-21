@@ -1,6 +1,7 @@
 import ScanSecurityController from '@/actions/App/Domains/Security/Http/Controllers/ScanSecurityController';
 import HeadingSmall from '@/components/heading-small';
 import { StatCard } from '@/components/stats/stat-card';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardList } from '@/components/ui/card';
@@ -22,6 +23,7 @@ import {
     RefreshCw,
     Shield,
     ShieldAlert,
+    TriangleAlert,
 } from 'lucide-react';
 import { DateTime } from 'luxon';
 import { useCallback, useState } from 'react';
@@ -31,25 +33,20 @@ type OrganizationData =
 type PackageSecuritySummaryData =
     App.Domains.Security.Contracts.Data.PackageSecuritySummaryData;
 
-interface SecurityStats {
-    affectedPackages: number;
-    totalVulnerabilities: number;
-    criticalCount: number;
-    highCount: number;
-    mediumCount: number;
-    lowCount: number;
-}
+type SecurityStatsData = App.Domains.Security.Contracts.Data.SecurityStatsData;
+type AdvisorySyncStatusData =
+    App.Domains.Security.Contracts.Data.AdvisorySyncStatusData;
 
 interface SecurityIndexProps {
     organization: OrganizationData;
-    stats: SecurityStats;
+    stats: SecurityStatsData;
     packages: PackageSecuritySummaryData[];
     filters: {
         severity: string;
         source: '' | 'own' | 'mirror';
     };
     hasMirrors: boolean;
-    lastSyncedAt: string | null;
+    advisorySyncStatus: AdvisorySyncStatusData;
 }
 
 function SeverityDot({
@@ -84,7 +81,7 @@ function SeverityBadge({
     const variants: Record<
         string,
         {
-            variant: 'destructive' | 'warning' | 'info';
+            variant: 'destructive' | 'warning' | 'info' | 'secondary';
             className?: string;
             label: string;
         }
@@ -98,6 +95,7 @@ function SeverityBadge({
         },
         medium: { variant: 'warning', label: 'Medium' },
         low: { variant: 'info', label: 'Low' },
+        unknown: { variant: 'secondary', label: 'Unknown severity' },
     };
 
     const variant = variants[severity];
@@ -110,13 +108,48 @@ function SeverityBadge({
     );
 }
 
+function syncWarning(
+    status: AdvisorySyncStatusData,
+    auditsEnabled: boolean,
+): { title: string; description: string } | null {
+    if (!auditsEnabled) {
+        return {
+            title: 'Security scanning is turned off',
+            description:
+                'Packages are not checked for new vulnerabilities. An admin can turn scanning on in the organization settings.',
+        };
+    }
+
+    if (!status.lastSyncedAt) {
+        return {
+            title: 'Packages have not been checked yet',
+            description: status.lastSyncFailed
+                ? 'Downloading the security advisories failed. Pricore tries again every 4 hours, and the logs show the cause.'
+                : 'The security advisories have not been downloaded yet. This happens automatically within 4 hours.',
+        };
+    }
+
+    if (status.isStale || status.lastSyncFailed) {
+        return {
+            title: status.isStale
+                ? 'Security advisories are out of date'
+                : 'The last advisory sync failed',
+            description: status.lastSyncFailed
+                ? 'Recent vulnerabilities may be missing. Pricore tries again every 4 hours, and the logs show the cause.'
+                : 'Recent vulnerabilities may be missing. Check that the scheduler and queue workers are running.',
+        };
+    }
+
+    return null;
+}
+
 export default function SecurityIndex({
     organization,
     stats,
     packages,
     filters,
     hasMirrors,
-    lastSyncedAt,
+    advisorySyncStatus,
 }: SecurityIndexProps) {
     const { auth } = usePage<{
         auth: { organizations: OrganizationData[] };
@@ -129,6 +162,13 @@ export default function SecurityIndex({
             href: `/organizations/${organization.slug}/security`,
         },
     ];
+
+    const isUnchecked =
+        !advisorySyncStatus.lastSyncedAt || !organization.securityAuditsEnabled;
+    const warning = syncWarning(
+        advisorySyncStatus,
+        organization.securityAuditsEnabled,
+    );
 
     const [scanning, setScanning] = useState(false);
     const onScanComplete = useCallback(() => setScanning(false), []);
@@ -176,13 +216,13 @@ export default function SecurityIndex({
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title={`Security - ${organization.name}`} />
 
-            <div className="mx-auto w-7xl space-y-6 p-6">
+            <div className="mx-auto w-full max-w-7xl space-y-6 p-6">
                 <div className="flex items-center justify-between">
                     <div className="space-y-1">
                         <h1 className="text-xl font-medium">Security</h1>
                         <p className="text-muted-foreground">
-                            {lastSyncedAt
-                                ? `Advisories last synced ${DateTime.fromISO(lastSyncedAt).toRelative()}`
+                            {advisorySyncStatus.lastSyncedAt
+                                ? `Advisories last synced ${DateTime.fromISO(advisorySyncStatus.lastSyncedAt).toRelative()}`
                                 : 'Advisories have not been synced yet'}
                         </p>
                     </div>
@@ -201,6 +241,16 @@ export default function SecurityIndex({
                     </Button>
                 </div>
 
+                {warning && (
+                    <Alert>
+                        <TriangleAlert className="text-amber-500" />
+                        <AlertTitle>{warning.title}</AlertTitle>
+                        <AlertDescription>
+                            {warning.description}
+                        </AlertDescription>
+                    </Alert>
+                )}
+
                 <div className="grid gap-4 sm:grid-cols-2">
                     <StatCard
                         title="Vulnerabilities"
@@ -213,7 +263,9 @@ export default function SecurityIndex({
                         }
                     />
                     <Card>
-                        <CardContent className="grid h-full grid-cols-4 divide-x py-5">
+                        <CardContent
+                            className={`grid h-full divide-x py-5 ${stats.unknownCount > 0 ? 'grid-cols-5' : 'grid-cols-4'}`}
+                        >
                             <SeverityDot
                                 color="bg-red-500"
                                 label="Critical"
@@ -234,6 +286,13 @@ export default function SecurityIndex({
                                 label="Low"
                                 count={stats.lowCount}
                             />
+                            {stats.unknownCount > 0 && (
+                                <SeverityDot
+                                    color="bg-muted-foreground"
+                                    label="Unknown"
+                                    count={stats.unknownCount}
+                                />
+                            )}
                         </CardContent>
                     </Card>
                 </div>
@@ -301,6 +360,9 @@ export default function SecurityIndex({
                                         Medium
                                     </SelectItem>
                                     <SelectItem value="low">Low</SelectItem>
+                                    <SelectItem value="unknown">
+                                        Unknown
+                                    </SelectItem>
                                 </SelectContent>
                             </Select>
                         </div>
@@ -311,12 +373,16 @@ export default function SecurityIndex({
                             <CardContent className="py-12 text-center">
                                 <Shield className="mx-auto mb-3 h-10 w-10 text-muted-foreground/50" />
                                 <p className="text-lg font-medium">
-                                    No vulnerabilities found
+                                    {isUnchecked
+                                        ? 'Not checked'
+                                        : 'No vulnerabilities found'}
                                 </p>
                                 <p className="mt-1 text-muted-foreground">
                                     {filters.severity || filters.source
                                         ? 'No packages match the selected filters.'
-                                        : 'All packages are clear of known security advisories.'}
+                                        : isUnchecked
+                                          ? 'Results appear here once packages have been checked against security advisories.'
+                                          : 'All packages are clear of known security advisories.'}
                                 </p>
                             </CardContent>
                         </Card>
@@ -369,6 +435,10 @@ export default function SecurityIndex({
                                             <SeverityBadge
                                                 severity="low"
                                                 count={pkg.lowCount}
+                                            />
+                                            <SeverityBadge
+                                                severity="unknown"
+                                                count={pkg.unknownCount}
                                             />
                                         </div>
                                     </div>

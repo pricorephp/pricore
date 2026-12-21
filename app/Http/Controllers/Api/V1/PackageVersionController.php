@@ -31,6 +31,7 @@ class PackageVersionController extends ApiController
         $repoIdentifier = $package->repository?->repo_identifier;
 
         $versions = $package->versions()
+            ->with('advisoryMatches.advisory')
             ->orderBySemanticVersion('desc')
             ->paginate($this->perPage($request))
             ->through(fn ($version) => PackageVersionData::fromModel($version, $provider, $repoIdentifier));

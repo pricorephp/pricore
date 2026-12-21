@@ -28,6 +28,7 @@ class BuildSecurityStatsAction
                 DB::raw("SUM(CASE WHEN security_advisories.severity = 'high' THEN 1 ELSE 0 END) as high_count"),
                 DB::raw("SUM(CASE WHEN security_advisories.severity = 'medium' THEN 1 ELSE 0 END) as medium_count"),
                 DB::raw("SUM(CASE WHEN security_advisories.severity = 'low' THEN 1 ELSE 0 END) as low_count"),
+                DB::raw("SUM(CASE WHEN security_advisories.severity = 'unknown' THEN 1 ELSE 0 END) as unknown_count"),
             ])
             ->first();
 
@@ -38,6 +39,7 @@ class BuildSecurityStatsAction
             highCount: (int) ($stats->high_count ?? 0),
             mediumCount: (int) ($stats->medium_count ?? 0),
             lowCount: (int) ($stats->low_count ?? 0),
+            unknownCount: (int) ($stats->unknown_count ?? 0),
         );
     }
 }

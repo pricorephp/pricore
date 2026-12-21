@@ -25,10 +25,12 @@ Under **Organization Settings** > **Security**, admins and the owner can turn of
 
 ## When scans run
 
-- Pricore fetches new advisories every 4 hours. The first run downloads all of them; later runs only fetch changes.
-- After every advisory update, all packages are scanned again.
+- Pricore fetches new advisories every 4 hours. Most runs only fetch changes. Once a day all advisories are downloaded and compared, so findings for withdrawn advisories disappear.
+- When advisories were added or changed, all packages are scanned again.
 - After a repository or mirror sync, the new and changed versions are scanned.
-- **Scan Now** on the Security page scans the organization immediately.
+- **Scan Now** on the Security page scans the organization immediately, with the advisories already downloaded.
+
+The Security page shows a warning when advisories have never been downloaded, the last download failed, or the last successful one is more than 12 hours old. The cause of a failed download is in the application log.
 
 To fetch advisories by hand:
 
@@ -36,6 +38,8 @@ To fetch advisories by hand:
 php artisan security:sync-advisories         # as a background job
 php artisan security:sync-advisories --sync  # in the foreground
 ```
+
+Both queue the package scans, so a queue worker has to be running.
 
 ## composer audit
 

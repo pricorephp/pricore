@@ -2,6 +2,7 @@
 
 use App\Domains\Security\Contracts\Enums\AdvisoryMatchType;
 use App\Domains\Security\Contracts\Enums\AdvisorySeverity;
+use App\Models\AdvisorySyncMetadata;
 use App\Models\Mirror;
 use App\Models\Organization;
 use App\Models\Package;
@@ -186,3 +187,43 @@ it('counts dependency matches on dev-only packages unless they are mirrored', fu
             ->where('packages.0.mirrorName', null)
             ->reloadOnly(['packages', 'filters'], fn ($reload) => $reload->has('packages', 1)->missing('stats')));
 });
+
+it('counts and filters advisories of unknown severity', function () {
+    $version = PackageVersion::factory()->forPackage(
+        Package::factory()->create(['organization_uuid' => $this->organization->uuid]),
+    )->create();
+
+    SecurityAdvisoryMatch::factory()->create([
+        'security_advisory_uuid' => SecurityAdvisory::factory()->create(['severity' => AdvisorySeverity::Unknown])->uuid,
+        'package_version_uuid' => $version->uuid,
+    ]);
+
+    $this->actingAs($this->user)
+        ->get("/organizations/{$this->organization->slug}/security?severity=unknown")
+        ->assertInertia(fn ($page) => $page
+            ->where('stats.unknownCount', 1)
+            ->where('packages.0.unknownCount', 1)
+        );
+});
+
+it('reports how current the advisories are', function (?array $metadata, bool $synced, bool $isStale, bool $lastSyncFailed) {
+    if ($metadata !== null) {
+        AdvisorySyncMetadata::create(array_map(fn (int $hours) => now()->subHours($hours), $metadata));
+    }
+
+    foreach (['', '/security'] as $path) {
+        $this->actingAs($this->user)
+            ->get("/organizations/{$this->organization->slug}{$path}")
+            ->assertInertia(fn ($page) => $page
+                ->where('advisorySyncStatus.lastSyncedAt', fn (?string $lastSyncedAt) => ($lastSyncedAt !== null) === $synced)
+                ->where('advisorySyncStatus.isStale', $isStale)
+                ->where('advisorySyncStatus.lastSyncFailed', $lastSyncFailed)
+            );
+    }
+})->with([
+    'never synced' => [null, false, false, false],
+    'first sync failed' => [['last_failed_at' => 1], false, false, true],
+    'current' => [['last_synced_at' => 4], true, false, false],
+    'last sync failed' => [['last_synced_at' => 5, 'last_failed_at' => 1], true, false, true],
+    'stale' => [['last_synced_at' => 13], true, true, false],
+]);

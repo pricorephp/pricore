@@ -15,5 +15,6 @@ class SecurityStatsData extends Data
         public int $highCount,
         public int $mediumCount,
         public int $lowCount,
+        public int $unknownCount,
     ) {}
 }

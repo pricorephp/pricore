@@ -2,9 +2,8 @@
 
 namespace App\Domains\Security\Jobs;
 
-use App\Domains\Security\Actions\FetchAdvisoriesAction;
+use App\Domains\Security\Actions\SyncAdvisoriesAction;
 use App\Domains\Security\Exceptions\AdvisorySyncException;
-use App\Models\Package;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -26,29 +25,10 @@ class SyncAdvisoriesJob implements ShouldBeUnique, ShouldQueue
         return 'sync-advisories';
     }
 
-    public function handle(FetchAdvisoriesAction $fetchAdvisoriesAction): void
+    public function handle(SyncAdvisoriesAction $syncAdvisoriesAction): void
     {
         try {
-            $syncResultData = $fetchAdvisoriesAction->handle();
-
-            if (! $syncResultData->hasChanges()) {
-                Log::info('Advisory sync completed with no changes');
-
-                return;
-            }
-
-            Log::info('Advisory sync completed, scanning packages', [
-                'advisories_added' => $syncResultData->advisoriesAdded,
-                'advisories_updated' => $syncResultData->advisoriesUpdated,
-            ]);
-
-            // Scan packages belonging to active organizations with auditing enabled.
-            Package::whereRelation('organization', 'security_audits_enabled', true)
-                ->chunk(100, function ($packages) {
-                    $packages->each(function (Package $package) {
-                        ScanPackageVersionsJob::dispatch($package);
-                    });
-                });
+            $syncAdvisoriesAction->handle();
         } catch (Throwable $e) {
             Log::error('Advisory sync failed', [
                 'error' => $e->getMessage(),
