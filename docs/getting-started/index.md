@@ -37,6 +37,8 @@ composer run dev
 
 `composer setup` installs the PHP and Node dependencies, creates `.env`, generates the application and OAuth keys, runs the migrations and builds the frontend. `composer run dev` starts the web server, Horizon, Reverb and Vite together.
 
+Set `QUEUE_CONNECTION=redis` in `.env` before you start it. Horizon only processes jobs from Redis, so repositories don't sync with the default `database` queue.
+
 ## First steps
 
 1. [Connect a repository](/guide/repositories). Pricore reads `composer.json` from every tag and branch and creates the package.

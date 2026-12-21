@@ -46,6 +46,9 @@ Set at least these in `.env`, and see [Configuration](/getting-started/configura
 APP_ENV=production
 APP_DEBUG=false
 APP_URL=https://pricore.example.com
+
+# Horizon only processes jobs from Redis
+QUEUE_CONNECTION=redis
 ```
 
 Then build the frontend, create the database and add the first account:

@@ -37,6 +37,8 @@ Add Pricore as a remote server in `.cursor/mcp.json` for Cursor, or `.mcp.json` 
 }
 ```
 
+VS Code sessions that still use the deprecated Local harness read `.vscode/mcp.json` instead, with `servers` in place of `mcpServers`.
+
 ### Authorizing
 
 When a client connects for the first time, your browser opens Pricore. Sign in if needed, review the request and choose **Authorize**. The client then receives a token that it refreshes automatically.
