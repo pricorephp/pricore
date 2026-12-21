@@ -23,24 +23,15 @@ class ResolveDistArchiveAction
      */
     public function handle(
         Organization $organization,
-        string $packageName,
+        Package $package,
         string $version,
         string $reference,
     ): ?string {
-        $package = Package::query()
-            ->where('organization_uuid', $organization->uuid)
-            ->where('name', $packageName)
-            ->first();
-
-        if (! $package) {
-            return null;
-        }
-
         $packageVersions = PackageVersion::query()
             ->where('package_uuid', $package->uuid)
             ->matchingVersion($version)
             ->with(['archives' => fn (Relation $query) => $query->where('source_reference', $reference)])
-            ->get();
+            ->get(['uuid', 'version']);
 
         if ($packageVersions->isEmpty()) {
             return null;
@@ -74,7 +65,7 @@ class ResolveDistArchiveAction
             try {
                 $legacyPath = DistArchiveData::pathFor(
                     organizationSlug: $organization->slug,
-                    packageName: $packageName,
+                    packageName: $package->name,
                     version: $candidate->version,
                     reference: $reference,
                 );

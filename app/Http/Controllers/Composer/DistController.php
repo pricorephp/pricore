@@ -31,18 +31,18 @@ class DistController extends Controller
     ): Response {
         $accessToken = $request->attributes->get('accessToken');
 
-        $isVisible = $packageAccessResolver
+        $visiblePackage = $packageAccessResolver
             ->visiblePackagesQuery($accessToken instanceof AccessToken ? $accessToken : null, $organization)
             ->where('name', "{$vendor}/{$package}")
-            ->exists();
+            ->first();
 
-        if (! $isVisible) {
+        if (! $visiblePackage) {
             return $this->notFound();
         }
 
         $distPath = $resolveDistArchiveAction->handle(
             organization: $organization,
-            packageName: "{$vendor}/{$package}",
+            package: $visiblePackage,
             version: $version,
             reference: $reference,
         );
@@ -51,7 +51,7 @@ class DistController extends Controller
             try {
                 $distPath = $fetchMirrorDistOnDemandAction->handle(
                     organization: $organization,
-                    packageName: "{$vendor}/{$package}",
+                    package: $visiblePackage,
                     version: $version,
                     reference: $reference,
                 );

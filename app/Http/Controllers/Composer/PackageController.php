@@ -21,23 +21,11 @@ class PackageController extends Controller
     ): JsonResponse {
         $accessToken = $request->attributes->get('accessToken');
 
-        $visiblePackagesQuery = $packageAccessResolver->visiblePackagesQuery(
-            $accessToken instanceof AccessToken ? $accessToken : null,
-            $organization,
-        );
-
         $baseUrl = url("/{$organization->slug}/p2");
         $notifyBatchUrl = url("/{$organization->slug}/notify-batch");
 
-        $availablePackages = $visiblePackagesQuery
-            ->pluck('name')
-            ->sort()
-            ->values()
-            ->all();
-
         $rootMetadata = [
             'metadata-url' => "{$baseUrl}/%package%.json",
-            'available-packages' => $availablePackages,
             'notify-batch' => $notifyBatchUrl,
             'security-advisories' => [
                 'api-url' => route('composer.security-advisories', ['organization' => $organization->slug]),
@@ -45,14 +33,14 @@ class PackageController extends Controller
             ],
         ];
 
-        $onDemandMirrorExists = $organization->mirrors()
-            ->where('sync_mode', MirrorSyncMode::OnDemand)
-            ->exists();
-
-        // Composer only asks for listed packages, so with an on-demand mirror
-        // the list is left out and every dependency is requested here.
-        if ($onDemandMirrorExists && MirrorSyncMode::onDemandEnabled()) {
-            unset($rootMetadata['available-packages']);
+        // With on-demand imports Composer must be able to ask for unlisted packages.
+        if (! MirrorSyncMode::onDemandEnabled() || ! $organization->mirrors()->where('sync_mode', MirrorSyncMode::OnDemand)->exists()) {
+            $rootMetadata['available-packages'] = $packageAccessResolver
+                ->visiblePackagesQuery($accessToken instanceof AccessToken ? $accessToken : null, $organization)
+                ->pluck('name')
+                ->sort()
+                ->values()
+                ->all();
         }
 
         $response = response()->json($rootMetadata);
