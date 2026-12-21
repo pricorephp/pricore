@@ -9,6 +9,7 @@ use App\Domains\Repository\Contracts\Interfaces\GitProviderInterface;
 use App\Models\Organization;
 use App\Models\PackageVersion;
 use App\Models\Repository;
+use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Support\Facades\Storage;
 
 beforeEach(function () {
@@ -132,4 +133,22 @@ it('skips an unchanged commit that already has a dist archive', function () {
 
     expect(($this->syncBranch)($commit, archiveSucceeds: false)->skipped)->toBe(1)
         ->and(PackageVersion::query()->sole()->dist_shasum)->toBe(sha1("zip-for-{$commit}"));
+});
+
+it('retries a rejected write without publishing a missing archive', function () {
+    $commit = str_repeat('a', 40);
+    $disk = Storage::disk('local');
+    $failed = Mockery::mock(Filesystem::class);
+    $failed->shouldReceive('put')->once()->andReturnFalse();
+    Storage::set('local', $failed);
+
+    ($this->syncBranch)($commit);
+    $version = PackageVersion::query()->sole();
+    expect($version->dist_path)->toBeNull()
+        ->and($version->dist_failed_at)->not->toBeNull()
+        ->and($version->archives()->exists())->toBeFalse();
+
+    Storage::set('local', $disk);
+    ($this->syncBranch)($commit);
+    $disk->assertExists($version->refresh()->dist_path);
 });

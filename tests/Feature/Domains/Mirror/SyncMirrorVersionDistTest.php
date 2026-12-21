@@ -6,6 +6,7 @@ use App\Models\DistArchive;
 use App\Models\Mirror;
 use App\Models\Organization;
 use App\Models\PackageVersion;
+use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
@@ -94,4 +95,19 @@ it('does not re-download when the upstream reference is unchanged', function () 
 
     expect(DistArchive::query()->count())->toBe(1)
         ->and(PackageVersion::query()->sole()->dist_shasum)->toBe(sha1('zip-one'));
+});
+
+it('does not register a mirrored archive when the disk rejects the write', function () {
+    $disk = Storage::disk('local');
+    $failed = Mockery::mock(Filesystem::class);
+    $failed->shouldReceive('put')->once()->andReturnFalse();
+    Storage::set('local', $failed);
+
+    SyncMirrorVersionJob::dispatchSync($this->mirror, 'vendor/pkg', 'dev-main');
+    expect(PackageVersion::query()->sole()->dist_path)->toBeNull()
+        ->and(DistArchive::query()->exists())->toBeFalse();
+
+    Storage::set('local', $disk);
+    SyncMirrorVersionJob::dispatchSync($this->mirror, 'vendor/pkg', 'dev-main');
+    $disk->assertExists(PackageVersion::query()->sole()->dist_path);
 });

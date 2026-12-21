@@ -91,7 +91,9 @@ class DownloadMirrorDistAction
             }
 
             try {
-                $disk->put($storagePath, $stream);
+                if (! $disk->put($storagePath, $stream)) {
+                    throw new MirrorDistDownloadException("Could not store the dist archive for {$package->name} {$packageVersion->version}");
+                }
             } finally {
                 fclose($stream);
             }

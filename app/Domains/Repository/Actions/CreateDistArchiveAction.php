@@ -48,7 +48,9 @@ class CreateDistArchiveAction
             }
 
             try {
-                $disk->put($storagePath, $stream);
+                if (! $disk->put($storagePath, $stream)) {
+                    return null;
+                }
             } finally {
                 fclose($stream);
             }
