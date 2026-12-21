@@ -39,7 +39,7 @@ class CompleteSyncBatchJob implements ShouldQueue
         $cleanupGitCloneAction->handle($this->clonePath);
         $this->updateRepositoryStatus($repository, $batch);
         $this->recordActivity($repository, $syncLog, $recordActivityTask);
-        $this->scanForVulnerabilities($repository, $syncLog);
+        ScanPackageVersionsJob::dispatchPending($repository);
         $this->startRequestedSync($repository);
     }
 
@@ -179,18 +179,5 @@ class CompleteSyncBatchJob implements ShouldQueue
                 'sync_log_uuid' => $syncLog->uuid,
             ],
         );
-    }
-
-    protected function scanForVulnerabilities(Repository $repository, RepositorySyncLog $syncLog): void
-    {
-        $hasChanges = $syncLog->versions_added > 0 || $syncLog->versions_updated > 0;
-
-        if (! $hasChanges) {
-            return;
-        }
-
-        $repository->packages->each(function ($package) {
-            ScanPackageVersionsJob::dispatch($package);
-        });
     }
 }

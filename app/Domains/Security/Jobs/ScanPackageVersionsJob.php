@@ -6,9 +6,12 @@ use App\Domains\Activity\Actions\RecordActivityTask;
 use App\Domains\Activity\Contracts\Enums\ActivityType;
 use App\Domains\Security\Actions\CollectRelevantPackageVersionUuidsAction;
 use App\Domains\Security\Actions\MatchAdvisoriesForPackageAction;
+use App\Models\Mirror;
 use App\Models\Package;
+use App\Models\Repository;
 use Illuminate\Bus\Batchable;
 use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Log;
 
@@ -20,12 +23,35 @@ class ScanPackageVersionsJob implements ShouldQueue
 
     public int $tries = 1;
 
+    // Already queued jobs predate the incremental flag and must scan every version.
+    public bool $pendingOnly = false;
+
     public function __construct(
         public Package $package,
-    ) {}
+        bool $pendingOnly = false,
+    ) {
+        $this->pendingOnly = $pendingOnly;
+    }
+
+    public static function dispatchPending(Repository|Mirror $source): void
+    {
+        if (! $source->organization()->where('security_audits_enabled', true)->exists()) {
+            return;
+        }
+
+        // Include pending work from earlier failed batches, irrespective of how
+        // many versions the current batch counted as added or updated.
+        $packages = $source->packages()
+            ->whereHas('versions', fn (Builder $query) => $query->whereNotNull('pending_scan_uuid'))
+            ->lazyById(100, 'uuid');
+
+        foreach ($packages as $package) {
+            static::dispatch($package, true);
+        }
+    }
 
     /**
-     * Every version is matched, so the package page shows advisories for old
+     * Full scans include every version so the package page shows advisories for old
      * versions too, but only new matches on the versions the security
      * overview considers are reported: old releases of mirrored packages
      * would otherwise flood the activity log and admins' inboxes.
@@ -41,7 +67,7 @@ class ScanPackageVersionsJob implements ShouldQueue
             return;
         }
 
-        $matchesCreated = $matchAdvisoriesForPackageAction->handle($this->package);
+        $matchesCreated = $matchAdvisoriesForPackageAction->handle($this->package, $this->pendingOnly);
 
         if ($matchesCreated === []) {
             return;

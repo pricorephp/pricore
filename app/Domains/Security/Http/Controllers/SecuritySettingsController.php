@@ -3,6 +3,7 @@
 namespace App\Domains\Security\Http\Controllers;
 
 use App\Domains\Organization\Contracts\Data\OrganizationData;
+use App\Domains\Security\Actions\ScanOrganizationPackagesAction;
 use App\Http\Controllers\Controller;
 use App\Models\Organization;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
@@ -24,7 +25,7 @@ class SecuritySettingsController extends Controller
         ]);
     }
 
-    public function update(Request $request, Organization $organization): RedirectResponse
+    public function update(Request $request, Organization $organization, ScanOrganizationPackagesAction $scanOrganizationPackagesAction): RedirectResponse
     {
         $this->authorize('viewSettings', $organization);
 
@@ -34,6 +35,11 @@ class SecuritySettingsController extends Controller
         ]);
 
         $organization->update($validated);
+
+        // Advisory feed updates may have skipped this organization while disabled.
+        if ($organization->wasChanged('security_audits_enabled') && $organization->security_audits_enabled) {
+            $scanOrganizationPackagesAction->handle($organization);
+        }
 
         return redirect()->back()->with('status', 'Security settings updated.');
     }
