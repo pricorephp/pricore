@@ -61,6 +61,7 @@ composerJson: Record<string, any>,
 source: App.Domains.Composer.Contracts.Data.SourceData | null,
 dist: App.Domains.Composer.Contracts.Data.SourceData | null,
 time: string | null,
+publishedTime: string | null,
 };
 }
 }
@@ -148,6 +149,7 @@ badge: string | null,
 securityAuditsEnabled: boolean,
 securityNotificationsEnabled: boolean,
 anonymousAccessEnabled: boolean,
+malwareBlockingEnabled: boolean,
 };
 export type OrganizationInvitationData = {
 uuid: string,
@@ -513,6 +515,7 @@ export type AdvisorySyncStatusData = {
 lastSyncedAt: string | null,
 isStale: boolean,
 lastSyncFailed: boolean,
+isMalwareListStale: boolean,
 };
 export type ComposerAdvisoryData = {
 advisoryId: string,
@@ -528,6 +531,14 @@ remoteId: string,
 reportedAt: string | null,
 composerRepository: string | null,
 severity: string,
+};
+export type MalwarePackageData = {
+packageUuid: string,
+packageName: string,
+versions: string[],
+downloadCount: number,
+lastDownloadedAt: string | null,
+url: string,
 };
 export type PackageSecuritySummaryData = {
 packageUuid: string,

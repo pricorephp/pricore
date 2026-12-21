@@ -33,6 +33,17 @@ class PackageController extends Controller
             ],
         ];
 
+        // Composer blocks what is on the list by default, so an organization
+        // that turned blocking off must not advertise it. Only packages from
+        // another registry can be on it.
+        if ($organization->malware_blocking_enabled && $organization->mirrors()->exists()) {
+            $rootMetadata['filter'] = [
+                'metadata' => true,
+                'lists' => ['malware' => ['enabled' => true]],
+                'summary-url' => route('composer.malware-summary', ['organization' => $organization->slug]),
+            ];
+        }
+
         // With on-demand imports Composer must be able to ask for unlisted packages.
         if (! MirrorSyncMode::onDemandEnabled() || ! $organization->mirrors()->where('sync_mode', MirrorSyncMode::OnDemand)->exists()) {
             $rootMetadata['available-packages'] = $packageAccessResolver

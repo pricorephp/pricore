@@ -20,6 +20,7 @@ class OrganizationData extends Data
         public bool $securityAuditsEnabled = true,
         public bool $securityNotificationsEnabled = true,
         public bool $anonymousAccessEnabled = false,
+        public bool $malwareBlockingEnabled = true,
     ) {}
 
     public static function fromModel(Organization $organization): self
@@ -33,6 +34,7 @@ class OrganizationData extends Data
             securityAuditsEnabled: $organization->security_audits_enabled,
             securityNotificationsEnabled: $organization->security_notifications_enabled,
             anonymousAccessEnabled: $organization->allowsAnonymousAccess(),
+            malwareBlockingEnabled: $organization->malware_blocking_enabled,
         );
     }
 }

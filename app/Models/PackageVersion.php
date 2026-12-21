@@ -36,6 +36,7 @@ use Illuminate\Support\Str;
  * @property int|null $dist_size
  * @property Carbon|null $dist_failed_at
  * @property Carbon|null $released_at
+ * @property Carbon|null $published_at When this revision became available, which package authors can't influence
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Package $package
@@ -79,6 +80,7 @@ class PackageVersion extends Model
     protected $casts = [
         'composer_json' => 'array',
         'released_at' => 'datetime',
+        'published_at' => 'datetime',
         'dist_failed_at' => 'datetime',
     ];
 
@@ -88,6 +90,11 @@ class PackageVersion extends Model
         static::saving(function (PackageVersion $version) {
             if (! $version->exists || $version->isDirty(['normalized_version', 'composer_json', 'source_reference', 'package_uuid'])) {
                 $version->pending_scan_uuid = (string) Str::uuid();
+            }
+
+            // A tag moved to another commit counts as published again.
+            if (! $version->isDirty('published_at') && (! $version->exists || $version->isDirty('source_reference'))) {
+                $version->published_at = now();
             }
         });
 

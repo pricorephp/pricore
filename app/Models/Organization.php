@@ -25,6 +25,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $trial_ends_at
  * @property bool $security_audits_enabled
  * @property bool $security_notifications_enabled
+ * @property bool $malware_blocking_enabled
  * @property bool $anonymous_access_enabled
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
@@ -76,6 +77,7 @@ class Organization extends Model
     protected $attributes = [
         'security_audits_enabled' => true,
         'security_notifications_enabled' => true,
+        'malware_blocking_enabled' => true,
         'anonymous_access_enabled' => false,
     ];
 
@@ -90,6 +92,7 @@ class Organization extends Model
         'anonymous_access_enabled',
         'security_audits_enabled',
         'security_notifications_enabled',
+        'malware_blocking_enabled',
     ];
 
     protected static function booted(): void
@@ -127,6 +130,7 @@ class Organization extends Model
             'trial_ends_at' => 'datetime',
             'security_audits_enabled' => 'boolean',
             'security_notifications_enabled' => 'boolean',
+            'malware_blocking_enabled' => 'boolean',
             'anonymous_access_enabled' => 'boolean',
         ];
     }

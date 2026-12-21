@@ -6,6 +6,7 @@ use App\Domains\Organization\Contracts\Data\OrganizationData;
 use App\Domains\Package\Contracts\Interfaces\PackageAccessResolverInterface;
 use App\Domains\Security\Actions\BuildSecurityStatsAction;
 use App\Domains\Security\Actions\CollectRelevantVersionUuidsAction;
+use App\Domains\Security\Actions\ListMalwarePackagesAction;
 use App\Domains\Security\Contracts\Data\AdvisorySyncStatusData;
 use App\Domains\Security\Contracts\Data\PackageSecuritySummaryData;
 use App\Domains\Security\Contracts\Enums\AdvisorySeverity;
@@ -24,6 +25,7 @@ class SecurityOverviewController extends Controller
     public function __construct(
         protected CollectRelevantVersionUuidsAction $collectRelevantVersionUuidsAction,
         protected BuildSecurityStatsAction $buildSecurityStatsAction,
+        protected ListMalwarePackagesAction $listMalwarePackagesAction,
         protected PackageAccessResolverInterface $packageAccessResolver,
     ) {}
 
@@ -88,6 +90,9 @@ class SecurityOverviewController extends Controller
             'organization' => OrganizationData::fromModel($organization),
             'stats' => $stats,
             'packages' => $packageSummaries,
+            'malwarePackages' => fn () => $this->listMalwarePackagesAction->handle(
+                $this->packageAccessResolver->visiblePackagesQuery($request->user(), $organization),
+            ),
             'filters' => [
                 'severity' => $severityFilter,
                 'source' => $sourceFilter,

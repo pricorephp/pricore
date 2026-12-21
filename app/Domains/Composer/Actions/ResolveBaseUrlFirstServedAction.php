@@ -7,6 +7,9 @@ use Illuminate\Support\Facades\Cache;
 
 class ResolveBaseUrlFirstServedAction
 {
+    /** Raise when the metadata format changes, so clients refetch what they cached. */
+    private const int FORMAT_VERSION = 2;
+
     /**
      * When the registry was first served under its current base URL.
      *
@@ -18,7 +21,7 @@ class ResolveBaseUrlFirstServedAction
     public function handle(): CarbonImmutable
     {
         $timestamp = Cache::rememberForever(
-            'composer:base-url-first-served:'.sha1(url('/')),
+            'composer:base-url-first-served:'.sha1(url('/').'|'.self::FORMAT_VERSION),
             fn (): int => now()->getTimestamp(),
         );
 

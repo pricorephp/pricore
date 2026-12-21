@@ -34,6 +34,8 @@ type PackageSecuritySummaryData =
     App.Domains.Security.Contracts.Data.PackageSecuritySummaryData;
 
 type SecurityStatsData = App.Domains.Security.Contracts.Data.SecurityStatsData;
+type MalwarePackageData =
+    App.Domains.Security.Contracts.Data.MalwarePackageData;
 type AdvisorySyncStatusData =
     App.Domains.Security.Contracts.Data.AdvisorySyncStatusData;
 
@@ -47,6 +49,7 @@ interface SecurityIndexProps {
     };
     hasMirrors: boolean;
     advisorySyncStatus: AdvisorySyncStatusData;
+    malwarePackages: MalwarePackageData[];
 }
 
 function SeverityDot({
@@ -140,7 +143,76 @@ function syncWarning(
         };
     }
 
+    if (status.isMalwareListStale) {
+        return {
+            title: 'The malware list is out of date',
+            description:
+                'Recently reported malware may not be blocked. Pricore updates the list every 15 minutes, and the logs show why that fails.',
+        };
+    }
+
     return null;
+}
+
+function MalwareSection({
+    organization,
+    packages,
+}: {
+    organization: OrganizationData;
+    packages: MalwarePackageData[];
+}) {
+    return (
+        <div className="space-y-4">
+            <HeadingSmall
+                title="Malware"
+                description={
+                    organization.malwareBlockingEnabled
+                        ? 'Mirrored packages with versions reported as malware. Pricore blocks these versions.'
+                        : 'Mirrored packages with versions reported as malware. Blocking is turned off, so they can still be installed.'
+                }
+            />
+            <CardList>
+                {packages.map((pkg, index) => (
+                    <div
+                        key={pkg.packageUuid}
+                        className={`flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-4 ${index < packages.length - 1 ? 'border-b' : ''}`}
+                    >
+                        <div className="min-w-0 flex-1">
+                            <Link
+                                href={`/organizations/${organization.slug}/packages/${pkg.packageUuid}`}
+                                className="font-medium hover:underline"
+                            >
+                                {pkg.packageName}
+                            </Link>
+                            <p className="truncate text-sm text-muted-foreground">
+                                {pkg.versions.slice(0, 5).join(', ')}
+                                {pkg.versions.length > 5 &&
+                                    ` and ${pkg.versions.length - 5} more`}
+                            </p>
+                        </div>
+                        {pkg.downloadCount > 0 ? (
+                            <Badge variant="destructive">
+                                Installed {pkg.downloadCount}{' '}
+                                {pkg.downloadCount === 1 ? 'time' : 'times'}
+                                {pkg.lastDownloadedAt &&
+                                    `, last ${DateTime.fromISO(pkg.lastDownloadedAt).toRelative()}`}
+                            </Badge>
+                        ) : (
+                            <Badge variant="secondary">Never installed</Badge>
+                        )}
+                        <a
+                            href={pkg.url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="text-sm underline underline-offset-4 hover:no-underline"
+                        >
+                            Report
+                        </a>
+                    </div>
+                ))}
+            </CardList>
+        </div>
+    );
 }
 
 export default function SecurityIndex({
@@ -150,6 +222,7 @@ export default function SecurityIndex({
     filters,
     hasMirrors,
     advisorySyncStatus,
+    malwarePackages,
 }: SecurityIndexProps) {
     const { auth } = usePage<{
         auth: { organizations: OrganizationData[] };
@@ -296,6 +369,13 @@ export default function SecurityIndex({
                         </CardContent>
                     </Card>
                 </div>
+
+                {malwarePackages.length > 0 && (
+                    <MalwareSection
+                        organization={organization}
+                        packages={malwarePackages}
+                    />
+                )}
 
                 <div className="space-y-4">
                     <div className="flex items-center justify-between">

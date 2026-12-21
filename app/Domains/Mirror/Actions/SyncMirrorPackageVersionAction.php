@@ -7,6 +7,7 @@ use App\Domains\Repository\Actions\DetachDistArchivesTask;
 use App\Models\Package;
 use App\Models\PackageVersion;
 use Composer\Semver\VersionParser;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -49,6 +50,7 @@ class SyncMirrorPackageVersionAction
                     'source_url' => $composerJson['source']['url'] ?? null,
                     'source_reference' => $sourceReference,
                     'released_at' => isset($composerJson['time']) ? $composerJson['time'] : null,
+                    'published_at' => $this->publishedAt($composerJson) ?? now(),
                 ]);
             });
 
@@ -63,9 +65,32 @@ class SyncMirrorPackageVersionAction
             'source_url' => $composerJson['source']['url'] ?? null,
             'source_reference' => $sourceReference,
             'released_at' => isset($composerJson['time']) ? $composerJson['time'] : now(),
+            // Versions that were there before the package was mirrored are not
+            // new, so without a publication date the author's has to do.
+            'published_at' => $this->publishedAt($composerJson)
+                ?? ($this->isFirstImport($package) ? $this->parseDate($composerJson['time'] ?? null) : null)
+                ?? now(),
         ]);
 
         return SyncVersionResult::Added;
+    }
+
+    /**
+     * @param  array<string, mixed>  $composerJson
+     */
+    protected function publishedAt(array $composerJson): ?Carbon
+    {
+        return $this->parseDate($composerJson['published-time'] ?? null);
+    }
+
+    protected function isFirstImport(Package $package): bool
+    {
+        return $package->wasRecentlyCreated || $package->mirror?->last_synced_at === null;
+    }
+
+    protected function parseDate(mixed $date): ?Carbon
+    {
+        return is_string($date) && strtotime($date) !== false ? Carbon::parse($date) : null;
     }
 
     protected function normalizeVersion(string $version): string
