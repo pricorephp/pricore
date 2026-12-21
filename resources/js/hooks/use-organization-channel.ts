@@ -1,33 +1,59 @@
+import {
+    listenForOrganizationUpdates,
+    type Subscription,
+} from '@/lib/organization-updates';
 import { router } from '@inertiajs/react';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 
-export function useOrganizationChannel(organizationUuid: string) {
+export function useOrganizationChannel(
+    organizationUuid: string,
+    { page, uuid, onScanComplete }: Subscription = { page: 'dashboard' },
+) {
+    const subscribed = useRef(false);
+
     useEffect(() => {
-        if (typeof window === 'undefined' || !window.Echo) {
-            return;
-        }
+        if (!document.head.querySelector('meta[name="reverb-key"]')) return;
 
-        const channel = window.Echo.private(`organization.${organizationUuid}`);
+        let disposed = false;
+        let leave: (() => void) | undefined;
 
-        const reload = () => {
-            router.reload({
-                only: [
-                    'repository',
-                    'repositories',
-                    'mirrors',
-                    'syncLogs',
-                    'activityLogs',
-                ],
-            });
-        };
+        // Dynamic imports share the module's single Echo connection. The page
+        // may already have unmounted by the time the client is available.
+        import('@/echo')
+            .then(() => {
+                const echo = window.Echo;
+                if (disposed || !echo) return;
+                const name = `organization.${organizationUuid}`;
+                const channel = echo.private(name);
+                channel.subscribed(() => {
+                    if (!disposed) subscribed.current = true;
+                });
 
-        channel.listen('.repository.sync.status-updated', reload);
-        channel.listen('.mirror.sync.status-updated', reload);
-        channel.listen('.activity.recorded', reload);
-        channel.listen('.security.advisories-updated', reload);
+                const cancel = listenForOrganizationUpdates(
+                    channel,
+                    { page, uuid, onScanComplete },
+                    (only, onFinish) =>
+                        router.reload({ only, preserveErrors: true, onFinish }),
+                );
+
+                leave = () => {
+                    cancel();
+                    echo.leave(name);
+                };
+            })
+            .catch((error) =>
+                console.error(
+                    'Unable to subscribe to organization updates',
+                    error,
+                ),
+            );
 
         return () => {
-            window.Echo.leave(`organization.${organizationUuid}`);
+            disposed = true;
+            subscribed.current = false;
+            leave?.();
         };
-    }, [organizationUuid]);
+    }, [organizationUuid, page, uuid, onScanComplete]);
+
+    return subscribed;
 }

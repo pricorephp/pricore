@@ -11,6 +11,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
+import { useOrganizationChannel } from '@/hooks/use-organization-channel';
 import AppLayout from '@/layouts/app-layout';
 import { createOrganizationBreadcrumb } from '@/lib/breadcrumbs';
 import { Head, Link, router, usePage } from '@inertiajs/react';
@@ -23,7 +24,7 @@ import {
     ShieldAlert,
 } from 'lucide-react';
 import { DateTime } from 'luxon';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useState } from 'react';
 
 type OrganizationData =
     App.Domains.Organization.Contracts.Data.OrganizationData;
@@ -130,32 +131,28 @@ export default function SecurityIndex({
     ];
 
     const [scanning, setScanning] = useState(false);
-    const scanningRef = useRef(false);
-
-    useEffect(() => {
-        if (!window.Echo) return;
-
-        const channel = window.Echo.private(
-            `organization.${organization.uuid}`,
-        );
-
-        channel.listen('.security.advisories-updated', () => {
-            router.reload();
-            if (scanningRef.current) {
-                setScanning(false);
-                scanningRef.current = false;
-            }
-        });
-
-        return () => {
-            window.Echo.leave(`organization.${organization.uuid}`);
-        };
-    }, [organization.uuid]);
+    const onScanComplete = useCallback(() => setScanning(false), []);
+    const subscribed = useOrganizationChannel(organization.uuid, {
+        page: 'security',
+        onScanComplete,
+    });
 
     const handleScan = () => {
         setScanning(true);
-        scanningRef.current = true;
-        router.post(ScanSecurityController.url(organization.slug));
+        // Reverb is optional, and the scan may finish before Echo connects.
+        const waitForEvent =
+            subscribed.current && organization.securityAuditsEnabled;
+        router.post(
+            ScanSecurityController.url(organization.slug),
+            {},
+            {
+                onError: onScanComplete,
+                onCancel: onScanComplete,
+                onFinish: () => {
+                    if (!waitForEvent) onScanComplete();
+                },
+            },
+        );
     };
 
     const applyFilters = (next: Partial<SecurityIndexProps['filters']>) => {
@@ -168,6 +165,7 @@ export default function SecurityIndex({
             params.source = source;
         }
         router.get(`/organizations/${organization.slug}/security`, params, {
+            only: ['packages', 'filters'],
             preserveScroll: true,
             preserveState: true,
             replace: true,

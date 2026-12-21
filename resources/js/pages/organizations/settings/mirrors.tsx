@@ -49,7 +49,7 @@ export default function Mirrors({
 }: MirrorsPageProps) {
     const [createDialogOpen, setCreateDialogOpen] = useState(false);
 
-    useOrganizationChannel(organization.uuid);
+    useOrganizationChannel(organization.uuid, { page: 'mirrors' });
 
     return (
         <div className="space-y-6">

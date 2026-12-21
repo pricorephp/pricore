@@ -55,7 +55,7 @@ export default function Repositories({
         auth: { organizations: OrganizationData[] };
     }>().props;
 
-    useOrganizationChannel(organization.uuid);
+    useOrganizationChannel(organization.uuid, { page: 'repositories' });
 
     const [isDialogOpen, setIsDialogOpen] = useState(false);
     const [isImportOpen, setIsImportOpen] = useState(false);
