@@ -176,10 +176,10 @@ class SyncRepositoryJob implements ShouldBeUniqueUntilProcessing, ShouldQueue
 
             $clonePath = $createGitCloneAction->handle($this->repository);
 
-            $jobs = collect($filteredRefs->all->toArray())->map(
-                fn (array $refData) => new SyncRefJob(
+            $jobs = collect($filteredRefs->all->toCollection())->map(
+                fn (RefData $refData) => new SyncRefJob(
                     $this->repository,
-                    RefData::from($refData),
+                    $refData,
                     $clonePath,
                 )
             )->all();

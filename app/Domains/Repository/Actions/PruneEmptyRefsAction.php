@@ -18,7 +18,7 @@ class PruneEmptyRefsAction
             return;
         }
 
-        $current = collect($refs->all->toArray())->pluck('name')->flip();
+        $current = collect($refs->all->toCollection())->pluck('name')->flip();
 
         $removed = $repository->emptyRefs()
             ->pluck('name', 'uuid')

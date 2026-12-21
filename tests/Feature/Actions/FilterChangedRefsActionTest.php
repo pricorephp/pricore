@@ -1,8 +1,10 @@
 <?php
 
+use App\Domains\Repository\Actions\CollectRefsAction;
 use App\Domains\Repository\Actions\FilterChangedRefsAction;
 use App\Domains\Repository\Contracts\Data\RefData;
 use App\Domains\Repository\Contracts\Data\RefsCollectionData;
+use App\Domains\Repository\Contracts\Interfaces\GitProviderInterface;
 use App\Models\Organization;
 use App\Models\Package;
 use App\Models\PackageVersion;
@@ -367,4 +369,20 @@ it('keeps a ref while any package of the repository has a failed dist archive', 
     );
 
     expect($result->all->count())->toBe(1);
+});
+
+it('reuses the sorted tag and branch objects in the combined ref list', function () {
+    $provider = Mockery::mock(GitProviderInterface::class);
+    $provider->shouldReceive('getTags')->once()->andReturn([
+        ['name' => 'v1.9', 'commit' => 'old'],
+        ['name' => 'v1.10', 'commit' => 'new'],
+    ]);
+    $provider->shouldReceive('getBranches')->once()->andReturn([['name' => 'main', 'commit' => 'new']]);
+
+    $refs = app(CollectRefsAction::class)->handle($provider);
+    expect($refs->all[0])->toBe($refs->tags[0])
+        ->and($refs->all[0]->name)->toBe('v1.10')
+        ->and($refs->all[0]->isTag)->toBeTrue()
+        ->and($refs->all[2])->toBe($refs->branches[0])
+        ->and($refs->all[2]->isTag)->toBeFalse();
 });

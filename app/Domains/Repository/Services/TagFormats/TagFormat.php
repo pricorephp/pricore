@@ -127,11 +127,11 @@ class TagFormat
      * A branch can carry the same name, but its versions are dev versions, so the
      * version must be the one that tag releases.
      *
-     * @param  array<int, string>  $tagNames
+     * @param  array<array-key, int>  $tagNames  Tag names indexed by name
      */
     public static function ownedByDeletedPackageTag(?self $format, ?string $sourceTag, string $version, array $tagNames): bool
     {
-        if ($format === null || $sourceTag === null || in_array($sourceTag, $tagNames, true)) {
+        if ($format === null || $sourceTag === null || isset($tagNames[$sourceTag])) {
             return false;
         }
 

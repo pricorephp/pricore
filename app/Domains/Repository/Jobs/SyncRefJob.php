@@ -119,13 +119,11 @@ class SyncRefJob implements ShouldQueue
 
     protected function incrementCounter(string $counter, int $count = 1): void
     {
-        $batch = $this->batch();
-
-        if (! $batch) {
+        if (! $this->batchId) {
             return;
         }
 
-        Cache::increment("sync-batch:{$batch->id}:{$counter}", $count);
+        Cache::increment("sync-batch:{$this->batchId}:{$counter}", $count);
     }
 
     public function failed(?Throwable $exception): void
