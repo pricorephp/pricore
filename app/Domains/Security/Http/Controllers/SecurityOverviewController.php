@@ -37,12 +37,13 @@ class SecurityOverviewController extends Controller
         $relevantVersionUuids = $this->collectRelevantVersionUuidsAction->handle(
             $organization,
             $this->packageAccessResolver->visiblePackagesQuery($request->user(), $organization),
+            forAdvisoryJoin: true,
         );
 
-        $stats = $this->buildSecurityStatsAction->handle($organization, $relevantVersionUuids);
+        $stats = fn () => $this->buildSecurityStatsAction->handle($organization, $relevantVersionUuids);
 
         // Per-package summaries — only for latest versions
-        $packageSummaries = DB::table('security_advisory_matches')
+        $packageSummaries = fn () => DB::table('security_advisory_matches')
             ->joinSub($relevantVersionUuids, 'relevant_versions', 'relevant_versions.uuid', '=', 'security_advisory_matches.package_version_uuid')
             ->join('package_versions', 'security_advisory_matches.package_version_uuid', '=', 'package_versions.uuid')
             ->join('packages', 'package_versions.package_uuid', '=', 'packages.uuid')
@@ -81,8 +82,6 @@ class SecurityOverviewController extends Controller
                 mirrorName: $row->mirror_name,
             ));
 
-        $syncMetadata = AdvisorySyncMetadata::first();
-
         return Inertia::render('organizations/security/index', [
             'organization' => OrganizationData::fromModel($organization),
             'stats' => $stats,
@@ -91,8 +90,8 @@ class SecurityOverviewController extends Controller
                 'severity' => $severityFilter,
                 'source' => $sourceFilter,
             ],
-            'hasMirrors' => $organization->mirrors()->exists(),
-            'lastSyncedAt' => $syncMetadata?->last_synced_at?->toISOString(),
+            'hasMirrors' => fn () => $organization->mirrors()->exists(),
+            'lastSyncedAt' => fn () => AdvisorySyncMetadata::first()?->last_synced_at?->toISOString(),
         ]);
     }
 }

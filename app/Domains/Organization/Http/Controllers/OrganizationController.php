@@ -73,6 +73,7 @@ class OrganizationController extends Controller
                 $this->collectRelevantVersionUuidsAction->handle(
                     $organization,
                     $this->packageAccessResolver->visiblePackagesQuery($user, $organization),
+                    forAdvisoryJoin: true,
                 ),
             )),
             'activityLogs' => Inertia::defer(fn () => $organization->activityLogs()
