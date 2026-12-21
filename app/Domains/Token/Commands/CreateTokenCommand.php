@@ -103,15 +103,13 @@ class CreateTokenCommand extends Command
         note('Configure Composer to use this token:');
         $this->newLine();
 
-        if ($organization) {
-            $domain = config('app.url');
-            $domain = str_replace(['http://', 'https://'], '', $domain);
+        $domain = config('app.url');
+        $domain = str_replace(['http://', 'https://'], '', $domain);
 
-            $this->line("  composer config --global --auth http-basic.{$domain} {$result->plainToken} ''");
-            $this->newLine();
-            $this->line('  Or using Bearer authentication:');
-            $this->line("  composer config --global --auth bearer.{$domain} {$result->plainToken}");
-        }
+        $this->line("  composer config --global --auth http-basic.{$domain} token {$result->plainToken}");
+        $this->newLine();
+        $this->line('  Or using Bearer authentication:');
+        $this->line("  composer config --global --auth bearer.{$domain} {$result->plainToken}");
 
         $this->newLine();
 

@@ -23,6 +23,7 @@ use App\Models\SecurityAdvisoryMatch;
 use App\Models\User;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 use Illuminate\Testing\Fluent\AssertableJson;
 
@@ -241,6 +242,15 @@ it('validates the repository identifier', function () {
         ->assertHasErrors();
 
     expect(Repository::query()->where('repo_identifier', 'not a repo')->exists())->toBeFalse();
+});
+
+it('keeps the port in the Composer command for a new token', function () {
+    URL::useOrigin('http://localhost:8134');
+
+    PricoreServer::actingAs(mcpMemberOf($this->organization, OrganizationRole::Admin))
+        ->tool(CreateAccessTokenTool::class, ['organization' => 'acme', 'name' => 'CI'])
+        ->assertOk()
+        ->assertSee('http-basic.localhost:8134 token ');
 });
 
 it('creates an organization token and returns it once', function () {
