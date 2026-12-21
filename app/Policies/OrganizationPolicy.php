@@ -13,8 +13,15 @@ class OrganizationPolicy
         return $organization->members()->where('user_uuid', $user->uuid)->exists();
     }
 
-    public function viewSettings(User $user, Organization $organization): bool
+    public function viewSettings(User $user, Organization $organization, ?OrganizationUserPivot $membership = null): bool
     {
+        // Only the navigation passes a membership from its fresh user query.
+        // Ordinary authorization calls always look up the current role.
+        if ($membership !== null && $membership->user_uuid === $user->uuid
+            && $membership->organization_uuid === $organization->uuid) {
+            return $membership->role->canManageSettings();
+        }
+
         /** @var User|null $member */
         $member = $organization->members()->where('user_uuid', $user->uuid)->first();
 
@@ -36,9 +43,9 @@ class OrganizationPolicy
         return $this->viewSettings($user, $organization);
     }
 
-    public function manageMembers(User $user, Organization $organization): bool
+    public function manageMembers(User $user, Organization $organization, ?OrganizationUserPivot $membership = null): bool
     {
-        return $this->viewSettings($user, $organization);
+        return $this->viewSettings($user, $organization, $membership);
     }
 
     public function delete(User $user, Organization $organization): bool
@@ -56,21 +63,8 @@ class OrganizationPolicy
         return $this->viewSettings($user, $organization);
     }
 
-    public function deleteRepository(User $user, Organization $organization): bool
+    public function deleteRepository(User $user, Organization $organization, ?OrganizationUserPivot $membership = null): bool
     {
-        /** @var User|null $member */
-        $member = $organization->members()->where('user_uuid', $user->uuid)->first();
-
-        if (! $member) {
-            return false;
-        }
-
-        $pivot = $member->pivot;
-
-        if (! $pivot instanceof OrganizationUserPivot) {
-            return false;
-        }
-
-        return $pivot->role->canManageSettings();
+        return $this->viewSettings($user, $organization, $membership);
     }
 }

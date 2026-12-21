@@ -97,7 +97,7 @@ class HandleInertiaRequests extends Middleware
     private function schedulerMissingFor(User $user): bool
     {
         return app(IsSchedulerMissingAction::class)->handle()
-            && $user->organizations()->get()->contains(fn (Organization $organization) => $user->can('viewSettings', $organization));
+            && $user->organizations()->get()->contains(fn (Organization $organization) => $user->can('viewSettings', [$organization, $organization->pivot]));
     }
 
     /**
