@@ -4,6 +4,7 @@ namespace App\Domains\Repository\Services\GitProviders;
 
 use App\Domains\Repository\Contracts\Data\RepositorySuggestionData;
 use App\Domains\Repository\Exceptions\GitProviderException;
+use App\Domains\Repository\Exceptions\GitProviderRateLimitedException;
 use App\Domains\Repository\Services\Http\GitLabUrlGuard;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
@@ -295,6 +296,8 @@ class GitLabProvider extends AbstractGitProvider
                 ]);
 
             return $response->successful() && file_exists($outputPath);
+        } catch (GitProviderRateLimitedException $e) {
+            throw $e;
         } catch (\Exception $e) {
             Log::warning('GitLab API error downloading archive', [
                 'repository' => $this->repositoryIdentifier,

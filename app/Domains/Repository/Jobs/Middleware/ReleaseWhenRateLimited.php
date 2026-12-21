@@ -3,6 +3,7 @@
 namespace App\Domains\Repository\Jobs\Middleware;
 
 use App\Domains\Repository\Exceptions\GitProviderRateLimitedException;
+use App\Domains\Repository\Jobs\RetryDistArchivesJob;
 use App\Domains\Repository\Jobs\SyncRefJob;
 use App\Domains\Repository\Jobs\SyncRepositoryJob;
 use Closure;
@@ -20,7 +21,12 @@ class ReleaseWhenRateLimited
         protected string $repositoryUuid,
     ) {}
 
-    public function handle(SyncRefJob|SyncRepositoryJob $job, Closure $next): void
+    public static function remember(string $repositoryUuid, int $retryAfter): void
+    {
+        Cache::put("git-provider-rate-limit:{$repositoryUuid}", now()->getTimestamp() + $retryAfter, $retryAfter);
+    }
+
+    public function handle(SyncRefJob|SyncRepositoryJob|RetryDistArchivesJob $job, Closure $next): void
     {
         $key = "git-provider-rate-limit:{$this->repositoryUuid}";
         $resetsAt = Cache::get($key);
@@ -40,7 +46,7 @@ class ReleaseWhenRateLimited
                 throw $e;
             }
 
-            Cache::put($key, now()->getTimestamp() + $rateLimit->retryAfter, $rateLimit->retryAfter);
+            self::remember($this->repositoryUuid, $rateLimit->retryAfter);
 
             $job->release($rateLimit->retryAfter);
         }

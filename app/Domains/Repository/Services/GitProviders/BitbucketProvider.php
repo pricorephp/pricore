@@ -4,6 +4,7 @@ namespace App\Domains\Repository\Services\GitProviders;
 
 use App\Domains\Repository\Contracts\Data\RepositorySuggestionData;
 use App\Domains\Repository\Exceptions\GitProviderException;
+use App\Domains\Repository\Exceptions\GitProviderRateLimitedException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
@@ -325,12 +326,14 @@ class BitbucketProvider extends AbstractGitProvider
             $email = $this->getCredential('email', '');
             $apiToken = $this->getCredential('api_token', '');
 
-            $response = Http::withBasicAuth($email, $apiToken)
+            $response = $this->withRetries(Http::withBasicAuth($email, $apiToken))
                 ->timeout(60)
                 ->withOptions(['sink' => $outputPath])
                 ->get("https://bitbucket.org/{$this->repositoryIdentifier}/get/{$ref}.zip");
 
             return $response->successful() && file_exists($outputPath);
+        } catch (GitProviderRateLimitedException $e) {
+            throw $e;
         } catch (\Exception $e) {
             Log::warning('Bitbucket API error downloading archive', [
                 'repository' => $this->repositoryIdentifier,

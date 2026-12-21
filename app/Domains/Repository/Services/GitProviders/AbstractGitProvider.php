@@ -19,6 +19,8 @@ abstract class AbstractGitProvider implements GitProviderInterface
 
     protected PendingRequest $http;
 
+    private bool $archiveRateLimited = false;
+
     /**
      * Whole-repository archives this instance already downloaded, keyed by ref.
      * A sync builds one provider per ref, so every package cut from that ref
@@ -172,8 +174,23 @@ abstract class AbstractGitProvider implements GitProviderInterface
      */
     protected function downloadVerifiedArchive(string $ref, string $outputPath): bool
     {
-        if (! $this->downloadFullArchive($ref, $outputPath)) {
+        // The first limit schedules one retry for this commit. Its siblings
+        // still need failure markers, but must not hit the endpoint again.
+        if ($this->archiveRateLimited) {
             return false;
+        }
+
+        try {
+            if (! $this->downloadFullArchive($ref, $outputPath)) {
+                return false;
+            }
+        } catch (GitProviderRateLimitedException $e) {
+            $this->archiveRateLimited = true;
+            if (file_exists($outputPath)) {
+                unlink($outputPath);
+            }
+
+            throw $e;
         }
 
         $zip = new ZipArchive;
