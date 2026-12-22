@@ -158,6 +158,29 @@ it('records a rebuild the worker stopped and removes its clone', function () {
         ->and(File::isDirectory($clonePath))->toBeFalse();
 });
 
+it('drops a second rebuild that starts while the archive is building', function () {
+    $builds = 0;
+    $this->mock(CreateDistArchiveAction::class)->shouldReceive('handle')->andReturnUsing(function () use (&$builds) {
+        // Past its unique lock, as when the first job waited long in the queue
+        if (++$builds === 1) {
+            RebuildDistArchiveJob::dispatchSync($this->archive);
+        }
+
+        Storage::disk('local')->put($this->archive->path, 'original');
+
+        return new DistArchiveData(path: $this->archive->path, shasum: sha1('original'), size: strlen('original'));
+    });
+
+    RebuildDistArchiveJob::dispatchSync($this->archive);
+
+    expect($builds)->toBe(1)
+        ->and($this->archive->fresh()->file_removed_at)->toBeNull();
+
+    // The lock is released once the build ends
+    RebuildDistArchiveJob::dispatchSync($this->archive);
+    expect($builds)->toBe(2);
+});
+
 it('rebuilds from the directory the package had at the archived commit', function () {
     $this->archive->update(['source_path' => 'packages/old']);
     $this->packageVersion->update(['source_path' => 'packages/new']);

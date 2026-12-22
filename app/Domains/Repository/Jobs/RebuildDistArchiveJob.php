@@ -15,6 +15,7 @@ use App\Models\Repository;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
+use Illuminate\Queue\Middleware\WithoutOverlapping;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -43,6 +44,17 @@ class RebuildDistArchiveJob implements ShouldBeUnique, ShouldQueue
     public function uniqueId(): string
     {
         return $this->archive->uuid;
+    }
+
+    /**
+     * The unique lock counts from dispatch, so it can expire while the job waits
+     * or runs. A second build would share this one's clone and delete it.
+     *
+     * @return array<int, object>
+     */
+    public function middleware(): array
+    {
+        return [(new WithoutOverlapping($this->uniqueId()))->dontRelease()->expireAfter($this->timeout + 30)];
     }
 
     public function handle(
