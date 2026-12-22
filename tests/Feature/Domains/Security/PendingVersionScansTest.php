@@ -153,6 +153,20 @@ it('batches matches and preserves existing notifications when a dependency is re
         ->and($direct->refresh()->notified_at)->not->toBeNull();
 });
 
+it('locks versions by primary key only, so scans do not deadlock with syncs on MySQL', function (bool $pendingOnly) {
+    PackageVersion::factory()->forPackage($this->package)->create();
+
+    DB::enableQueryLog();
+    $this->scan->handle($this->package, $pendingOnly);
+    $locking = collect(DB::getQueryLog())->pluck('query')
+        ->filter(fn ($sql) => str_starts_with($sql, 'select') && str_contains($sql, 'composer_json'));
+    DB::disableQueryLog();
+
+    expect($locking)->toHaveCount(1)
+        ->and(str($locking->first())->after(' where ')->toString())
+        ->toContain('uuid')->not->toContain('package_uuid')->not->toContain('pending_scan_uuid');
+})->with([false, true]);
+
 it('requests a full scan only when audits are re-enabled', function () {
     $owner = $this->organization->owner;
     joinOrganization($this->organization, $owner, OrganizationRole::Owner);
