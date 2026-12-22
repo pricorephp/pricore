@@ -1,6 +1,7 @@
 <?php
 
 use App\Domains\Repository\Actions\SyncRefAction;
+use App\Domains\Repository\Contracts\Data\DistArchiveData;
 use App\Domains\Repository\Contracts\Data\RefData;
 use App\Domains\Repository\Contracts\Interfaces\GitProviderInterface;
 use App\Models\Organization;
@@ -15,8 +16,9 @@ uses()->group('tag-format');
  * @param  array<string, string>  $files  path => contents
  * @param  array<string, array<int, array{name: string, type: string}>>  $directories  path => entries
  * @param  array<int, string>  $requestedFiles  filled with every file read
+ * @param  (Closure(string|null): mixed)|null  $whileDownloading  called with the archived directory
  */
-function tagFormatProvider(array $files, array $directories = [], array &$requestedFiles = []): GitProviderInterface
+function tagFormatProvider(array $files, array $directories = [], array &$requestedFiles = [], ?Closure $whileDownloading = null): GitProviderInterface
 {
     $provider = Mockery::mock(GitProviderInterface::class);
     $provider->shouldReceive('getFileContent')
@@ -31,7 +33,9 @@ function tagFormatProvider(array $files, array $directories = [], array &$reques
     $provider->shouldReceive('getRepositoryUrl')->andReturn('https://github.com/acme/monorepo.git');
     $provider->shouldReceive('getRepositoryIdentifier')->andReturn('acme/monorepo');
     $provider->shouldReceive('downloadArchive')
-        ->andReturnUsing(function (string $ref, string $outputPath) {
+        ->andReturnUsing(function (string $ref, string $outputPath, ?string $path = null) use ($whileDownloading) {
+            $whileDownloading?->__invoke($path);
+
             file_put_contents($outputPath, "zip-{$ref}");
 
             return true;
@@ -182,6 +186,26 @@ it('takes a version over from a shared tag at the same commit', function () {
         ->and(PackageVersion::query()->whereHas('package', fn ($query) => $query->where('name', 'acme/billing'))->sole()->source_tag)->toBe('billing@1.0.0')
         ->and(PackageVersion::query()->whereHas('package', fn ($query) => $query->where('name', 'acme/crm'))->sole()->source_tag)->toBe('1.0.0');
 });
+
+it('deletes the archive it built for a version its package tag released meanwhile', function (string $packageCommit, bool $archiveKept) {
+    $sharedCommit = str_repeat('a', 40);
+    $releasePackageTag = fn () => ($this->sync)(tagFormatProvider($this->files, $this->directories), 'billing@1.0.0', $packageCommit);
+
+    ($this->sync)(
+        tagFormatProvider($this->files, $this->directories, whileDownloading: fn (?string $path) => $path === 'packages/billing' ? $releasePackageTag() : null),
+        '1.0.0',
+        $sharedCommit,
+        claimed: ['billing' => 'billing@1.0.0'],
+    );
+
+    $sharedArchivePath = DistArchiveData::pathFor('acme', 'acme/billing', '1.0.0', $sharedCommit);
+
+    expect(($this->versionsOf)('acme/billing'))->toBe(['1.0.0' => $packageCommit])
+        ->and(Storage::disk('local')->exists($sharedArchivePath))->toBe($archiveKept);
+})->with([
+    'at another commit' => [str_repeat('b', 40), false],
+    'at the same commit, where it is the stored archive' => [str_repeat('a', 40), true],
+]);
 
 it('finds a package that lived in another directory at an older tag', function () {
     ($this->sync)(tagFormatProvider([
