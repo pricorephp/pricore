@@ -32,9 +32,7 @@ class MatchAdvisoriesForPackageAction
      */
     public function handle(Package $package, bool $pendingOnly = false, ?string $versionUuid = null): array
     {
-        $query = $package->versions()
-            ->select(['uuid', 'normalized_version', 'composer_json', 'pending_scan_uuid'])
-            ->orderBy('uuid');
+        $query = $package->versions()->orderBy('uuid');
 
         if ($pendingOnly) {
             $query->whereNotNull('pending_scan_uuid');
@@ -45,21 +43,26 @@ class MatchAdvisoriesForPackageAction
         }
 
         $created = [];
-        $cursor = null;
         $this->assessments = [];
 
-        do {
+        // Read outside the transactions: on MySQL a read before the lock would
+        // fix the snapshot and hide the matches of the scan it waited for.
+        foreach ($query->pluck('uuid')->chunk(self::CHUNK_SIZE) as $versionUuids) {
             // Serialize overlapping full and incremental scans for the same
             // versions. Limit the lock and the decoded composer.json data to one chunk.
-            [$cursor, $counts] = DB::transaction(function () use ($query, $package, $cursor): array {
-                $versions = (clone $query)
-                    ->when($cursor !== null, fn ($q) => $q->where('uuid', '>', $cursor))
-                    ->limit(self::CHUNK_SIZE)
+            $created += DB::transaction(function () use ($versionUuids, $package): array {
+                // Lock by primary key only. Filtering on the package makes MySQL lock
+                // all its versions and the gaps between them, in the order of
+                // whichever index it picks, which deadlocks with syncs and other scans.
+                $versions = PackageVersion::query()
+                    ->select(['uuid', 'normalized_version', 'composer_json', 'pending_scan_uuid'])
+                    ->whereKey($versionUuids)
+                    ->orderBy('uuid')
                     ->lockForUpdate()
                     ->get();
 
                 if ($versions->isEmpty()) {
-                    return [null, []];
+                    return [];
                 }
 
                 $counts = $this->matchChunk($package->name, $versions);
@@ -72,11 +75,9 @@ class MatchAdvisoriesForPackageAction
                         ->update(['pending_scan_uuid' => null]);
                 }
 
-                return [$versions->count() === self::CHUNK_SIZE ? $versions->last()->uuid : null, $counts];
+                return $counts;
             }, 3);
-
-            $created += $counts;
-        } while ($cursor !== null);
+        }
 
         return $created;
     }
