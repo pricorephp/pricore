@@ -1,6 +1,7 @@
 <?php
 
 use App\Domains\Repository\Actions\RegisterWebhookAction;
+use App\Domains\Repository\Contracts\Enums\WebhookRegistrationStatus;
 use App\Models\Organization;
 use App\Models\Repository;
 use App\Models\User;
@@ -25,7 +26,7 @@ it('can re-register a webhook via the sync webhook endpoint', function () {
     $mock->shouldReceive('handle')
         ->once()
         ->with(Mockery::on(fn ($repo) => $repo->uuid === $repository->uuid))
-        ->andReturn(true);
+        ->andReturn(WebhookRegistrationStatus::Registered);
 
     actingAs($user)
         ->post(route('organizations.repositories.webhook.sync', [$organization->slug, $repository->uuid]))
@@ -46,7 +47,7 @@ it('shows error flash when webhook registration fails', function () {
     $mock = $this->mock(RegisterWebhookAction::class);
     $mock->shouldReceive('handle')
         ->once()
-        ->andReturn(false);
+        ->andReturn(WebhookRegistrationStatus::Failed);
 
     actingAs($user)
         ->post(route('organizations.repositories.webhook.sync', [$organization->slug, $repository->uuid]))

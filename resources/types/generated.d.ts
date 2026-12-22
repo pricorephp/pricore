@@ -557,6 +557,13 @@ skipped: number,
 removed: number,
 packagesFound: number,
 empty: boolean,
+distFailures: {
+package: string,
+version: string,
+reference: string,
+error: string,
+}[],
+distRateLimited: boolean,
 };
 export type SyncResultData = {
 added: number,
@@ -580,6 +587,7 @@ export type GitProvider = 'github' | 'gitlab' | 'bitbucket' | 'git';
 export type RepositorySyncStatus = 'ok' | 'failed' | 'pending';
 export type SyncStatus = 'pending' | 'success' | 'failed';
 export type TagRelease = 'package' | 'shared' | 'ignored';
+export type WebhookRegistrationStatus = 'registered' | 'queued' | 'failed';
 }
 }
 }

@@ -42,7 +42,9 @@ class RetryDistArchivesJob implements ShouldBeUniqueUntilProcessing, ShouldQueue
     /** @return array<int, object> */
     public function middleware(): array
     {
-        return [new ReleaseWhenRateLimited($this->repositoryUuid)];
+        $repository = Repository::query()->find($this->repositoryUuid);
+
+        return $repository ? [ReleaseWhenRateLimited::for($repository)] : [];
     }
 
     public function retryUntil(): Carbon

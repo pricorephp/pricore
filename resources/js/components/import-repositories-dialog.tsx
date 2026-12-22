@@ -2,6 +2,7 @@ import { store as storeProjects } from '@/actions/App/Domains/Project/Http/Contr
 import { bulkStore } from '@/actions/App/Domains/Repository/Http/Controllers/RepositoryController';
 import GitCredentialSelect from '@/components/git-credential-select';
 import GitProviderIcon from '@/components/git-provider-icon';
+import RateLimitMessage from '@/components/rate-limit-message';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -149,6 +150,9 @@ function ImportRepositoriesDialogBody({
         [],
     );
     const [loadingRepos, setLoadingRepos] = useState(false);
+    const [rateLimitError, setRateLimitError] = useState<string | null>(null);
+    const [ownersAttempt, setOwnersAttempt] = useState(0);
+    const [reposAttempt, setReposAttempt] = useState(0);
     const [selectedRepos, setSelectedRepos] = useState<Set<string>>(new Set());
     const [searchQuery, setSearchQuery] = useState('');
     const [processing, setProcessing] = useState(false);
@@ -185,6 +189,7 @@ function ImportRepositoriesDialogBody({
 
         const fetchOwners = async () => {
             setLoadingOwners(true);
+            setRateLimitError(null);
             setOwners([]);
             setSelectedOwner('');
             setRepositories([]);
@@ -203,6 +208,8 @@ function ImportRepositoriesDialogBody({
                     if (fetchedOwners.length === 1) {
                         setSelectedOwner(fetchedOwners[0]);
                     }
+                } else if (response.status === 429) {
+                    setRateLimitError((await response.json()).error);
                 }
             } catch (e) {
                 if (e instanceof DOMException && e.name === 'AbortError') {
@@ -218,7 +225,13 @@ function ImportRepositoriesDialogBody({
         fetchOwners();
 
         return () => controller.abort();
-    }, [provider, credentialQuery, organizationSlug, isManualOwnerEntry]);
+    }, [
+        provider,
+        credentialQuery,
+        organizationSlug,
+        isManualOwnerEntry,
+        ownersAttempt,
+    ]);
 
     useEffect(() => {
         if (!provider || provider === 'git' || !selectedOwner) {
@@ -229,6 +242,7 @@ function ImportRepositoriesDialogBody({
 
         const fetchRepositories = async () => {
             setLoadingRepos(true);
+            setRateLimitError(null);
             setRepositories([]);
             setSelectedRepos(new Set());
             try {
@@ -255,6 +269,9 @@ function ImportRepositoriesDialogBody({
                     }
                 } else {
                     setRepositories([]);
+                    if (response.status === 429) {
+                        setRateLimitError((await response.json()).error);
+                    }
                 }
             } catch (e) {
                 if (e instanceof DOMException && e.name === 'AbortError') {
@@ -279,6 +296,7 @@ function ImportRepositoriesDialogBody({
         isManualOwnerEntry,
         workspaceStorageKey,
         purpose,
+        reposAttempt,
     ]);
 
     const filteredRepositories = repositories.filter((repo) => {
@@ -616,7 +634,18 @@ function ImportRepositoriesDialogBody({
                             </>
                         ) : selectedOwner && repositories.length === 0 ? (
                             <div className="px-2 py-4 text-center text-muted-foreground">
-                                No repositories found for this owner.
+                                {rateLimitError ? (
+                                    <RateLimitMessage
+                                        message={rateLimitError}
+                                        onRetry={() =>
+                                            setReposAttempt(
+                                                (attempt) => attempt + 1,
+                                            )
+                                        }
+                                    />
+                                ) : (
+                                    'No repositories found for this owner.'
+                                )}
                             </div>
                         ) : isManualOwnerEntry && !selectedOwner ? (
                             <div className="px-2 py-4 text-center text-sm text-muted-foreground">
@@ -629,8 +658,16 @@ function ImportRepositoriesDialogBody({
                     </>
                 ) : (
                     <div className="rounded-md border border-destructive bg-destructive/10 p-3 text-destructive">
-                        No repositories found. Please configure your Git
-                        credentials in settings.
+                        {rateLimitError ? (
+                            <RateLimitMessage
+                                message={rateLimitError}
+                                onRetry={() =>
+                                    setOwnersAttempt((attempt) => attempt + 1)
+                                }
+                            />
+                        ) : (
+                            'No repositories found. Please configure your Git credentials in settings.'
+                        )}
                     </div>
                 )}
 

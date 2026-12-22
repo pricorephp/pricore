@@ -2,7 +2,9 @@
 
 use App\Domains\Repository\Actions\SyncRefAction;
 use App\Domains\Repository\Contracts\Data\RefData;
+use App\Domains\Repository\Contracts\Data\SyncRefResultData;
 use App\Domains\Repository\Contracts\Interfaces\GitProviderInterface;
+use App\Domains\Repository\Exceptions\GitProviderException;
 use App\Domains\Repository\Jobs\SyncRefJob;
 use App\Models\Organization;
 use App\Models\Package;
@@ -11,9 +13,11 @@ use App\Models\Repository;
 use App\Models\User;
 use App\Models\UserGitCredential;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
 
 uses(RefreshDatabase::class);
 
@@ -143,4 +147,63 @@ it('skips refs when composer.json is missing', function () {
     expect($result->skipped)->toBe(1);
     expect(Package::count())->toBe(0);
     expect(PackageVersion::count())->toBe(0);
+});
+
+it('collects dist archive failures of every ref in the batch', function () {
+    $repository = Repository::factory()->github()->create();
+    $batch = Bus::batch([])->dispatch();
+
+    foreach (['1.0.0', '1.1.0'] as $version) {
+        $failure = ['package' => 'vendor/package', 'version' => $version, 'reference' => 'abc123', 'error' => 'boom'];
+
+        $syncRefAction = Mockery::mock(SyncRefAction::class);
+        $syncRefAction->shouldReceive('handle')->andReturn(new SyncRefResultData(distFailures: [$failure]));
+
+        $job = new SyncRefJob($repository, new RefData(name: "v{$version}", commit: 'abc123', isTag: true));
+        (new ReflectionProperty($job, 'batchId'))->setValue($job, $batch->id);
+
+        $job->handle($syncRefAction);
+    }
+
+    expect(collect(Cache::get("sync-batch:{$batch->id}:dist_failures"))->pluck('version')->all())
+        ->toBe(['1.0.0', '1.1.0']);
+});
+
+it('counts versions written before a rate limit once', function () {
+    config(['pricore.dist.enabled' => false]);
+    $repository = Repository::factory()->gitlab()->create([
+        'repo_identifier' => 'acme/monorepo',
+        'package_paths' => ['packages/a', 'packages/b', 'packages/c'],
+    ]);
+    $file = fn (string $content) => Http::response(['content' => base64_encode($content), 'encoding' => 'base64']);
+    $limited = ['packages/b/README.md' => true, 'packages/c/README.md' => true];
+
+    Http::fake(['gitlab.com/*' => function ($request) use ($file, &$limited) {
+        $path = urldecode(Str::between($request->url(), '/files/', '?'));
+
+        // Each README is rate limited once
+        if (Arr::pull($limited, $path)) {
+            return Http::response([], 429, ['Retry-After' => '30']);
+        }
+
+        return $file(str_ends_with($path, 'composer.json')
+            ? json_encode(['name' => 'acme/'.basename(dirname($path))])
+            : '# README');
+    }]);
+
+    $batch = Bus::batch([])->dispatch();
+    $attempt = function () use ($repository, $batch) {
+        $job = new SyncRefJob($repository, new RefData(name: 'v1.0.0', commit: str_repeat('a', 40), isTag: true));
+        $job->withBatchId($batch->id);
+        $job->handle(app(SyncRefAction::class));
+    };
+
+    expect($attempt)->toThrow(GitProviderException::class)
+        ->and($attempt)->toThrow(GitProviderException::class);
+
+    $attempt();
+
+    expect(PackageVersion::count())->toBe(3)
+        ->and((int) Cache::get("sync-batch:{$batch->id}:added"))->toBe(3)
+        ->and((int) Cache::get("sync-batch:{$batch->id}:skipped", 0))->toBe(0);
 });

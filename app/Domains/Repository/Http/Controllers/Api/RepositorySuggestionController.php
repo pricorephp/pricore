@@ -5,6 +5,7 @@ namespace App\Domains\Repository\Http\Controllers\Api;
 use App\Domains\Repository\Actions\ResolveUserGitCredentialAction;
 use App\Domains\Repository\Contracts\Data\RepositorySuggestionData;
 use App\Domains\Repository\Contracts\Enums\GitProvider;
+use App\Domains\Repository\Exceptions\GitProviderRateLimitedException;
 use App\Domains\Repository\Services\GitProviders\BitbucketProvider;
 use App\Domains\Repository\Services\GitProviders\GitHubProvider;
 use App\Domains\Repository\Services\GitProviders\GitLabProvider;
@@ -75,7 +76,7 @@ class RepositorySuggestionController extends Controller
 
             return response()->json(['repositories' => $repositories]);
         } catch (\Exception $e) {
-            return response()->json(['error' => $e->getMessage()], 500);
+            return $this->errorResponse($e);
         }
     }
 
@@ -108,8 +109,17 @@ class RepositorySuggestionController extends Controller
 
             return response()->json(['owners' => $owners]);
         } catch (\Exception $e) {
-            return response()->json(['error' => $e->getMessage()], 500);
+            return $this->errorResponse($e);
         }
+    }
+
+    protected function errorResponse(\Exception $e): JsonResponse
+    {
+        $rateLimit = GitProviderRateLimitedException::find($e);
+
+        return $rateLimit !== null
+            ? response()->json(['error' => $rateLimit->getMessage().'.'], 429, ['Retry-After' => $rateLimit->retryAfter])
+            : response()->json(['error' => $e->getMessage()], 500);
     }
 
     protected function credentialUuid(Request $request): ?string

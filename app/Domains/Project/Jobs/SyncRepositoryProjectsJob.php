@@ -73,7 +73,7 @@ class SyncRepositoryProjectsJob implements ShouldBeUniqueUntilProcessing, Should
 
         return [
             (new WithoutOverlapping("sync-projects-{$this->repository->uuid}"))->releaseAfter(10)->expireAfter($this->timeout + 30),
-            new ReleaseWhenRateLimited($this->repository->uuid),
+            ReleaseWhenRateLimited::for($this->repository),
         ];
     }
 

@@ -4,6 +4,7 @@ use App\Domains\Project\Contracts\Enums\PackageResolution;
 use App\Domains\Project\Contracts\Enums\ProjectSyncStatus;
 use App\Domains\Project\Events\ProjectUpdated;
 use App\Domains\Project\Jobs\SyncRepositoryProjectsJob;
+use App\Domains\Repository\Jobs\Middleware\ReleaseWhenRateLimited;
 use App\Domains\Repository\Services\GitProviders\CachedGitProvider;
 use App\Models\MalwareListing;
 use App\Models\Organization;
@@ -12,6 +13,7 @@ use App\Models\Project;
 use App\Models\ProjectPackage;
 use App\Models\Repository;
 use App\Models\SecurityAdvisory;
+use App\Models\UserGitCredential;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Event;
@@ -251,4 +253,18 @@ it('keeps the name a user gave when the lock file turns up in a directory', func
     SyncRepositoryProjectsJob::dispatchSync($this->repository);
 
     expect(Project::sole())->path->toBe('app')->name->toBe('Web shop');
+});
+
+it('waits when another repository with the same credential reached the rate limit', function () {
+    $gitCredential = UserGitCredential::factory()->create();
+    $this->repository->update(['git_credential_uuid' => $gitCredential->uuid]);
+    $other = Repository::factory()->github()->forOrganization($this->organization)->create(['git_credential_uuid' => $gitCredential->uuid]);
+    ReleaseWhenRateLimited::remember($other, 90);
+
+    $syncRepositoryProjectsJob = (new SyncRepositoryProjectsJob($this->repository))->withFakeQueueInteractions();
+    $releaseWhenRateLimited = collect($syncRepositoryProjectsJob->middleware())->whereInstanceOf(ReleaseWhenRateLimited::class)->sole();
+    $releaseWhenRateLimited->handle($syncRepositoryProjectsJob, fn () => $this->fail('The job ran.'));
+
+    $syncRepositoryProjectsJob->assertReleased();
+    expect($this->project->refresh()->sync_status)->toBe(ProjectSyncStatus::Pending);
 });

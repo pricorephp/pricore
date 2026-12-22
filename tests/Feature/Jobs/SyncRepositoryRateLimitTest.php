@@ -53,7 +53,7 @@ it('waits out a rate limit on the queue instead of failing the sync', function (
 
     expect($this->repository->refresh()->sync_status)->toBe(RepositorySyncStatus::Ok)
         ->and($this->repository->syncLogs()->count())->toBe(0)
-        ->and(Cache::get("git-provider-rate-limit:{$this->repository->uuid}"))->toBe(now()->getTimestamp() + 120);
+        ->and(Cache::get("git-provider-rate-limit:{$this->repository->git_credential_uuid}"))->toBe(now()->getTimestamp() + 120);
 });
 
 it('fails a sync run inline when rate limited', function () {

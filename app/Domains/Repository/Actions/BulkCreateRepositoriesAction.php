@@ -4,6 +4,7 @@ namespace App\Domains\Repository\Actions;
 
 use App\Domains\Repository\Contracts\Data\BulkImportResultData;
 use App\Domains\Repository\Contracts\Enums\GitProvider;
+use App\Domains\Repository\Contracts\Enums\WebhookRegistrationStatus;
 use App\Domains\Repository\Jobs\SyncRepositoryJob;
 use App\Models\Organization;
 use App\Models\Repository;
@@ -69,7 +70,7 @@ class BulkCreateRepositoriesAction
 
             SyncRepositoryJob::dispatch($repository);
 
-            if (! $this->registerWebhook->handle($repository)) {
+            if ($this->registerWebhook->handle($repository) === WebhookRegistrationStatus::Failed) {
                 $webhooksFailed++;
             }
 

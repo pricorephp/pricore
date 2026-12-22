@@ -3,6 +3,7 @@
 namespace App\Domains\Repository\Actions;
 
 use App\Domains\Repository\Contracts\Interfaces\GitProviderInterface;
+use App\Domains\Repository\Exceptions\GitProviderRateLimitedException;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
@@ -35,7 +36,13 @@ class FetchReadmeAction
                     : $provider->getFileContent($ref, self::join($path, $filename));
             }
         } catch (Throwable $e) {
-            // A failing provider call (rate-limit, 5xx, auth blip) should not
+            // The version would be saved without its README and count as
+            // unchanged from then on, so the caller has to wait instead
+            if (GitProviderRateLimitedException::find($e) !== null) {
+                throw $e;
+            }
+
+            // Any other failing provider call (5xx, auth blip) should not
             // abort the surrounding sync — the README is non-essential.
             Log::warning('Failed to fetch README', [
                 'repository' => $provider->getRepositoryIdentifier(),
