@@ -1,9 +1,9 @@
 # Multi-stage Dockerfile for Laravel application with FrankenPHP
 
-# Exact PHP patch release for the runtime image. Pinned to 8.4.27 (or newer)
+# Exact PHP patch release for the runtime image. Use 8.5.12 or newer
 # for CVE-2026-109618 and CVE-2026-109619:
 # https://www.php.net/archive/2026.php#2026-10-21-5
-ARG PHP_VERSION=8.4.27
+ARG PHP_VERSION=8.5.14
 
 # Stage 1: Build frontend assets
 FROM node:22-alpine AS frontend-builder
@@ -12,28 +12,28 @@ WORKDIR /app
 
 # Install PHP for Wayfinder generation
 RUN apk add --no-cache \
-    php84 \
-    php84-cli \
-    php84-common \
-    php84-json \
-    php84-mbstring \
-    php84-xml \
-    php84-tokenizer \
-    php84-phar \
-    php84-openssl \
-    php84-pdo \
-    php84-pdo_sqlite \
-    php84-pdo_mysql \
-    php84-pdo_pgsql \
-    php84-session \
-    php84-curl \
-    php84-fileinfo \
-    php84-zip \
-    php84-dom \
-    php84-simplexml \
-    php84-xmlreader \
-    php84-xmlwriter \
-    && ln -sf /usr/bin/php84 /usr/bin/php
+    php85 \
+    php85-cli \
+    php85-common \
+    php85-json \
+    php85-mbstring \
+    php85-xml \
+    php85-tokenizer \
+    php85-phar \
+    php85-openssl \
+    php85-pdo \
+    php85-pdo_sqlite \
+    php85-pdo_mysql \
+    php85-pdo_pgsql \
+    php85-session \
+    php85-curl \
+    php85-fileinfo \
+    php85-zip \
+    php85-dom \
+    php85-simplexml \
+    php85-xmlreader \
+    php85-xmlwriter \
+    && ln -sf /usr/bin/php85 /usr/bin/php
 
 # Copy package files
 COPY package*.json ./
