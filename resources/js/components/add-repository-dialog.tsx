@@ -510,7 +510,7 @@ function AddRepositoryDialogBody({
                                                         setSearchQuery('');
                                                     }}
                                                 >
-                                                    <SelectTrigger className="w-[180px] shrink-0">
+                                                    <SelectTrigger className="w-32 shrink-0 sm:w-[180px]">
                                                         <SelectValue placeholder="Select owner" />
                                                     </SelectTrigger>
                                                     <SelectContent>

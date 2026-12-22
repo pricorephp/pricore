@@ -77,7 +77,7 @@ export default function TokenCreatedDialog({
 
     return (
         <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-            <DialogContent className="max-h-[90vh] max-w-lg overflow-y-auto">
+            <DialogContent>
                 <DialogHeader>
                     <DialogTitle>Access Token Created</DialogTitle>
                     <DialogDescription>

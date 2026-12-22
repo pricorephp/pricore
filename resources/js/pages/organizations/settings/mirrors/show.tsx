@@ -139,14 +139,14 @@ export default function MirrorShow({
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title={`${mirror.name} - ${organization.name}`} />
 
-            <div className="mx-auto w-7xl space-y-6 p-6">
-                <div className="flex items-center justify-between">
-                    <div className="space-y-1">
+            <div className="mx-auto w-full max-w-7xl space-y-6 p-4 sm:p-6">
+                <div className="flex items-start justify-between gap-4 sm:items-center">
+                    <div className="min-w-0 space-y-1 wrap-anywhere">
                         <HeadingSmall
                             title={mirror.name}
                             description={mirror.url}
                         />
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
                             <Badge variant="secondary">
                                 <Copy className="mr-0.5 size-3" />
                                 Mirror
@@ -185,7 +185,7 @@ export default function MirrorShow({
                     </div>
                     <DropdownMenu>
                         <DropdownMenuTrigger asChild>
-                            <Button variant="secondary">
+                            <Button variant="secondary" className="shrink-0">
                                 Actions
                                 <EllipsisVertical className="size-4" />
                             </Button>
@@ -254,7 +254,7 @@ export default function MirrorShow({
                                         organization.slug,
                                         pkg.uuid,
                                     ])}
-                                    className="group flex items-center gap-6 px-4 py-3 transition-colors hover:bg-accent/50"
+                                    className="group flex items-center gap-3 px-4 py-3 transition-colors hover:bg-accent/50 sm:gap-6"
                                 >
                                     <PackageCard package={pkg} hideRepository />
                                 </Link>
@@ -313,12 +313,15 @@ export default function MirrorShow({
                                         <span className="font-medium">
                                             {log.statusLabel}
                                         </span>
-                                        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                                        <div className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
                                             <RelativeTime
                                                 datetime={log.startedAt}
+                                                className="whitespace-nowrap"
                                             />
-                                            <span>&middot;</span>
-                                            <span>
+                                            <span className="hidden sm:inline">
+                                                &middot;
+                                            </span>
+                                            <span className="whitespace-nowrap">
                                                 {formatDuration(
                                                     log.startedAt,
                                                     log.completedAt,

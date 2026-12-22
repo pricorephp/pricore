@@ -88,10 +88,10 @@ export function AppSidebar() {
 
     return (
         <Sidebar>
-            <SidebarHeader className="h-16 items-center justify-center border-b border-sidebar-border">
+            <SidebarHeader className="h-16 justify-center border-b border-sidebar-border px-5 md:items-center md:px-2">
                 <Link
                     href={dashboard()}
-                    className="flex items-center justify-center"
+                    className="flex items-center md:justify-center"
                 >
                     <AppLogoIcon className="size-7 fill-current text-white dark:text-black" />
                 </Link>
@@ -105,7 +105,7 @@ export function AppSidebar() {
                 <button
                     type="button"
                     onClick={() => setReleaseNotesOpen(true)}
-                    className="inline-flex items-center justify-center gap-1.5 text-[10.5px] text-sidebar-foreground/50 transition-colors hover:text-sidebar-foreground/70"
+                    className="inline-flex items-center gap-1.5 px-3 py-1 text-sm text-sidebar-foreground/50 transition-colors hover:text-sidebar-foreground/70 md:justify-center md:px-0 md:py-0 md:text-[10.5px]"
                     title={
                         releaseInfo?.isOutdated
                             ? `Update available: v${releaseInfo.latestVersion}`
@@ -124,10 +124,10 @@ export function AppSidebar() {
                     href="https://docs.pricore.dev"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex flex-col items-center gap-1 rounded-md px-2 py-2.5 text-center text-sidebar-foreground/70 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+                    className="flex items-center gap-3 rounded-md px-3 py-2.5 text-sidebar-foreground/70 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground md:flex-col md:gap-1 md:px-2 md:text-center"
                 >
                     <BookOpen className="size-5" strokeWidth={1.75} />
-                    <span className="text-[10px] leading-tight font-medium">
+                    <span className="leading-tight font-medium md:text-[10px]">
                         Docs
                     </span>
                 </a>

@@ -55,7 +55,7 @@ export default function PackageCard({
                     )}
                 </p>
             </div>
-            <div className="flex shrink-0 items-center gap-5 text-muted-foreground">
+            <div className="flex shrink-0 items-center gap-3 text-muted-foreground sm:gap-5">
                 {source && (
                     <span className="hidden items-center gap-1.5 lg:inline-flex">
                         <source.icon className="size-3.5" />
@@ -71,7 +71,7 @@ export default function PackageCard({
                     {pkg.versionsCount}{' '}
                     {pkg.versionsCount === 1 ? 'version' : 'versions'}
                 </span>
-                <span className="flex w-28 justify-end">
+                <span className="flex justify-end sm:w-28">
                     {pkg.latestVersion ? (
                         <span className="inline-flex items-center gap-1 rounded-md border bg-surface-inset px-1.5 py-0.5 font-mono text-xs text-foreground">
                             <Tag className="size-3 text-muted-foreground" />
@@ -81,7 +81,7 @@ export default function PackageCard({
                         <span className="text-xs">dev only</span>
                     )}
                 </span>
-                <ArrowUpRight className="size-4 text-muted-foreground/50 transition-all group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-muted-foreground" />
+                <ArrowUpRight className="hidden size-4 text-muted-foreground/50 transition-all group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-muted-foreground sm:block" />
             </div>
         </>
     );

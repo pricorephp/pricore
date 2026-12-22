@@ -81,8 +81,8 @@ export default function ConnectedApps({
                                 {connectedApps.map((app, index) => (
                                     <div key={app.clientId}>
                                         {index > 0 && <Separator />}
-                                        <div className="flex items-start justify-between py-3">
-                                            <div className="flex-1 space-y-0.5">
+                                        <div className="flex items-start justify-between gap-3 py-3">
+                                            <div className="min-w-0 flex-1 space-y-0.5">
                                                 <h3 className="font-medium">
                                                     {app.name}
                                                 </h3>

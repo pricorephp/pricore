@@ -86,7 +86,7 @@ export default function Passkeys({ passkeys }: PasskeysPageProps) {
 
             <SettingsLayout>
                 <div className="space-y-6">
-                    <div className="flex items-center justify-between">
+                    <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
                         <div>
                             <h3 className="text-lg font-medium">Passkeys</h3>
                             <p className="text-muted-foreground">
@@ -117,7 +117,7 @@ export default function Passkeys({ passkeys }: PasskeysPageProps) {
                                 {passkeys.map((passkey, index) => (
                                     <div key={passkey.id}>
                                         {index > 0 && <Separator />}
-                                        <div className="flex items-start justify-between py-3">
+                                        <div className="flex items-start justify-between gap-3 py-3">
                                             <div className="flex flex-1 items-start gap-3">
                                                 <Fingerprint className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
                                                 <div className="space-y-0.5">

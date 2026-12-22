@@ -1,4 +1,5 @@
 import { NavQuickMenu } from '@/components/nav-quick-menu';
+import { useSidebar } from '@/components/ui/sidebar';
 import { cn, resolveUrl } from '@/lib/utils';
 import { type NavItem } from '@/types';
 import { Link, usePage, type InertiaLinkProps } from '@inertiajs/react';
@@ -6,6 +7,7 @@ import { Fragment } from 'react';
 
 export function NavMain({ items = [] }: { items?: NavItem[] }) {
     const page = usePage();
+    const { setOpenMobile } = useSidebar();
 
     const isActive = (href: NonNullable<InertiaLinkProps['href']>) => {
         const resolvedHref = resolveUrl(href);
@@ -41,8 +43,9 @@ export function NavMain({ items = [] }: { items?: NavItem[] }) {
                 const link = (
                     <Link
                         href={item.href}
+                        onClick={() => setOpenMobile(false)}
                         className={cn(
-                            'flex flex-col items-center gap-1 rounded-md px-2 py-2.5 text-center transition-colors',
+                            'flex items-center gap-3 rounded-md px-3 py-2.5 transition-colors md:flex-col md:gap-1 md:px-2 md:text-center',
                             'font-medium text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
                             active &&
                                 'bg-sidebar-accent text-sidebar-accent-foreground',
@@ -57,7 +60,7 @@ export function NavMain({ items = [] }: { items?: NavItem[] }) {
                                 strokeWidth={active ? 2.25 : 1.75}
                             />
                         )}
-                        <span className="text-[10px] leading-tight">
+                        <span className="leading-tight md:text-[10px]">
                             {item.title}
                         </span>
                     </Link>

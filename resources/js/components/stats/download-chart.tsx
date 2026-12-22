@@ -5,6 +5,7 @@ import {
     ChartTooltipContent,
     type ChartConfig,
 } from '@/components/ui/chart';
+import { useIsMobile } from '@/hooks/use-mobile';
 import { cn, formatCompactNumber } from '@/lib/utils';
 import { DateTime } from 'luxon';
 import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from 'recharts';
@@ -32,6 +33,7 @@ export function DownloadChart({
     compact = false,
     className,
 }: DownloadChartProps) {
+    const isMobile = useIsMobile();
     const hasDownloads = data.some((d) => d.downloads > 0);
 
     return (
@@ -51,7 +53,12 @@ export function DownloadChart({
                     >
                         <AreaChart
                             data={data}
-                            margin={{ top: 4, right: 4, bottom: 0, left: 0 }}
+                            margin={{
+                                top: 4,
+                                right: isMobile ? 20 : 4,
+                                bottom: 0,
+                                left: 0,
+                            }}
                         >
                             <defs>
                                 <linearGradient
@@ -86,7 +93,7 @@ export function DownloadChart({
                                 tickFormatter={(value: string) =>
                                     DateTime.fromISO(value).toFormat('LLL d')
                                 }
-                                interval={compact ? 4 : 2}
+                                interval={isMobile ? 6 : compact ? 4 : 2}
                                 className="text-xs"
                             />
                             <YAxis

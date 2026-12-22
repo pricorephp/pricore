@@ -44,7 +44,7 @@ function Step({ title, description, completed, children }: StepProps) {
                     <Circle className="size-5 text-muted-foreground/40" />
                 )}
             </div>
-            <div className="flex-1">
+            <div className="min-w-0 flex-1">
                 <p
                     className={
                         completed
@@ -182,7 +182,7 @@ export default function OnboardingChecklist({
                     completed={false}
                 >
                     <div className="flex items-center gap-2 rounded-lg border bg-muted/50 px-3 py-2">
-                        <code className="flex-1 truncate font-mono text-xs">
+                        <code className="min-w-0 flex-1 truncate font-mono text-xs">
                             {`composer config repositories.${organization.slug} composer ${composerRepositoryUrl}`}
                         </code>
                         <CopyButton

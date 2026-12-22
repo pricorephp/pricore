@@ -86,7 +86,7 @@ export default function RepositoryEdit({
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title={`Edit ${repository.name} - ${organization.name}`} />
 
-            <div className="mx-auto w-7xl space-y-6 p-6">
+            <div className="mx-auto w-full max-w-7xl space-y-6 p-4 sm:p-6">
                 <HeadingSmall
                     title={`Edit ${repository.name}`}
                     description="Manage repository settings"
@@ -212,7 +212,7 @@ export default function RepositoryEdit({
                         </CardDescription>
                     </CardHeader>
                     <CardContent>
-                        <div className="flex items-center justify-between rounded-lg border border-destructive/20 bg-destructive/5 p-4">
+                        <div className="flex flex-col items-start gap-4 rounded-lg border border-destructive/20 bg-destructive/5 p-4 sm:flex-row sm:items-center sm:justify-between">
                             <div className="space-y-1">
                                 <p className="font-medium text-destructive">
                                     Delete Repository

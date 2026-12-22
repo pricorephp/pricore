@@ -78,7 +78,7 @@ export default function DismissAdvisoriesDialog({
 
     return (
         <Dialog open onOpenChange={onClose}>
-            <DialogContent className="max-h-[90vh] overflow-y-auto">
+            <DialogContent>
                 <DialogHeader>
                     <DialogTitle>Dismiss advisories</DialogTitle>
                     <DialogDescription>
