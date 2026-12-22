@@ -66,7 +66,7 @@ php artisan sync:repository --organization=acme
 php artisan sync:repository --all
 ```
 
-Queues a sync, so Horizon has to be running. Refs whose commit hasn't changed are skipped; `--force` syncs those too.
+Queues a sync, so Horizon has to be running. `--organization` and `--all` also read the lock files of [projects](/guide/projects) again. Refs whose commit hasn't changed are skipped; `--force` syncs those too.
 
 ## sync:mirror {#sync-mirror}
 

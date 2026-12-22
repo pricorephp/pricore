@@ -3,6 +3,7 @@ import {
     update,
 } from '@/actions/App/Domains/Repository/Http/Controllers/RepositoryController';
 import HeadingSmall from '@/components/heading-small';
+import { ProjectUsageWarning } from '@/components/project-usage-warning';
 import TagFormatCard from '@/components/tag-format-card';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -36,12 +37,14 @@ type RepositoryData = App.Domains.Repository.Contracts.Data.RepositoryData;
 interface RepositoryEditProps {
     organization: OrganizationData;
     repository: RepositoryData;
+    projectNames: string[];
     distEnabled: boolean;
 }
 
 export default function RepositoryEdit({
     organization,
     repository,
+    projectNames,
     distEnabled,
 }: RepositoryEditProps) {
     const { auth } = usePage<{
@@ -246,6 +249,10 @@ export default function RepositoryEdit({
                                 updates for linked packages.
                             </DialogDescription>
                         </DialogHeader>
+                        <ProjectUsageWarning
+                            subject="packages from this repository"
+                            projectNames={projectNames}
+                        />
                         <DialogFooter>
                             <Button
                                 variant="secondary"

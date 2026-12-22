@@ -2,6 +2,8 @@
 
 namespace App\Domains\Repository\Contracts\Interfaces;
 
+use App\Domains\Repository\Contracts\Data\CommitData;
+use App\Domains\Repository\Contracts\Data\RefData;
 use App\Domains\Repository\Exceptions\GitProviderException;
 
 interface GitProviderInterface
@@ -57,4 +59,24 @@ interface GitProviderInterface
      * @return array<int, array{name: string, type: 'dir'|'file'}>
      */
     public function listDirectory(string $ref, string $path): array;
+
+    /**
+     * The branch and the commit it points to, or the default branch without a name.
+     *
+     * @throws GitProviderException when the branch does not exist
+     */
+    public function resolveBranch(?string $branch = null): RefData;
+
+    /**
+     * Paths of the files called $name, in any directory at the commit $commit.
+     * Providers limit how much of a very large repository they list.
+     *
+     * @return array<int, string>
+     */
+    public function findFiles(string $commit, string $name): array;
+
+    /**
+     * The last commit up to $commit that changed $path.
+     */
+    public function getLastCommit(string $commit, string $path): ?CommitData;
 }

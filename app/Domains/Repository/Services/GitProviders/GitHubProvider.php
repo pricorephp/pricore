@@ -2,6 +2,8 @@
 
 namespace App\Domains\Repository\Services\GitProviders;
 
+use App\Domains\Repository\Contracts\Data\CommitData;
+use App\Domains\Repository\Contracts\Data\RefData;
 use App\Domains\Repository\Contracts\Data\RepositorySuggestionData;
 use App\Domains\Repository\Exceptions\GitProviderException;
 use App\Domains\Repository\Exceptions\GitProviderRateLimitedException;
@@ -176,6 +178,19 @@ class GitHubProvider extends AbstractGitProvider
 
             $data = $response->json();
 
+            // GitHub leaves out the content of files over 1 MB, unless asked for the raw file
+            if (($data['encoding'] ?? null) === 'none') {
+                $response = (clone $this->http)
+                    ->accept('application/vnd.github.raw+json')
+                    ->get("/repos/{$this->repositoryIdentifier}/contents/{$path}", ['ref' => $ref]);
+
+                if ($response->failed()) {
+                    throw new GitProviderException("Failed to fetch file from GitHub: {$response->body()}");
+                }
+
+                return $response->body();
+            }
+
             // GitHub returns file content as base64
             if (isset($data['content']) && $data['type'] === 'file') {
                 return base64_decode(str_replace("\n", '', $data['content']));
@@ -251,6 +266,35 @@ class GitHubProvider extends AbstractGitProvider
                 previous: $e
             );
         }
+    }
+
+    public function resolveBranch(?string $branch = null): RefData
+    {
+        $branch ??= $this->getJson("/repos/{$this->repositoryIdentifier}", [], 'read the repository')->json('default_branch');
+        $response = $this->getJson("/repos/{$this->repositoryIdentifier}/branches/".rawurlencode((string) $branch), [], "find the branch {$branch}");
+
+        return $this->branchRef($branch, $response->json('commit.sha'));
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    public function findFiles(string $commit, string $name): array
+    {
+        $response = $this->getJson("/repos/{$this->repositoryIdentifier}/git/trees/{$commit}", ['recursive' => 1], 'list the files');
+
+        return collect((array) $response->json('tree'))
+            ->filter(fn (array $entry) => $entry['type'] === 'blob' && basename($entry['path']) === $name)
+            ->pluck('path')
+            ->values()
+            ->all();
+    }
+
+    public function getLastCommit(string $commit, string $path): ?CommitData
+    {
+        $response = $this->getJson("/repos/{$this->repositoryIdentifier}/commits", ['sha' => $commit, 'path' => $path, 'per_page' => 1], 'read the history');
+
+        return $this->commitData($response->json('0.sha'), $response->json('0.commit.committer.date'));
     }
 
     public function ensureRepositoryAccess(): void

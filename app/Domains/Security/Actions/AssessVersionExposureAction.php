@@ -24,10 +24,10 @@ class AssessVersionExposureAction
      *
      * @throws \UnexpectedValueException when a constraint can't be parsed
      */
-    public function handle(string $constraint, array $affectedVersions): VersionExposureData
+    public function handle(string|ConstraintInterface $constraint, array $affectedVersions): VersionExposureData
     {
         $versionParser = new VersionParser;
-        $allowed = $versionParser->parseConstraints($constraint);
+        $allowed = is_string($constraint) ? $versionParser->parseConstraints($constraint) : $constraint;
         ['numeric' => $allowedRanges, 'branches' => $allowedBranches] = Intervals::get($allowed);
         ['numeric' => $affectedRanges, 'branches' => $affectedBranches] = Intervals::get(MultiConstraint::create(
             array_map($versionParser->parseConstraints(...), $affectedVersions),

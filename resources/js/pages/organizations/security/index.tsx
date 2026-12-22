@@ -2,6 +2,7 @@ import ScanSecurityController from '@/actions/App/Domains/Security/Http/Controll
 import SecurityDismissalController from '@/actions/App/Domains/Security/Http/Controllers/SecurityDismissalController';
 import DismissAdvisoriesDialog from '@/components/dismiss-advisories-dialog';
 import HeadingSmall from '@/components/heading-small';
+import { SeverityBadge } from '@/components/severity-badge';
 import { StatCard } from '@/components/stats/stat-card';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -16,6 +17,7 @@ import {
 } from '@/components/ui/select';
 import { useOrganizationChannel } from '@/hooks/use-organization-channel';
 import AppLayout from '@/layouts/app-layout';
+import { advisorySyncWarning } from '@/lib/advisory-sync-warning';
 import { createOrganizationBreadcrumb } from '@/lib/breadcrumbs';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import {
@@ -79,88 +81,6 @@ function SeverityDot({
             <p className="text-sm text-muted-foreground">{label}</p>
         </div>
     );
-}
-
-function SeverityBadge({
-    severity,
-    count,
-}: {
-    severity: string;
-    count: number;
-}) {
-    if (count === 0) return null;
-
-    const variants: Record<
-        string,
-        {
-            variant: 'destructive' | 'warning' | 'info' | 'secondary';
-            className?: string;
-            label: string;
-        }
-    > = {
-        critical: { variant: 'destructive', label: 'Critical' },
-        high: {
-            variant: 'warning',
-            className:
-                'bg-orange-500/10 text-orange-700 dark:bg-orange-500/15 dark:text-orange-400',
-            label: 'High',
-        },
-        medium: { variant: 'warning', label: 'Medium' },
-        low: { variant: 'info', label: 'Low' },
-        unknown: { variant: 'secondary', label: 'Unknown severity' },
-    };
-
-    const variant = variants[severity];
-    if (!variant) return null;
-
-    return (
-        <Badge variant={variant.variant} className={variant.className}>
-            {count} {variant.label}
-        </Badge>
-    );
-}
-
-function syncWarning(
-    status: AdvisorySyncStatusData,
-    auditsEnabled: boolean,
-): { title: string; description: string } | null {
-    if (!auditsEnabled) {
-        return {
-            title: 'Security scanning is turned off',
-            description:
-                'Packages are not checked for new vulnerabilities. An admin can turn scanning on in the organization settings.',
-        };
-    }
-
-    if (!status.lastSyncedAt) {
-        return {
-            title: 'Packages have not been checked yet',
-            description: status.lastSyncFailed
-                ? 'Downloading the security advisories failed. Pricore tries again every 4 hours, and the logs show the cause.'
-                : 'The security advisories have not been downloaded yet. This happens automatically within 4 hours.',
-        };
-    }
-
-    if (status.isStale || status.lastSyncFailed) {
-        return {
-            title: status.isStale
-                ? 'Security advisories are out of date'
-                : 'The last advisory sync failed',
-            description: status.lastSyncFailed
-                ? 'Recent vulnerabilities may be missing. Pricore tries again every 4 hours, and the logs show the cause.'
-                : 'Recent vulnerabilities may be missing. Check that the scheduler and queue workers are running.',
-        };
-    }
-
-    if (status.isMalwareListStale) {
-        return {
-            title: 'The malware list is out of date',
-            description:
-                'Recently reported malware may not be blocked. Pricore updates the list every 15 minutes, and the logs show why that fails.',
-        };
-    }
-
-    return null;
 }
 
 function MalwareSection({
@@ -393,7 +313,7 @@ export default function SecurityIndex({
 
     const isUnchecked =
         !advisorySyncStatus.lastSyncedAt || !organization.securityAuditsEnabled;
-    const warning = syncWarning(
+    const warning = advisorySyncWarning(
         advisorySyncStatus,
         organization.securityAuditsEnabled,
     );

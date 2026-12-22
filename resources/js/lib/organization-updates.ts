@@ -7,6 +7,8 @@ export type Subscription = {
         | 'repository'
         | 'mirrors'
         | 'mirror'
+        | 'projects'
+        | 'project'
         | 'security';
     uuid?: string;
     onScanComplete?: () => void;
@@ -16,6 +18,10 @@ type SyncEvent = {
     syncStatus: App.Domains.Repository.Contracts.Enums.RepositorySyncStatus;
     repositoryUuid?: string;
     mirrorUuid?: string;
+};
+
+type ProjectEvent = {
+    projectUuid: string;
 };
 
 type ActivityEvent = {
@@ -101,6 +107,14 @@ export function listenForOrganizationUpdates(
                 }
             },
         );
+    }
+
+    if (page === 'projects' || page === 'project') {
+        channel.listen('.project.updated', ({ projectUuid }: ProjectEvent) => {
+            if (page === 'projects') schedule('projects');
+            else if (projectUuid === uuid)
+                schedule('project', 'problems', 'packages');
+        });
     }
 
     if (page === 'dashboard' || page === 'security') {

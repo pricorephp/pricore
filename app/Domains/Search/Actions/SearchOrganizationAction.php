@@ -4,11 +4,13 @@ namespace App\Domains\Search\Actions;
 
 use App\Domains\Package\Contracts\Interfaces\PackageAccessResolverInterface;
 use App\Domains\Search\Contracts\Data\SearchPackageData;
+use App\Domains\Search\Contracts\Data\SearchProjectData;
 use App\Domains\Search\Contracts\Data\SearchRepositoryData;
 use App\Http\Data\SearchData;
 use App\Models\AccessToken;
 use App\Models\Organization;
 use App\Models\Package;
+use App\Models\Project;
 use App\Models\Repository;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
@@ -43,7 +45,14 @@ class SearchOrganizationAction
             ->map(fn (Repository $repository) => SearchRepositoryData::fromModel($repository))
             ->all();
 
-        return new SearchData(packages: $packages, repositories: $repositories);
+        $projects = $this->whereContains($organization->projects()->getQuery(), ['name'], $search)
+            ->orderBy('name')
+            ->limit(static::LIMIT)
+            ->get()
+            ->map(fn (Project $project) => SearchProjectData::fromModel($project, $organization))
+            ->all();
+
+        return new SearchData(packages: $packages, repositories: $repositories, projects: $projects);
     }
 
     /**

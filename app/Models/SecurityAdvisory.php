@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 
 /**
  * @property string $uuid
@@ -50,5 +51,31 @@ class SecurityAdvisory extends Model
     public function matches(): HasMany
     {
         return $this->hasMany(SecurityAdvisoryMatch::class, 'security_advisory_uuid', 'uuid');
+    }
+
+    /**
+     * Upstream spellings differ in case, so look names up in lowercase.
+     *
+     * @param  array<int, string>  $names  In lowercase
+     * @return array<string, array<int, self>>
+     */
+    public static function byPackageName(array $names): array
+    {
+        // Use the ordinary index for case-insensitive MySQL collations and
+        // the expression index on SQLite and PostgreSQL.
+        $connection = (new self)->getConnection();
+        $column = in_array($connection->getDriverName(), ['mysql', 'mariadb'], true)
+            && str_ends_with((string) $connection->getConfig('collation'), '_ci')
+            ? 'package_name'
+            : DB::raw('LOWER(package_name)');
+
+        $advisories = [];
+        foreach (array_chunk($names, 500) as $chunk) {
+            foreach (self::whereIn($column, $chunk)->get(['uuid', 'package_name', 'affected_versions']) as $advisory) {
+                $advisories[strtolower($advisory->package_name)][] = $advisory;
+            }
+        }
+
+        return $advisories;
     }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Domains\Repository\Commands;
 
+use App\Domains\Project\Jobs\SyncRepositoryProjectsJob;
 use App\Domains\Repository\Jobs\SyncRepositoryJob;
 use App\Models\Organization;
 use App\Models\Repository;
@@ -29,7 +30,7 @@ class SyncRepositoryCommand extends Command
      *
      * @var string
      */
-    protected $description = 'Sync packages from Git repositories';
+    protected $description = 'Sync packages and projects from Git repositories';
 
     /**
      * Execute the console command.
@@ -51,7 +52,9 @@ class SyncRepositoryCommand extends Command
                 $force = (bool) $this->option('force');
 
                 foreach ($repositories as $repository) {
-                    SyncRepositoryJob::dispatchSync($repository, $force);
+                    $repository->provides_packages
+                        ? SyncRepositoryJob::dispatchSync($repository, $force)
+                        : SyncRepositoryProjectsJob::dispatchSync($repository);
                 }
             },
             message: 'Dispatching sync jobs...',
@@ -82,8 +85,7 @@ class SyncRepositoryCommand extends Command
                 return collect();
             }
 
-            /** @var Collection<int, Repository> */
-            return $organization->repositories;
+            return Repository::query()->whereBelongsTo($organization)->get();
         }
 
         if ($repositoryUuid = $this->argument('repository')) {

@@ -2,6 +2,7 @@
 
 namespace App\Domains\Repository\Jobs\Middleware;
 
+use App\Domains\Project\Jobs\SyncRepositoryProjectsJob;
 use App\Domains\Repository\Exceptions\GitProviderRateLimitedException;
 use App\Domains\Repository\Jobs\RetryDistArchivesJob;
 use App\Domains\Repository\Jobs\SyncRefJob;
@@ -26,7 +27,7 @@ class ReleaseWhenRateLimited
         Cache::put("git-provider-rate-limit:{$repositoryUuid}", now()->getTimestamp() + $retryAfter, $retryAfter);
     }
 
-    public function handle(SyncRefJob|SyncRepositoryJob|RetryDistArchivesJob $job, Closure $next): void
+    public function handle(SyncRefJob|SyncRepositoryJob|RetryDistArchivesJob|SyncRepositoryProjectsJob $job, Closure $next): void
     {
         $key = "git-provider-rate-limit:{$this->repositoryUuid}";
         $resetsAt = Cache::get($key);

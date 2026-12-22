@@ -2,6 +2,8 @@
 
 namespace App\Domains\Repository\Services\GitProviders;
 
+use App\Domains\Repository\Contracts\Data\CommitData;
+use App\Domains\Repository\Contracts\Data\RefData;
 use App\Domains\Repository\Contracts\Data\RepositorySuggestionData;
 use App\Domains\Repository\Exceptions\GitProviderException;
 use App\Domains\Repository\Exceptions\GitProviderRateLimitedException;
@@ -237,6 +239,56 @@ class GitLabProvider extends AbstractGitProvider
                 previous: $e
             );
         }
+    }
+
+    public function resolveBranch(?string $branch = null): RefData
+    {
+        $project = "/projects/{$this->getEncodedProjectPath()}";
+        $branch ??= $this->getJson($project, [], 'read the repository')->json('default_branch');
+        $response = $this->getJson("{$project}/repository/branches/".rawurlencode((string) $branch), [], "find the branch {$branch}");
+
+        return $this->branchRef($branch, $response->json('commit.id'));
+    }
+
+    /**
+     * GitLab lists at most 100 files per request, so stop at 10,000.
+     *
+     * @return array<int, string>
+     */
+    public function findFiles(string $commit, string $name): array
+    {
+        $paths = [];
+
+        for ($page = 1; $page <= 100; $page++) {
+            $entries = (array) $this->getJson(
+                "/projects/{$this->getEncodedProjectPath()}/repository/tree",
+                ['ref' => $commit, 'recursive' => 'true', 'per_page' => 100, 'page' => $page],
+                'list the files',
+            )->json();
+
+            foreach ($entries as $entry) {
+                if ($entry['type'] === 'blob' && $entry['name'] === $name) {
+                    $paths[] = $entry['path'];
+                }
+            }
+
+            if (count($entries) < 100) {
+                break;
+            }
+        }
+
+        return $paths;
+    }
+
+    public function getLastCommit(string $commit, string $path): ?CommitData
+    {
+        $response = $this->getJson(
+            "/projects/{$this->getEncodedProjectPath()}/repository/commits",
+            ['ref_name' => $commit, 'path' => $path, 'per_page' => 1],
+            'read the history',
+        );
+
+        return $this->commitData($response->json('0.id'), $response->json('0.committed_date'));
     }
 
     public function ensureRepositoryAccess(): void

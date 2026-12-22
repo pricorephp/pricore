@@ -175,11 +175,22 @@ class Organization extends Model
     }
 
     /**
+     * The repositories that provide packages. Those of projects are reached
+     * through the project.
+     *
      * @return HasMany<Repository, $this>
      */
     public function repositories(): HasMany
     {
-        return $this->hasMany(Repository::class, 'organization_uuid', 'uuid');
+        return $this->hasMany(Repository::class, 'organization_uuid', 'uuid')->where('provides_packages', true);
+    }
+
+    /**
+     * @return HasMany<Project, $this>
+     */
+    public function projects(): HasMany
+    {
+        return $this->hasMany(Project::class, 'organization_uuid', 'uuid');
     }
 
     /**

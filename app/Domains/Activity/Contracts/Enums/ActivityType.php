@@ -27,6 +27,8 @@ enum ActivityType: string
     case MirrorRemoved = 'mirror.removed';
     case MirrorSynced = 'mirror.synced';
     case MirrorSyncFailed = 'mirror.sync_failed';
+    case ProjectAdded = 'project.added';
+    case ProjectRemoved = 'project.removed';
     case VulnerabilitiesDetected = 'security.vulnerabilities_detected';
     case AnonymousAccessEnabled = 'settings.anonymous_access_enabled';
     case AnonymousAccessDisabled = 'settings.anonymous_access_disabled';
@@ -54,6 +56,8 @@ enum ActivityType: string
             self::MirrorRemoved => 'Mirror removed',
             self::MirrorSynced => 'Mirror synced',
             self::MirrorSyncFailed => 'Mirror sync failed',
+            self::ProjectAdded => 'Project added',
+            self::ProjectRemoved => 'Project removed',
             self::VulnerabilitiesDetected => 'Vulnerabilities detected',
             self::AnonymousAccessEnabled => 'Anonymous access enabled',
             self::AnonymousAccessDisabled => 'Anonymous access disabled',
@@ -83,6 +87,8 @@ enum ActivityType: string
             self::MirrorRemoved => 'copy',
             self::MirrorSynced => 'refresh-cw',
             self::MirrorSyncFailed => 'alert-circle',
+            self::ProjectAdded => 'app-window',
+            self::ProjectRemoved => 'app-window',
             self::VulnerabilitiesDetected => 'shield-alert',
             self::AnonymousAccessEnabled => 'globe',
             self::AnonymousAccessDisabled => 'lock',
@@ -98,6 +104,7 @@ enum ActivityType: string
             self::TokenCreated, self::TokenUpdated, self::TokenRevoked => 'token',
             self::SshKeyGenerated, self::SshKeyDeleted, self::AnonymousAccessEnabled, self::AnonymousAccessDisabled => 'settings',
             self::MirrorAdded, self::MirrorRemoved, self::MirrorSynced, self::MirrorSyncFailed => 'mirror',
+            self::ProjectAdded, self::ProjectRemoved => 'project',
             self::VulnerabilitiesDetected => 'security',
         };
     }
