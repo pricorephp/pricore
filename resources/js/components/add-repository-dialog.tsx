@@ -145,6 +145,7 @@ function AddRepositoryDialogBody({
         [],
     );
     const [loadingRepos, setLoadingRepos] = useState(false);
+    const [rateLimitError, setRateLimitError] = useState<string | null>(null);
     const [selectedRepo, setSelectedRepo] = useState<string>('');
     const [repoIdentifier, setRepoIdentifier] = useState<string>('');
     const [searchQuery, setSearchQuery] = useState<string>('');
@@ -190,6 +191,7 @@ function AddRepositoryDialogBody({
 
         const fetchOwners = async (): Promise<void> => {
             setLoadingOwners(true);
+            setRateLimitError(null);
             setOwners([]);
             setSelectedOwner('');
             setRepositories([]);
@@ -208,6 +210,8 @@ function AddRepositoryDialogBody({
                     if (fetchedOwners.length === 1) {
                         setSelectedOwner(fetchedOwners[0]);
                     }
+                } else if (response.status === 429) {
+                    setRateLimitError((await response.json()).error);
                 }
             } catch (e) {
                 if (e instanceof DOMException && e.name === 'AbortError') {
@@ -235,6 +239,7 @@ function AddRepositoryDialogBody({
 
         const fetchRepositories = async (): Promise<void> => {
             setLoadingRepos(true);
+            setRateLimitError(null);
             setRepositories([]);
             setSelectedRepo('');
             setRepoIdentifier('');
@@ -262,6 +267,9 @@ function AddRepositoryDialogBody({
                     }
                 } else {
                     setRepositories([]);
+                    if (response.status === 429) {
+                        setRateLimitError((await response.json()).error);
+                    }
                 }
             } catch (e) {
                 if (e instanceof DOMException && e.name === 'AbortError') {
@@ -665,8 +673,8 @@ function AddRepositoryDialogBody({
                                     ) : selectedOwner &&
                                       repositories.length === 0 ? (
                                         <div className="px-2 py-4 text-center text-muted-foreground">
-                                            No repositories found for this
-                                            owner.
+                                            {rateLimitError ??
+                                                'No repositories found for this owner.'}
                                         </div>
                                     ) : isManualOwnerEntry && !selectedOwner ? (
                                         <div className="px-2 py-4 text-center text-sm text-muted-foreground">
@@ -687,8 +695,8 @@ function AddRepositoryDialogBody({
                             ) : (
                                 <>
                                     <div className="rounded-md border border-destructive bg-destructive/10 p-3 text-destructive">
-                                        No repositories found. Please configure
-                                        your credentials in settings.
+                                        {rateLimitError ??
+                                            'No repositories found. Please configure your credentials in settings.'}
                                     </div>
                                     <input
                                         type="hidden"

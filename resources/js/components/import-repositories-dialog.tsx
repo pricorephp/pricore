@@ -126,6 +126,7 @@ function ImportRepositoriesDialogBody({
         [],
     );
     const [loadingRepos, setLoadingRepos] = useState(false);
+    const [rateLimitError, setRateLimitError] = useState<string | null>(null);
     const [selectedRepos, setSelectedRepos] = useState<Set<string>>(new Set());
     const [searchQuery, setSearchQuery] = useState('');
     const [processing, setProcessing] = useState(false);
@@ -158,6 +159,7 @@ function ImportRepositoriesDialogBody({
 
         const fetchOwners = async () => {
             setLoadingOwners(true);
+            setRateLimitError(null);
             setOwners([]);
             setSelectedOwner('');
             setRepositories([]);
@@ -176,6 +178,8 @@ function ImportRepositoriesDialogBody({
                     if (fetchedOwners.length === 1) {
                         setSelectedOwner(fetchedOwners[0]);
                     }
+                } else if (response.status === 429) {
+                    setRateLimitError((await response.json()).error);
                 }
             } catch (e) {
                 if (e instanceof DOMException && e.name === 'AbortError') {
@@ -202,6 +206,7 @@ function ImportRepositoriesDialogBody({
 
         const fetchRepositories = async () => {
             setLoadingRepos(true);
+            setRateLimitError(null);
             setRepositories([]);
             setSelectedRepos(new Set());
             try {
@@ -228,6 +233,9 @@ function ImportRepositoriesDialogBody({
                     }
                 } else {
                     setRepositories([]);
+                    if (response.status === 429) {
+                        setRateLimitError((await response.json()).error);
+                    }
                 }
             } catch (e) {
                 if (e instanceof DOMException && e.name === 'AbortError') {
@@ -522,7 +530,8 @@ function ImportRepositoriesDialogBody({
                             </>
                         ) : selectedOwner && repositories.length === 0 ? (
                             <div className="px-2 py-4 text-center text-muted-foreground">
-                                No repositories found for this owner.
+                                {rateLimitError ??
+                                    'No repositories found for this owner.'}
                             </div>
                         ) : isManualOwnerEntry && !selectedOwner ? (
                             <div className="px-2 py-4 text-center text-sm text-muted-foreground">
@@ -535,8 +544,8 @@ function ImportRepositoriesDialogBody({
                     </>
                 ) : (
                     <div className="rounded-md border border-destructive bg-destructive/10 p-3 text-destructive">
-                        No repositories found. Please configure your Git
-                        credentials in settings.
+                        {rateLimitError ??
+                            'No repositories found. Please configure your Git credentials in settings.'}
                     </div>
                 )}
             </div>

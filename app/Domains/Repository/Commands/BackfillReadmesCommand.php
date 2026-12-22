@@ -3,6 +3,9 @@
 namespace App\Domains\Repository\Commands;
 
 use App\Domains\Repository\Actions\FetchReadmeAction;
+use App\Domains\Repository\Exceptions\GitProviderException;
+use App\Domains\Repository\Exceptions\GitProviderRateLimitedException;
+use App\Domains\Repository\Jobs\Middleware\ReleaseWhenRateLimited;
 use App\Domains\Repository\Services\GitProviders\GitProviderFactory;
 use App\Models\PackageVersion;
 use App\Models\Repository;
@@ -49,12 +52,18 @@ class BackfillReadmesCommand extends Command
         $providers = [];
         $fetched = 0;
         $missing = 0;
+        $limitedScopes = [];
+        $postponed = 0;
+        $retryAfter = 0;
 
         $query->chunkById((int) $this->option('chunk'), function ($versions) use (
             $fetchReadmeAction,
             &$providers,
             &$fetched,
             &$missing,
+            &$limitedScopes,
+            &$postponed,
+            &$retryAfter,
         ) {
             foreach ($versions as $version) {
                 /** @var Repository $repository */
@@ -70,7 +79,25 @@ class BackfillReadmesCommand extends Command
                     continue;
                 }
 
-                $readme = $fetchReadmeAction->handle($providers[$repository->uuid], $ref);
+                $scope = ReleaseWhenRateLimited::scope($repository);
+
+                if (isset($limitedScopes[$scope])) {
+                    $postponed++;
+
+                    continue;
+                }
+
+                try {
+                    $readme = $fetchReadmeAction->handle($providers[$repository->uuid], $ref);
+                } catch (GitProviderException $e) {
+                    $rateLimit = GitProviderRateLimitedException::find($e) ?? throw $e;
+
+                    $limitedScopes[$scope] = true;
+                    $retryAfter = max($retryAfter, $rateLimit->retryAfter);
+                    $postponed++;
+
+                    continue;
+                }
 
                 if ($readme === null) {
                     $missing++;
@@ -84,6 +111,12 @@ class BackfillReadmesCommand extends Command
         });
 
         $this->info("Done. Fetched: {$fetched}. Skipped (no README found): {$missing}.");
+
+        if ($postponed > 0) {
+            $this->warn("A Git provider rate limit was reached with {$postponed} version(s) left. Run the command again in {$retryAfter} seconds.");
+
+            return self::FAILURE;
+        }
 
         return self::SUCCESS;
     }

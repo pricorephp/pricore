@@ -52,7 +52,7 @@ class SyncRefJob implements ShouldQueue
      */
     public function middleware(): array
     {
-        return [new ReleaseWhenRateLimited($this->repository->uuid)];
+        return [ReleaseWhenRateLimited::for($this->repository)];
     }
 
     public function retryUntil(): Carbon

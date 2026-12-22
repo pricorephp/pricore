@@ -3,6 +3,7 @@
 namespace App\Domains\Repository\Http\Controllers;
 
 use App\Domains\Repository\Actions\RegisterWebhookAction;
+use App\Domains\Repository\Contracts\Enums\WebhookRegistrationStatus;
 use App\Http\Controllers\Controller;
 use App\Models\Organization;
 use App\Models\Repository;
@@ -20,16 +21,12 @@ class SyncWebhookController extends Controller
     ): RedirectResponse {
         $this->authorize('deleteRepository', $organization);
 
-        $success = $registerWebhookAction->handle($repository);
+        [$key, $message] = match ($registerWebhookAction->handle($repository)) {
+            WebhookRegistrationStatus::Registered => ['status', 'Webhook registered successfully.'],
+            WebhookRegistrationStatus::Queued => ['status', 'The Git provider rate limit was reached. The webhook will be registered once it resets.'],
+            WebhookRegistrationStatus::Failed => ['error', 'Failed to register webhook. Check the repository credentials and try again.'],
+        };
 
-        if ($success) {
-            return redirect()
-                ->back()
-                ->with('status', 'Webhook registered successfully.');
-        }
-
-        return redirect()
-            ->back()
-            ->with('error', 'Failed to register webhook. Check the repository credentials and try again.');
+        return redirect()->back()->with($key, $message);
     }
 }

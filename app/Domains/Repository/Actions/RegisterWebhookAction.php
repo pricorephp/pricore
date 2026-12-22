@@ -2,73 +2,76 @@
 
 namespace App\Domains\Repository\Actions;
 
-use App\Domains\Repository\Services\GitProviders\GitProviderFactory;
+use App\Domains\Repository\Contracts\Enums\WebhookRegistrationStatus;
+use App\Domains\Repository\Exceptions\GitProviderRateLimitedException;
+use App\Domains\Repository\Jobs\Middleware\ReleaseWhenRateLimited;
+use App\Domains\Repository\Jobs\RegisterWebhookJob;
 use App\Models\Repository;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
 class RegisterWebhookAction
 {
+    public function __construct(
+        protected CreateProviderWebhookTask $createProviderWebhookTask,
+    ) {}
+
     /**
-     * Register a webhook for the given repository.
-     *
-     * Returns true if the webhook was registered successfully, false otherwise.
-     * Silently returns false for providers that don't support webhooks.
+     * Register a webhook for the given repository. While the provider is rate
+     * limited, the registration is queued until the limit resets.
      */
-    public function handle(Repository $repository): bool
+    public function handle(Repository $repository): WebhookRegistrationStatus
     {
         if (! $repository->provider->supportsWebhooks()) {
-            return false;
+            return WebhookRegistrationStatus::Failed;
         }
 
         if (! $repository->provider->supportsAutomaticWebhooks()) {
             return $this->activateManualWebhook($repository);
         }
 
-        try {
-            $provider = GitProviderFactory::make($repository);
+        $retryAfter = ReleaseWhenRateLimited::secondsLeft($repository);
 
-            // Delete existing webhook if present
-            if ($repository->webhook_id) {
-                try {
-                    $provider->deleteWebhook($repository->webhook_id);
-                } catch (\Exception $e) {
-                    Log::warning('Failed to delete old webhook, continuing with registration', [
-                        'repository' => $repository->uuid,
-                        'webhook_id' => $repository->webhook_id,
-                        'error' => $e->getMessage(),
-                    ]);
-                }
+        if ($retryAfter > 0) {
+            return $this->queue($repository, $retryAfter);
+        }
+
+        try {
+            $this->createProviderWebhookTask->handle($repository);
+
+            return WebhookRegistrationStatus::Registered;
+        } catch (\Exception $e) {
+            $rateLimit = GitProviderRateLimitedException::find($e);
+
+            if ($rateLimit !== null) {
+                ReleaseWhenRateLimited::remember($repository, $rateLimit->retryAfter);
+
+                return $this->queue($repository, $rateLimit->retryAfter);
             }
 
-            $secret = Str::random(40);
-            $callbackUrl = route($repository->provider->webhookRouteName(), $repository->uuid);
-
-            $result = $provider->createWebhook($callbackUrl, $secret);
-
-            $repository->update([
-                'webhook_id' => (string) $result['id'],
-                'webhook_secret' => $secret,
-            ]);
-
-            return true;
-        } catch (\Exception $e) {
             Log::error('Failed to register webhook', [
                 'repository' => $repository->uuid,
                 'error' => $e->getMessage(),
             ]);
 
-            return false;
+            return WebhookRegistrationStatus::Failed;
         }
     }
 
-    protected function activateManualWebhook(Repository $repository): bool
+    protected function queue(Repository $repository, int $retryAfter): WebhookRegistrationStatus
+    {
+        RegisterWebhookJob::dispatch($repository)->delay($retryAfter);
+
+        return WebhookRegistrationStatus::Queued;
+    }
+
+    protected function activateManualWebhook(Repository $repository): WebhookRegistrationStatus
     {
         $repository->update([
             'webhook_id' => 'manual',
             'webhook_secret' => Str::random(40),
         ]);
 
-        return true;
+        return WebhookRegistrationStatus::Registered;
     }
 }

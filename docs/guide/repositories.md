@@ -71,6 +71,8 @@ Pricore doesn't sync on a schedule, so without a working webhook, versions only 
 
 The repository page shows the status of the last sync, and **Sync History** lists earlier ones with their counts and errors. With [Reverb](/getting-started/configuration#realtime-updates-reverb) configured, the status updates without reloading the page.
 
+When the provider's rate limit is reached, syncs and webhook registrations of all repositories using the same credential wait until it resets, for up to six hours, and then continue on their own.
+
 ### Webhooks
 
 For GitHub, GitLab and Bitbucket, Pricore registers the webhook when you add the repository. If it was deleted or changed on the provider's side, use **Re-register Webhook** on the repository page.
