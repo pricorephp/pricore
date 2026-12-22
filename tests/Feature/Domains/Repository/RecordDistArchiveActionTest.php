@@ -112,3 +112,22 @@ it('deletes only the old file when a renamed package records a new path for the 
     $disk->assertExists('new.zip');
     expect(DistArchive::query()->sole()->path)->toBe('new.zip');
 });
+
+it('clears the rebuild state of an archive recorded again', function () {
+    $packageVersion = PackageVersion::factory()->for($this->package)->atPath('packages/billing')->create([
+        'version' => 'dev-main',
+        'source_reference' => 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+    ]);
+
+    $archive = DistArchive::factory()->forPackageVersion($packageVersion)->create([
+        'file_removed_at' => now(),
+        'rebuild_failed_at' => now(),
+    ]);
+
+    ($this->record)($packageVersion, 'acme/acme/test-package/dev-main_aaaaaaaaaaaa.zip', 'sha-one');
+
+    expect($archive->fresh())
+        ->file_removed_at->toBeNull()
+        ->rebuild_failed_at->toBeNull()
+        ->source_path->toBe('packages/billing');
+});

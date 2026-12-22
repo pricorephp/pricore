@@ -21,7 +21,7 @@ The token is missing, wrong, expired or for another organization. [Access tokens
 
 ### Installing an old lock file answers 404 {#lock-file-404}
 
-The archive of that commit was removed by `dist:cleanup`. Run `composer update` for the package, or raise the [retention period](/guide/dist-mirroring#cleaning-up).
+The archive of that commit was removed by `dist:cleanup` and could not be [built again](/guide/dist-mirroring#rebuilding-removed-archives). Run `composer update` for the package, or raise the [retention period](/guide/dist-mirroring#cleaning-up).
 
 ## Syncing
 
