@@ -5,6 +5,10 @@ import react, { reactCompilerPreset } from '@vitejs/plugin-react';
 import laravel from 'laravel-vite-plugin';
 import { defineConfig, loadEnv } from 'vite';
 
+// Wayfinder reads the cached routes when they exist, and during an update those are still the previous version's.
+// Point its artisan process at a file that is never written, so it always reads the route files.
+process.env.APP_ROUTES_CACHE = 'bootstrap/cache/routes-wayfinder.php';
+
 export default defineConfig(({ mode }) => {
     const port = Number(loadEnv(mode, process.cwd(), '').VITE_PORT) || undefined;
 

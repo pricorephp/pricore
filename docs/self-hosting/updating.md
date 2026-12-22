@@ -52,6 +52,7 @@ php artisan down
 git fetch --tags
 git checkout v0.63.0
 composer install --no-dev --optimize-autoloader
+php artisan route:clear
 npm ci
 npm run build
 php artisan migrate --force
