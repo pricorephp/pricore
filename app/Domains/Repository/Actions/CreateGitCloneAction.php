@@ -21,7 +21,10 @@ class CreateGitCloneAction
         protected GitCloneCache $gitCloneCache,
     ) {}
 
-    public function handle(Repository $repository): ?string
+    /**
+     * Without a path, the clone lives where the repository's syncs keep theirs.
+     */
+    public function handle(Repository $repository, ?string $clonePath = null): ?string
     {
         if ($repository->provider !== GitProvider::Git) {
             return null;
@@ -31,7 +34,7 @@ class CreateGitCloneAction
         // predate that validation, and the host may have moved since it was added.
         $gitRemote = $this->gitRemotePolicy->resolve($repository->repo_identifier);
 
-        $clonePath = $this->gitCloneCache->checkout($repository, $gitRemote);
+        $clonePath ??= $this->gitCloneCache->checkout($repository, $gitRemote);
 
         try {
             if (is_dir($clonePath)) {

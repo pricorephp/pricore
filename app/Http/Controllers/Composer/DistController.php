@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Composer;
 
+use App\Domains\Composer\Actions\RequestDistArchiveRebuildAction;
 use App\Domains\Composer\Actions\ResolveDistArchiveAction;
 use App\Domains\Mirror\Actions\FetchMirrorDistOnDemandAction;
 use App\Domains\Mirror\Exceptions\MirrorDistDownloadException;
@@ -30,6 +31,7 @@ class DistController extends Controller
         string $version,
         string $reference,
         ResolveDistArchiveAction $resolveDistArchiveAction,
+        RequestDistArchiveRebuildAction $requestDistArchiveRebuildAction,
         FetchMirrorDistOnDemandAction $fetchMirrorDistOnDemandAction,
         PackageAccessResolverInterface $packageAccessResolver,
     ): Response {
@@ -56,6 +58,16 @@ class DistController extends Controller
             version: $version,
             reference: $reference,
         );
+
+        if (! $distPath && $requestDistArchiveRebuildAction->handle($visiblePackage, $version, $reference)) {
+            // Composer 2.11+ retries a 503 up to three times, waiting as long as
+            // Retry-After asks (60 seconds at most), before falling back to source.
+            // Older versions retry within a second, so they fall back at once.
+            return response()->json(['error' => 'The archive is being built, retry shortly'], 503, [
+                'Retry-After' => '60',
+                'Cache-Control' => 'no-store',
+            ]);
+        }
 
         if (! $distPath) {
             try {
