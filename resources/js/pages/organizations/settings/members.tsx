@@ -62,6 +62,15 @@ interface Props {
 type SortKey = 'name' | 'role' | 'joined';
 type SortDirection = 'asc' | 'desc';
 
+const sortOptions: Record<`${SortKey}:${SortDirection}`, string> = {
+    'name:asc': 'Name (A–Z)',
+    'name:desc': 'Name (Z–A)',
+    'role:asc': 'Role (highest first)',
+    'role:desc': 'Role (lowest first)',
+    'joined:desc': 'Joined (newest first)',
+    'joined:asc': 'Joined (oldest first)',
+};
+
 const roleOrder: Record<string, number> = { owner: 0, admin: 1, member: 2 };
 
 export default function Members({ members, invitations, roleOptions }: Props) {
@@ -295,6 +304,28 @@ export default function Members({ members, invitations, roleOptions }: Props) {
                         ))}
                     </SelectContent>
                 </Select>
+                <Select
+                    value={`${sortKey}:${sortDirection}`}
+                    onValueChange={(value) => {
+                        const [key, direction] = value.split(':');
+                        setSortKey(key as SortKey);
+                        setSortDirection(direction as SortDirection);
+                    }}
+                >
+                    <SelectTrigger
+                        className="w-full sm:hidden"
+                        aria-label="Sort members"
+                    >
+                        <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                        {Object.entries(sortOptions).map(([value, label]) => (
+                            <SelectItem key={value} value={value}>
+                                {label}
+                            </SelectItem>
+                        ))}
+                    </SelectContent>
+                </Select>
             </div>
 
             <Table className="bg-card max-sm:block">
@@ -364,6 +395,14 @@ export default function Members({ members, invitations, roleOptions }: Props) {
                                         <span className="text-muted-foreground">
                                             {member.email}
                                         </span>
+                                        {member.joinedAt && (
+                                            <span className="text-sm text-muted-foreground sm:hidden">
+                                                Joined{' '}
+                                                {new Date(
+                                                    member.joinedAt,
+                                                ).toLocaleDateString()}
+                                            </span>
+                                        )}
                                     </div>
                                 </div>
                             </TableCell>

@@ -31,6 +31,8 @@ export function Breadcrumbs({
 }: {
     breadcrumbs: BreadcrumbItemType[];
 }) {
+    const hasSwitcher = breadcrumbs.some(hasDropdown);
+
     return (
         <>
             {breadcrumbs.length > 0 && (
@@ -38,8 +40,13 @@ export function Breadcrumbs({
                     <BreadcrumbList className="flex-nowrap">
                         {breadcrumbs.map((item, index) => {
                             const isLast = index === breadcrumbs.length - 1;
-                            // Phones only have room for the current page and its parent.
-                            const isCollapsed = index < breadcrumbs.length - 2;
+                            // Phones have room for two items: the current page and the
+                            // switcher, or its parent when there is no switcher.
+                            const isCollapsed =
+                                !isLast &&
+                                (hasSwitcher
+                                    ? !hasDropdown(item)
+                                    : index < breadcrumbs.length - 2);
                             return (
                                 <Fragment key={index}>
                                     <BreadcrumbItem
@@ -47,7 +54,7 @@ export function Breadcrumbs({
                                             'min-w-0',
                                             // The parent gives way before the current page does.
                                             !isLast &&
-                                                'min-w-12 shrink-[99999] sm:min-w-0 sm:shrink',
+                                                'min-w-16 shrink-[99999] sm:min-w-0 sm:shrink',
                                             isCollapsed &&
                                                 'hidden sm:inline-flex',
                                         )}
