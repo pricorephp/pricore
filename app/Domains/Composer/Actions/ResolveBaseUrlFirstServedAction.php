@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\Cache;
 class ResolveBaseUrlFirstServedAction
 {
     /** Raise when the metadata format changes, so clients refetch what they cached. */
-    private const int FORMAT_VERSION = 2;
+    private const int FORMAT_VERSION = 3;
 
     /**
      * When the registry was first served under its current base URL.

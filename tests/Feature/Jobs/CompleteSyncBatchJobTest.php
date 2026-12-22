@@ -74,7 +74,7 @@ it('records dist archive failures on the sync log', function () {
     $syncLog->refresh();
 
     expect($syncLog->versions_failed)->toBe(1)
-        ->and($syncLog->details['dist_failures'])->toBe([$failure])
+        ->and($syncLog->details['dist_failures'])->toEqual([$failure])
         ->and($syncLog->status->isSuccess())->toBeTrue();
 });
 

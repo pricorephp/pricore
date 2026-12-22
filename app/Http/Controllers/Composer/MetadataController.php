@@ -29,7 +29,7 @@ class MetadataController extends Controller
     private const int SETTLED_AFTER_SECONDS = 5;
 
     /** Raise together with the one in ResolveBaseUrlFirstServedAction when the body changes. */
-    private const int FORMAT_VERSION = 2;
+    private const int FORMAT_VERSION = 3;
 
     public function __construct(
         protected ResolveBaseUrlFirstServedAction $resolveBaseUrlFirstServedAction,

@@ -11,6 +11,8 @@ use App\Models\Package;
 use App\Models\PackageVersion;
 use App\Models\Repository;
 use Illuminate\Contracts\Filesystem\Filesystem;
+use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use League\Flysystem\UnableToWriteFile;
@@ -149,6 +151,23 @@ it('reuses the archive of a branch for a tag at the same commit', function () {
 
     expect($tag->dist_shasum)->toBe(sha1('tree'))
         ->and($tag->dist_failed_at)->toBeNull();
+});
+
+it('locks versions by primary key only, so parallel syncs do not deadlock on MySQL', function () {
+    $outsideLevel = DB::transactionLevel();
+    $lookups = [];
+    DB::listen(function (QueryExecuted $query) use ($outsideLevel, &$lookups) {
+        if (DB::transactionLevel() > $outsideLevel && preg_match('/^select .* from .package_versions. where (.*)/', $query->sql, $matches)) {
+            $lookups[] = $matches[1];
+        }
+    });
+
+    ($this->syncBranch)(str_repeat('a', 40));
+    expect($lookups)->toBeEmpty();
+
+    ($this->syncBranch)(str_repeat('b', 40));
+    expect($lookups)->toHaveCount(1)
+        ->and($lookups[0])->toContain('uuid')->not->toContain('package_uuid');
 });
 
 it('publishes versions without an archive when dist archives are disabled', function () {

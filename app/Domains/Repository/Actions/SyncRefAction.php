@@ -276,14 +276,19 @@ class SyncRefAction
 
         $organizationSlug = $repository->organization->slug;
 
-        $status = DB::transaction(function () use ($metadata, $ref, $package, $sourceUrl, $sourcePath, $readme, $dist, $distFailedAt, $organizationSlug, $packageTag): string {
-            // Re-read under a lock: another ref of the same version may have
-            // published it while the archive was downloading
-            $version = PackageVersion::query()
-                ->where('package_uuid', $package->uuid)
-                ->where('version', $metadata->version)
-                ->lockForUpdate()
-                ->first();
+        // Another ref of the same version may have published it while the archive
+        // was downloading. Locked by primary key below: for a version that does not
+        // exist, MySQL locks the gap instead and deadlocks with parallel inserts.
+        // Read outside the transaction, where it would fix the snapshot.
+        $versionUuid = PackageVersion::query()
+            ->where('package_uuid', $package->uuid)
+            ->where('version', $metadata->version)
+            ->value('uuid');
+
+        $status = DB::transaction(function () use ($versionUuid, $metadata, $ref, $package, $sourceUrl, $sourcePath, $readme, $dist, $distFailedAt, $organizationSlug, $packageTag): string {
+            $version = $versionUuid !== null
+                ? PackageVersion::query()->whereKey($versionUuid)->lockForUpdate()->first()
+                : null;
 
             if ($version && $packageTag !== null && $version->source_tag === $packageTag) {
                 return 'skipped';
