@@ -18,7 +18,8 @@ export function NavUser() {
         <DropdownMenu>
             <DropdownMenuTrigger asChild>
                 <button
-                    className="flex items-center gap-2 rounded-full py-1 pr-3 pl-1 transition-colors hover:bg-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="flex items-center gap-2 rounded-full p-1 transition-colors hover:bg-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:pr-3"
+                    aria-label={user.name}
                     data-test="sidebar-menu-button"
                 >
                     <Avatar className="size-8">
@@ -30,7 +31,9 @@ export function NavUser() {
                             {getInitials(user.name)}
                         </AvatarFallback>
                     </Avatar>
-                    <span className="font-medium">{user.name}</span>
+                    <span className="hidden font-medium sm:inline">
+                        {user.name}
+                    </span>
                 </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent

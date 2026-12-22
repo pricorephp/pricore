@@ -209,7 +209,7 @@ export default function Packages({
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title={`Packages - ${organization.name}`} />
 
-            <div className="mx-auto w-full max-w-7xl space-y-6 p-6">
+            <div className="mx-auto w-full max-w-7xl space-y-6 p-4 sm:p-6">
                 <div className="flex flex-wrap items-center justify-between gap-4">
                     <HeadingSmall
                         title="Packages"
@@ -219,7 +219,7 @@ export default function Packages({
                                 : 'Composer packages in this organization'
                         }
                     />
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2 max-sm:[&_svg]:hidden">
                         {canUploadPackages && (
                             <Button
                                 variant="secondary"
@@ -392,7 +392,7 @@ export default function Packages({
                                                             organization.slug,
                                                             pkg.uuid,
                                                         ])}
-                                                        className="group flex items-center gap-6 px-4 py-3 transition-colors hover:bg-accent/50"
+                                                        className="group flex items-center gap-3 px-4 py-3 transition-colors hover:bg-accent/50 sm:gap-6"
                                                     >
                                                         <PackageCard
                                                             package={pkg}

@@ -168,14 +168,15 @@ function CopyInstallButton({ text }: { text: string }) {
                 <button
                     type="button"
                     onClick={copyToClipboard}
-                    className="inline-flex shrink-0 items-center gap-1.5 rounded-md border bg-card px-2 py-1 text-xs text-muted-foreground opacity-0 transition-opacity group-hover/version:opacity-100 hover:bg-muted hover:text-foreground focus-visible:opacity-100"
+                    aria-label="Copy install command"
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-md border bg-card px-2 py-1 text-xs text-muted-foreground opacity-0 transition-opacity group-hover/version:opacity-100 hover:bg-muted hover:text-foreground focus-visible:opacity-100 pointer-coarse:opacity-100"
                 >
                     {copied ? (
                         <Check className="size-3 text-emerald-600 dark:text-emerald-400" />
                     ) : (
                         <Terminal className="size-3" />
                     )}
-                    <span className="font-mono">
+                    <span className="hidden font-mono sm:inline">
                         {copied ? 'Copied!' : 'composer require'}
                     </span>
                 </button>
@@ -710,6 +711,17 @@ function VersionRow({
                     {version.version}
                 </span>
                 {isLatest && <Badge>Latest</Badge>}
+                {version.affectedCount > 0 && (
+                    <ShieldAlert
+                        aria-label={`${version.affectedCount} ${version.highestAffectedSeverity ?? 'issue'}`}
+                        className={cn(
+                            'size-3.5 shrink-0 md:hidden',
+                            severityTextClasses[
+                                version.highestAffectedSeverity ?? 'low'
+                            ],
+                        )}
+                    />
+                )}
                 <span className="ml-auto pl-2">
                     <CopyInstallButton
                         text={`composer require ${packageName}:${version.version}`}
@@ -903,7 +915,7 @@ function VersionsTabContent({
                     </div>
 
                     {versions.last_page > 1 && (
-                        <div className="flex items-center justify-between">
+                        <div className="flex flex-wrap items-center justify-between gap-3">
                             <div className="text-muted-foreground">
                                 Showing{' '}
                                 {(versions.current_page - 1) *
@@ -916,7 +928,7 @@ function VersionsTabContent({
                                 )}{' '}
                                 of {versions.total} versions
                             </div>
-                            <div className="flex gap-2">
+                            <div className="flex flex-wrap gap-1 sm:gap-2">
                                 {versions.links.map((link, index) => {
                                     if (
                                         link.url === null ||
@@ -1155,10 +1167,10 @@ export default function PackageShow({
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title={`${pkg.name} - ${organization.name}`} />
 
-            <div className="mx-auto w-7xl space-y-6 p-6">
+            <div className="mx-auto w-full max-w-7xl space-y-6 p-4 sm:p-6">
                 <header className="flex flex-col gap-6 md:flex-row md:items-start md:justify-between">
                     <div className="flex min-w-0 gap-4">
-                        <div className="flex size-14 shrink-0 items-center justify-center rounded-xl border bg-surface-inset">
+                        <div className="hidden size-14 shrink-0 items-center justify-center rounded-xl border bg-surface-inset sm:flex">
                             <PackageIcon
                                 className="size-7 text-muted-foreground"
                                 strokeWidth={1.5}
@@ -1166,7 +1178,7 @@ export default function PackageShow({
                         </div>
                         <div className="min-w-0 space-y-1.5">
                             <div className="flex flex-wrap items-center gap-2.5">
-                                <h1 className="truncate text-3xl font-semibold tracking-tight">
+                                <h1 className="min-w-0 text-2xl font-semibold tracking-tight wrap-anywhere sm:text-3xl">
                                     {pkg.name}
                                 </h1>
                                 {pkg.latestVersion && (
@@ -1188,7 +1200,7 @@ export default function PackageShow({
                             />
                         </div>
                     </div>
-                    <div className="flex shrink-0 items-start gap-2">
+                    <div className="flex shrink-0 flex-wrap items-start gap-2">
                         {canUploadVersions && (
                             <Button
                                 variant="secondary"
@@ -1201,7 +1213,7 @@ export default function PackageShow({
                         <button
                             type="button"
                             onClick={() => setActiveTab('stats')}
-                            className="group/downloads text-left md:text-right"
+                            className="group/downloads order-first mr-auto text-left md:order-none md:mr-0 md:text-right"
                         >
                             <div className="text-muted-foreground transition-colors group-hover/downloads:text-foreground">
                                 Downloads
@@ -1279,7 +1291,7 @@ export default function PackageShow({
                 <InstallCommand packageName={pkg.name} />
 
                 <div className="space-y-6">
-                    <nav className="flex gap-6 border-b">
+                    <nav className="flex [scrollbar-width:none] gap-5 overflow-x-auto overflow-y-hidden border-b sm:gap-6">
                         {PACKAGE_TABS.map((tab) => {
                             const isActive = activeTab === tab.value;
 
@@ -1289,13 +1301,13 @@ export default function PackageShow({
                                     type="button"
                                     onClick={() => setActiveTab(tab.value)}
                                     className={cn(
-                                        '-mb-px flex shrink-0 items-center gap-2 border-b-2 pb-3 text-base font-medium transition-colors',
+                                        'flex shrink-0 items-center gap-2 border-b-2 pb-3 text-base font-medium transition-colors',
                                         isActive
                                             ? 'border-foreground text-foreground'
                                             : 'border-transparent text-muted-foreground hover:text-foreground',
                                     )}
                                 >
-                                    <tab.icon className="size-4" />
+                                    <tab.icon className="hidden size-4 sm:block" />
                                     {tab.label}
                                     {tab.value === 'versions' && (
                                         <span className="rounded-full bg-muted px-1.5 text-xs font-medium text-muted-foreground tabular-nums">

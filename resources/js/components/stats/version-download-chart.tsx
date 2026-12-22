@@ -5,6 +5,7 @@ import {
     ChartTooltipContent,
     type ChartConfig,
 } from '@/components/ui/chart';
+import { useIsMobile } from '@/hooks/use-mobile';
 import { cn, formatCompactNumber } from '@/lib/utils';
 import { DateTime } from 'luxon';
 import { useMemo } from 'react';
@@ -49,6 +50,7 @@ export function VersionDownloadChart({
     compact = false,
     className,
 }: VersionDownloadChartProps) {
+    const isMobile = useIsMobile();
     const { versions, chartData, chartConfig } = useMemo(() => {
         const versionNames = versionData.map((v) => v.version);
 
@@ -120,7 +122,12 @@ export function VersionDownloadChart({
                     >
                         <BarChart
                             data={chartData}
-                            margin={{ top: 4, right: 4, bottom: 0, left: 0 }}
+                            margin={{
+                                top: 4,
+                                right: isMobile ? 20 : 4,
+                                bottom: 0,
+                                left: 0,
+                            }}
                             barCategoryGap="25%"
                         >
                             <CartesianGrid
@@ -136,7 +143,7 @@ export function VersionDownloadChart({
                                 tickFormatter={(value: string) =>
                                     DateTime.fromISO(value).toFormat('LLL d')
                                 }
-                                interval={compact ? 4 : 2}
+                                interval={isMobile ? 6 : compact ? 4 : 2}
                                 className="text-xs"
                             />
                             <YAxis

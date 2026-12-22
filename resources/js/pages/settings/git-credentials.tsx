@@ -135,7 +135,7 @@ export default function GitCredentials({
                                 >
                                     <header className="flex items-center justify-between gap-4 px-4 py-3">
                                         <div className="flex items-center gap-3">
-                                            <div className="flex size-8 items-center justify-center rounded-md border bg-surface-inset">
+                                            <div className="flex size-8 shrink-0 items-center justify-center rounded-md border bg-surface-inset">
                                                 <GitProviderIcon
                                                     provider={provider}
                                                     className={cn(
@@ -242,7 +242,7 @@ export default function GitCredentials({
                         <section className="rounded-lg border bg-card">
                             <header className="flex items-center justify-between gap-4 px-4 py-3">
                                 <div className="flex items-center gap-3">
-                                    <div className="flex size-8 items-center justify-center rounded-md border bg-surface-inset">
+                                    <div className="flex size-8 shrink-0 items-center justify-center rounded-md border bg-surface-inset">
                                         <GitProviderIcon
                                             provider="git"
                                             className={cn(

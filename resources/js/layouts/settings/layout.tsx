@@ -1,4 +1,6 @@
+import { SettingsMobileNav } from '@/components/settings-mobile-nav';
 import { Button } from '@/components/ui/button';
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { Separator } from '@/components/ui/separator';
 import { cn, isSameUrl, resolveUrl } from '@/lib/utils';
 import { edit as editAppearance } from '@/routes/appearance';
@@ -82,9 +84,15 @@ export default function SettingsLayout({ children }: PropsWithChildren) {
     }
 
     const currentPath = window.location.pathname;
+    const navItems = sidebarNavItems.filter(
+        (item) => mcpEnabled || item !== connectedAppsNavItem,
+    );
+    const activeItem = navItems.find((item) =>
+        isSameUrl(currentPath, item.href),
+    );
 
     return (
-        <div className="mx-auto w-full max-w-7xl min-w-0 space-y-6 p-6">
+        <div className="mx-auto w-full max-w-7xl min-w-0 space-y-6 p-4 sm:p-6">
             <div>
                 <h1 className="mb-0.5 text-xl font-medium">
                     Personal Settings
@@ -96,35 +104,48 @@ export default function SettingsLayout({ children }: PropsWithChildren) {
 
             <Separator />
 
-            <div className="flex flex-col space-y-8 lg:flex-row lg:space-y-0 lg:space-x-12">
-                <aside className="w-full shrink-0 lg:w-48">
-                    <nav className="flex space-x-2 lg:flex-col lg:space-y-1 lg:space-x-0">
-                        {sidebarNavItems
-                            .filter(
-                                (item) =>
-                                    mcpEnabled || item !== connectedAppsNavItem,
-                            )
-                            .map((item, index) => (
-                                <Button
-                                    key={`${resolveUrl(item.href)}-${index}`}
-                                    size="sm"
-                                    variant="ghost"
-                                    asChild
-                                    className={cn('w-full justify-start', {
-                                        'bg-muted': isSameUrl(
-                                            currentPath,
-                                            item.href,
-                                        ),
-                                    })}
-                                >
-                                    <Link href={item.href}>
-                                        {item.icon && (
-                                            <item.icon className="h-4 w-4" />
-                                        )}
-                                        {item.title}
-                                    </Link>
-                                </Button>
-                            ))}
+            <SettingsMobileNav current={activeItem}>
+                {navItems.map((item) => (
+                    <DropdownMenuItem
+                        key={resolveUrl(item.href)}
+                        asChild
+                        className={cn(
+                            'py-2',
+                            item === activeItem && 'bg-accent',
+                        )}
+                    >
+                        <Link href={item.href}>
+                            {item.icon && <item.icon />}
+                            {item.title}
+                        </Link>
+                    </DropdownMenuItem>
+                ))}
+            </SettingsMobileNav>
+
+            <div className="flex flex-col gap-6 lg:flex-row lg:gap-12">
+                <aside className="hidden w-48 shrink-0 lg:block">
+                    <nav className="flex flex-col space-y-1">
+                        {navItems.map((item, index) => (
+                            <Button
+                                key={`${resolveUrl(item.href)}-${index}`}
+                                size="sm"
+                                variant="ghost"
+                                asChild
+                                className={cn('w-full justify-start', {
+                                    'bg-muted': isSameUrl(
+                                        currentPath,
+                                        item.href,
+                                    ),
+                                })}
+                            >
+                                <Link href={item.href}>
+                                    {item.icon && (
+                                        <item.icon className="h-4 w-4" />
+                                    )}
+                                    {item.title}
+                                </Link>
+                            </Button>
+                        ))}
                     </nav>
                 </aside>
 

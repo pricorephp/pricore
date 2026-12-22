@@ -36,7 +36,7 @@ export default function SshKeys({ organization, sshKeys }: SshKeysPageProps) {
 
     return (
         <div className="space-y-6">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                     <h3 className="text-lg font-medium">SSH Keys</h3>
                     <p className="text-muted-foreground">
@@ -109,13 +109,13 @@ function SshKeyCard({
 
     return (
         <div className="rounded-lg border bg-card p-4">
-            <div className="flex items-start justify-between">
-                <div className="space-y-1">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                <div className="min-w-0 space-y-1">
                     <div className="flex items-center gap-2">
                         <KeyRound className="h-4 w-4 text-muted-foreground" />
                         <h4 className="font-medium">{sshKey.name}</h4>
                     </div>
-                    <p className="font-mono text-sm text-muted-foreground">
+                    <p className="font-mono text-sm break-all text-muted-foreground">
                         {sshKey.fingerprint}
                     </p>
                     <p className="text-sm text-muted-foreground">

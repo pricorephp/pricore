@@ -32,8 +32,8 @@ export default function Dashboard() {
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title="Dashboard" />
 
-            <div className="mx-auto w-7xl space-y-6 p-6">
-                <div className="flex items-center justify-between">
+            <div className="mx-auto w-full max-w-7xl space-y-6 p-4 sm:p-6">
+                <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <HeadingSmall
                         title="Your Organizations"
                         description="Select an organization to manage packages and repositories"
@@ -55,7 +55,7 @@ export default function Dashboard() {
                         }}
                     />
                 ) : (
-                    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                         {auth.organizations.map((org) => (
                             <Link
                                 key={org.uuid}

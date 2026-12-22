@@ -32,14 +32,14 @@ export default function ReleaseNotesDialog({
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent className="flex max-h-[80vh] w-full flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl">
-                <DialogHeader className="border-b border-border px-6 pt-5 pb-4">
+                <DialogHeader className="border-b border-border px-(--panel-padding) pt-5 pb-4">
                     <DialogTitle>Release notes</DialogTitle>
                     <DialogDescription>
                         {renderStatusLine(info)}
                     </DialogDescription>
                 </DialogHeader>
 
-                <div className="flex-1 overflow-y-auto px-6 py-4">
+                <div className="flex-1 overflow-y-auto px-(--panel-padding) py-4">
                     {releases.length === 0 ? (
                         <p className="text-muted-foreground">
                             Couldn&apos;t load release notes.{' '}
@@ -68,7 +68,7 @@ export default function ReleaseNotesDialog({
                     )}
                 </div>
 
-                <div className="border-t border-border px-6 py-3 text-right">
+                <div className="border-t border-border px-(--panel-padding) py-3 text-right">
                     <a
                         href="https://github.com/pricorephp/pricore/releases"
                         target="_blank"

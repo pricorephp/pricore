@@ -142,9 +142,9 @@ export default function RepositoryShow({
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title={`${repository.name} - ${organization.name}`} />
 
-            <div className="mx-auto w-7xl space-y-6 p-6">
+            <div className="mx-auto w-full max-w-7xl space-y-6 p-4 sm:p-6">
                 <Card className="gap-0 py-0">
-                    <div className="flex items-start justify-between gap-4 p-6">
+                    <div className="flex items-start justify-between gap-4 p-(--panel-padding)">
                         <div className="flex min-w-0 items-center gap-4">
                             <div className="flex size-12 shrink-0 items-center justify-center rounded-lg border bg-surface-inset">
                                 <GitProviderIcon
@@ -164,10 +164,10 @@ export default function RepositoryShow({
                                         href={repository.url}
                                         target="_blank"
                                         rel="noopener noreferrer"
-                                        className="inline-flex items-center gap-1.5 font-mono text-muted-foreground transition-colors hover:text-foreground"
+                                        className="inline-flex max-w-full items-center gap-1.5 font-mono wrap-anywhere text-muted-foreground transition-colors hover:text-foreground"
                                     >
                                         {repository.repoIdentifier}
-                                        <ExternalLink className="size-3.5" />
+                                        <ExternalLink className="size-3.5 shrink-0" />
                                     </a>
                                 ) : (
                                     <span className="font-mono text-muted-foreground">
@@ -191,8 +191,14 @@ export default function RepositoryShow({
                         </div>
                         <DropdownMenu>
                             <DropdownMenuTrigger asChild>
-                                <Button variant="secondary">
-                                    Actions
+                                <Button
+                                    variant="secondary"
+                                    className="shrink-0"
+                                    aria-label="Actions"
+                                >
+                                    <span className="hidden sm:inline">
+                                        Actions
+                                    </span>
                                     <EllipsisVertical className="size-4" />
                                 </Button>
                             </DropdownMenuTrigger>
@@ -303,7 +309,7 @@ export default function RepositoryShow({
                                         organization.slug,
                                         pkg.uuid,
                                     ])}
-                                    className="group flex items-center gap-6 px-4 py-3 transition-colors hover:bg-accent/50"
+                                    className="group flex items-center gap-3 px-4 py-3 transition-colors hover:bg-accent/50 sm:gap-6"
                                 >
                                     <PackageCard package={pkg} hideRepository />
                                 </Link>
@@ -325,7 +331,7 @@ export default function RepositoryShow({
                 </div>
 
                 <div className="space-y-4">
-                    <div className="flex items-end justify-between gap-4">
+                    <div className="flex flex-wrap items-end justify-between gap-4">
                         <HeadingSmall
                             title="Sync History"
                             description="Recent synchronization attempts and their results"
@@ -333,7 +339,7 @@ export default function RepositoryShow({
                         {syncLogs.length > 0 && (
                             <SyncHealthStrip
                                 syncs={syncLogs}
-                                className="items-end"
+                                className="items-start sm:items-end"
                             />
                         )}
                     </div>
@@ -371,12 +377,15 @@ export default function RepositoryShow({
                                         <span className="font-medium">
                                             {log.statusLabel}
                                         </span>
-                                        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                                        <div className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
                                             <RelativeTime
                                                 datetime={log.startedAt}
+                                                className="whitespace-nowrap"
                                             />
-                                            <span>&middot;</span>
-                                            <span>
+                                            <span className="hidden sm:inline">
+                                                &middot;
+                                            </span>
+                                            <span className="whitespace-nowrap">
                                                 {formatDuration(
                                                     log.startedAt,
                                                     log.completedAt,

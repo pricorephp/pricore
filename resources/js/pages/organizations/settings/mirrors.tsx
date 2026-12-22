@@ -53,7 +53,7 @@ export default function Mirrors({
 
     return (
         <div className="space-y-6">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                     <h3 className="text-lg font-medium">Registry Mirrors</h3>
                     <p className="text-muted-foreground">
@@ -73,19 +73,19 @@ export default function Mirrors({
                         <Link
                             key={mirror.uuid}
                             href={show.url([organization.slug, mirror.uuid])}
-                            className="group flex items-center justify-between px-4 py-3 transition-colors hover:bg-accent/50"
+                            className="group flex items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-accent/50"
                         >
-                            <div className="flex items-center gap-3">
+                            <div className="flex min-w-0 items-center gap-3">
                                 {isPackagistUrl(mirror.url) ? (
-                                    <Boxes className="h-5 w-5 text-muted-foreground" />
+                                    <Boxes className="h-5 w-5 shrink-0 text-muted-foreground" />
                                 ) : (
-                                    <Copy className="h-5 w-5 text-muted-foreground" />
+                                    <Copy className="h-5 w-5 shrink-0 text-muted-foreground" />
                                 )}
-                                <div className="space-y-1">
+                                <div className="min-w-0 space-y-1">
                                     <span className="font-medium transition-colors group-hover:text-primary">
                                         {mirror.name}
                                     </span>
-                                    <div className="flex items-center gap-3 text-sm text-muted-foreground">
+                                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
                                         <Badge
                                             variant={getSyncStatusVariant(
                                                 mirror.syncStatus,

@@ -128,9 +128,9 @@ export default function Organizations() {
                                 ({ organization, role, isOwner }) => (
                                     <Card key={organization.uuid}>
                                         <CardHeader>
-                                            <div className="flex items-start justify-between">
+                                            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                                                 <div>
-                                                    <CardTitle className="flex items-center gap-2">
+                                                    <CardTitle className="flex flex-wrap items-center gap-2">
                                                         {organization.name}
                                                         <Badge
                                                             variant={getRoleBadgeVariant(

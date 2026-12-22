@@ -31,7 +31,7 @@ export default function EditTokenDialog({
 }: EditTokenDialogProps) {
     return (
         <Dialog open={isOpen} onOpenChange={onClose}>
-            <DialogContent className="max-h-[90vh] overflow-y-auto">
+            <DialogContent>
                 <DialogHeader>
                     <DialogTitle>Edit Token</DialogTitle>
                     <DialogDescription>

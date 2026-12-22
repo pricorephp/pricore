@@ -32,10 +32,12 @@ export default function TokenList({
             {tokens.map((token, index) => (
                 <div key={token.uuid}>
                     {index > 0 && <Separator />}
-                    <div className="flex items-start justify-between py-3">
-                        <div className="flex-1 space-y-0.5">
-                            <div className="flex items-center gap-2">
-                                <h3 className="font-medium">{token.name}</h3>
+                    <div className="flex items-start justify-between gap-3 py-3">
+                        <div className="min-w-0 flex-1 space-y-0.5">
+                            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                                <h3 className="font-medium wrap-anywhere">
+                                    {token.name}
+                                </h3>
                                 {token.canPublish && (
                                     <Badge variant="secondary">
                                         Can publish

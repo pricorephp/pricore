@@ -36,7 +36,7 @@ export default function CreateTokenDialog({
 }: CreateTokenDialogProps) {
     return (
         <Dialog open={isOpen} onOpenChange={onClose}>
-            <DialogContent className="max-h-[90vh] overflow-y-auto">
+            <DialogContent>
                 <DialogHeader>
                     <DialogTitle>Create Access Token</DialogTitle>
                     <DialogDescription>{description}</DialogDescription>

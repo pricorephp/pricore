@@ -167,7 +167,7 @@ export default function Members({ members, invitations, roleOptions }: Props) {
 
     return (
         <div className="space-y-6">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-4">
                 <div>
                     <h3 className="text-lg font-medium">Members</h3>
                     <p className="text-muted-foreground">
@@ -297,8 +297,8 @@ export default function Members({ members, invitations, roleOptions }: Props) {
                 </Select>
             </div>
 
-            <Table className="bg-card">
-                <TableHeader>
+            <Table className="bg-card max-sm:block">
+                <TableHeader className="max-sm:hidden">
                     <TableRow>
                         <TableHead>
                             <SortButton
@@ -330,22 +330,25 @@ export default function Members({ members, invitations, roleOptions }: Props) {
                         <TableHead className="text-right">Actions</TableHead>
                     </TableRow>
                 </TableHeader>
-                <TableBody>
+                <TableBody className="max-sm:block">
                     {visibleMembers.length === 0 && (
                         <TableRow>
                             <TableCell
                                 colSpan={4}
-                                className="py-8 text-center text-muted-foreground"
+                                className="py-8 text-center text-muted-foreground max-sm:block"
                             >
                                 No members match your filters.
                             </TableCell>
                         </TableRow>
                     )}
                     {visibleMembers.map((member) => (
-                        <TableRow key={member.uuid}>
-                            <TableCell>
+                        <TableRow
+                            key={member.uuid}
+                            className="max-sm:flex max-sm:flex-wrap max-sm:items-center"
+                        >
+                            <TableCell className="max-sm:basis-full max-sm:pb-0">
                                 <div className="flex items-center gap-3">
-                                    <Avatar className="h-8 w-8">
+                                    <Avatar className="h-8 w-8 shrink-0">
                                         <AvatarImage
                                             src={member.avatar ?? undefined}
                                             alt={member.name}
@@ -354,7 +357,7 @@ export default function Members({ members, invitations, roleOptions }: Props) {
                                             {getInitials(member.name)}
                                         </AvatarFallback>
                                     </Avatar>
-                                    <div className="flex flex-col">
+                                    <div className="flex min-w-0 flex-col wrap-anywhere">
                                         <span className="font-medium">
                                             {member.name}
                                         </span>
@@ -364,7 +367,7 @@ export default function Members({ members, invitations, roleOptions }: Props) {
                                     </div>
                                 </div>
                             </TableCell>
-                            <TableCell>
+                            <TableCell className="max-sm:flex-1">
                                 <Select
                                     value={member.role}
                                     onValueChange={(role) =>
@@ -391,7 +394,7 @@ export default function Members({ members, invitations, roleOptions }: Props) {
                                     </SelectContent>
                                 </Select>
                             </TableCell>
-                            <TableCell>
+                            <TableCell className="max-sm:hidden">
                                 {member.joinedAt
                                     ? new Date(
                                           member.joinedAt,
@@ -421,8 +424,8 @@ export default function Members({ members, invitations, roleOptions }: Props) {
                     <h4 className="text-sm font-medium text-muted-foreground">
                         Pending Invitations
                     </h4>
-                    <Table>
-                        <TableHeader>
+                    <Table className="bg-card max-sm:block">
+                        <TableHeader className="max-sm:hidden">
                             <TableRow>
                                 <TableHead>Email</TableHead>
                                 <TableHead>Role</TableHead>
@@ -432,16 +435,21 @@ export default function Members({ members, invitations, roleOptions }: Props) {
                                 </TableHead>
                             </TableRow>
                         </TableHeader>
-                        <TableBody>
+                        <TableBody className="max-sm:block">
                             {invitations.map((invitation) => (
-                                <TableRow key={invitation.uuid}>
-                                    <TableCell>
+                                <TableRow
+                                    key={invitation.uuid}
+                                    className="max-sm:flex max-sm:flex-wrap max-sm:items-center"
+                                >
+                                    <TableCell className="max-sm:basis-full max-sm:pb-0">
                                         <div className="flex items-center gap-2 text-muted-foreground">
                                             <Mail className="h-4 w-4 shrink-0" />
-                                            <span>{invitation.email}</span>
+                                            <span className="min-w-0 wrap-anywhere">
+                                                {invitation.email}
+                                            </span>
                                         </div>
                                     </TableCell>
-                                    <TableCell>
+                                    <TableCell className="max-sm:flex-1">
                                         <Badge
                                             variant={getRoleBadgeVariant(
                                                 invitation.role,
@@ -450,7 +458,7 @@ export default function Members({ members, invitations, roleOptions }: Props) {
                                             {roleOptions[invitation.role]}
                                         </Badge>
                                     </TableCell>
-                                    <TableCell>
+                                    <TableCell className="max-sm:hidden">
                                         {invitation.createdAt
                                             ? new Date(
                                                   invitation.createdAt,

@@ -90,7 +90,7 @@ export default function OrganizationShow({
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title={organization.name} />
 
-            <div className="mx-auto w-7xl space-y-8 p-6">
+            <div className="mx-auto w-full max-w-7xl space-y-8 p-4 sm:p-6">
                 <header className="flex flex-wrap items-end justify-between gap-4">
                     <div className="space-y-1">
                         <h1 className="text-2xl font-semibold tracking-tight">
@@ -141,7 +141,7 @@ export default function OrganizationShow({
                             href={`/organizations/${organization.slug}/repositories`}
                             linkLabel="All repositories"
                         />
-                        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                             {repositories.map((repository) => (
                                 <RepositoryTile
                                     key={repository.uuid}
@@ -153,7 +153,7 @@ export default function OrganizationShow({
                     </section>
                 )}
 
-                <div className="grid gap-6 lg:grid-cols-3">
+                <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
                     <Deferred
                         data="securityStats"
                         fallback={<SecurityPanelSkeleton />}
@@ -172,7 +172,7 @@ export default function OrganizationShow({
                     />
                 </div>
 
-                <div className="grid gap-6 lg:grid-cols-3">
+                <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
                     <div className="lg:col-span-2">
                         {/* Activity Timeline */}
                         <Deferred
@@ -323,7 +323,7 @@ function RepositoryTile({
                     </div>
                 </div>
             </div>
-            <div className="flex items-end justify-between gap-3">
+            <div className="flex flex-wrap items-end justify-between gap-3">
                 <div className="min-w-0 space-y-1">
                     <div className="flex items-center gap-2 font-medium">
                         <StatusDot tone={statusTone(repository.syncStatus)} />

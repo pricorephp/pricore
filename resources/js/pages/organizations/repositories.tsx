@@ -72,13 +72,13 @@ export default function Repositories({
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title={`Repositories - ${organization.name}`} />
 
-            <div className="mx-auto w-7xl space-y-6 p-6">
-                <div className="flex items-center justify-between">
+            <div className="mx-auto w-full max-w-7xl space-y-6 p-4 sm:p-6">
+                <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <HeadingSmall
                         title="Repositories"
                         description="Connected Git repositories for automatic package syncing"
                     />
-                    <div className="flex gap-2">
+                    <div className="flex flex-wrap gap-2 max-sm:[&_svg]:hidden">
                         {configuredProviders.length > 0 && (
                             <Button
                                 variant="outline"
@@ -119,11 +119,11 @@ export default function Repositories({
                                 />
                                 <div className="min-w-0 flex-1 space-y-1">
                                     <div className="flex items-center gap-2">
-                                        <span className="font-medium transition-colors group-hover:text-primary">
+                                        <span className="truncate font-medium transition-colors group-hover:text-primary">
                                             {repo.name}
                                         </span>
                                     </div>
-                                    <div className="flex items-center gap-3 text-sm text-muted-foreground">
+                                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
                                         <Badge
                                             variant={getSyncStatusVariant(
                                                 repo.syncStatus,

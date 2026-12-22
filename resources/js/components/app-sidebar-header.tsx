@@ -18,16 +18,17 @@ export function AppSidebarHeader({
     );
 
     return (
-        <header className="flex h-16 shrink-0 items-center justify-between gap-2 border-b px-6 md:px-4">
-            <div className="flex items-center gap-2">
-                <SidebarTrigger className="-ml-1 md:hidden" />
+        <header className="flex h-16 shrink-0 items-center justify-between gap-2 border-b px-4">
+            <div className="flex min-w-0 items-center gap-2">
+                <SidebarTrigger className="-ml-1 shrink-0 md:hidden" />
                 <Breadcrumbs breadcrumbs={breadcrumbs} />
             </div>
-            <div className="flex items-center gap-4">
+            <div className="flex shrink-0 items-center gap-2 sm:gap-4">
                 <button
                     type="button"
+                    aria-label="Search"
                     onClick={() => setOpen(true)}
-                    className="flex h-9.5 cursor-pointer items-center gap-2 rounded-lg border border-input bg-background pr-2 pl-3 text-muted-foreground transition-all duration-150 hover:bg-accent hover:text-accent-foreground active:scale-[0.98]"
+                    className="flex h-9.5 cursor-pointer items-center gap-2 rounded-lg border border-input bg-background px-3 text-muted-foreground transition-all duration-150 hover:bg-accent hover:text-accent-foreground active:scale-[0.98] lg:pr-2"
                 >
                     <SearchIcon className="size-4" />
                     <span className="mr-1 hidden lg:inline">Search...</span>

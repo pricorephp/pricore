@@ -1,5 +1,11 @@
+import { SettingsMobileNav } from '@/components/settings-mobile-nav';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import {
+    DropdownMenuItem,
+    DropdownMenuLabel,
+    DropdownMenuSeparator,
+} from '@/components/ui/dropdown-menu';
 import { Separator } from '@/components/ui/separator';
 import AppLayout from '@/layouts/app-layout';
 import { createOrganizationBreadcrumb } from '@/lib/breadcrumbs';
@@ -27,7 +33,7 @@ import {
     Users,
     UsersRound,
 } from 'lucide-react';
-import { type PropsWithChildren, useMemo } from 'react';
+import { Fragment, type PropsWithChildren, useMemo } from 'react';
 
 type OrganizationData =
     App.Domains.Organization.Contracts.Data.OrganizationData;
@@ -151,12 +157,19 @@ function SettingsContent({ children }: PropsWithChildren) {
         return null;
     }
 
+    const isActive = (item: SidebarNavItem) =>
+        currentPath === item.href || currentPath.startsWith(`${item.href}/`);
+
+    const activeItem = sidebarNavGroups
+        .flatMap((group) => group.items)
+        .find(isActive);
+
     const hasBadges = sidebarNavGroups.some((group) =>
         group.items.some((item) => item.badge),
     );
 
     return (
-        <div className="mx-auto w-full max-w-7xl min-w-0 space-y-6 p-6">
+        <div className="mx-auto w-full max-w-7xl min-w-0 space-y-6 p-4 sm:p-6">
             <div>
                 <h1 className="mb-0.5 text-xl font-medium">
                     Organization Settings
@@ -168,10 +181,50 @@ function SettingsContent({ children }: PropsWithChildren) {
 
             <Separator />
 
-            <div className="flex flex-col space-y-8 lg:flex-row lg:space-y-0 lg:space-x-12">
+            <SettingsMobileNav current={activeItem}>
+                {sidebarNavGroups.map((group) => (
+                    <Fragment key={group.label}>
+                        <DropdownMenuLabel className="text-xs text-muted-foreground">
+                            {group.label}
+                        </DropdownMenuLabel>
+                        {group.items.map((item) => (
+                            <DropdownMenuItem
+                                key={item.href}
+                                asChild
+                                className={cn(
+                                    'py-2',
+                                    isActive(item) && 'bg-accent',
+                                )}
+                            >
+                                <Link href={item.href}>
+                                    <item.icon />
+                                    {item.title}
+                                    {item.badge && (
+                                        <Badge
+                                            variant="outline"
+                                            className="ml-auto text-[10px]"
+                                        >
+                                            {item.badge}
+                                        </Badge>
+                                    )}
+                                </Link>
+                            </DropdownMenuItem>
+                        ))}
+                    </Fragment>
+                ))}
+                <DropdownMenuSeparator />
+                <DropdownMenuItem asChild className="py-2">
+                    <Link href="/settings/profile">
+                        <ArrowRight />
+                        Personal Settings
+                    </Link>
+                </DropdownMenuItem>
+            </SettingsMobileNav>
+
+            <div className="flex flex-col gap-6 lg:flex-row lg:gap-12">
                 <aside
                     className={cn(
-                        'w-full shrink-0',
+                        'hidden shrink-0 lg:block',
                         hasBadges ? 'lg:w-60' : 'lg:w-48',
                     )}
                 >
@@ -181,13 +234,8 @@ function SettingsContent({ children }: PropsWithChildren) {
                                 <p className="mb-1 px-3 text-xs font-medium tracking-wide text-muted-foreground uppercase">
                                     {group.label}
                                 </p>
-                                <div className="flex flex-wrap gap-1 lg:flex-col lg:flex-nowrap">
+                                <div className="flex flex-col gap-1">
                                     {group.items.map((item) => {
-                                        const isActive =
-                                            currentPath === item.href ||
-                                            currentPath.startsWith(
-                                                `${item.href}/`,
-                                            );
                                         return (
                                             <Button
                                                 key={item.href}
@@ -195,9 +243,10 @@ function SettingsContent({ children }: PropsWithChildren) {
                                                 variant="ghost"
                                                 asChild
                                                 className={cn(
-                                                    'justify-start lg:w-full',
+                                                    'w-full justify-start',
                                                     {
-                                                        'bg-muted': isActive,
+                                                        'bg-muted':
+                                                            isActive(item),
                                                     },
                                                 )}
                                             >

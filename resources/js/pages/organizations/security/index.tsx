@@ -451,8 +451,8 @@ export default function SecurityIndex({
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title={`Security - ${organization.name}`} />
 
-            <div className="mx-auto w-full max-w-7xl space-y-6 p-6">
-                <div className="flex items-center justify-between">
+            <div className="mx-auto w-full max-w-7xl space-y-6 p-4 sm:p-6">
+                <div className="flex items-center justify-between gap-4">
                     <div className="space-y-1">
                         <h1 className="text-xl font-medium">Security</h1>
                         <p className="text-muted-foreground">
@@ -499,7 +499,7 @@ export default function SecurityIndex({
                     />
                     <Card>
                         <CardContent
-                            className={`grid h-full divide-x py-5 ${stats.unknownCount > 0 ? 'grid-cols-5' : 'grid-cols-4'}`}
+                            className={`grid h-full divide-x px-2 py-5 sm:px-(--panel-padding) ${stats.unknownCount > 0 ? 'grid-cols-5' : 'grid-cols-4'}`}
                         >
                             <SeverityDot
                                 color="bg-red-500"

@@ -244,10 +244,35 @@
     html {
         font-size: 13px;
         scrollbar-gutter: stable;
+
+        /* Padding of cards and dialogs. A variable, so p-0 and the like still override it at every breakpoint. */
+        --panel-padding: 1rem;
+    }
+
+    @media (width >= 40rem) {
+        html {
+            --panel-padding: 1.5rem;
+        }
+    }
+
+    /* The dense root is too small to read and tap on phones */
+    @media (width < 48rem) {
+        html {
+            font-size: 15px;
+        }
     }
 
     ::selection {
         @apply bg-primary text-primary-foreground;
         color: #fff;
+    }
+}
+
+/* iOS zooms in on focused fields with text smaller than 16px. Unlayered, so it wins from text utilities. */
+@media (pointer: coarse) {
+    input,
+    select,
+    textarea {
+        font-size: 16px;
     }
 }
