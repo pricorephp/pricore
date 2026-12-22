@@ -237,8 +237,16 @@ it('warns which projects use the packages of a repository', function () {
 
 it('hides vulnerabilities while scanning is turned off', function () {
     ($this->advisory)('a/one', '<2.0');
-    $project = ($this->project)('shop', ['a/one' => '1.0.0']);
+    MalwareListing::create(['package_name' => 'evil/tool', 'affected_versions' => '*']);
+    $project = ($this->project)('shop', ['a/one' => '1.0.0', 'evil/tool' => '1.0.0']);
+    $hasProblem = fn (bool $expected) => fn (Assert $page) => $page->loadDeferredProps(fn (Assert $page) => $page
+        ->where('packages.0.hasProblem', $expected)
+        ->where('packages.1.hasProblem', $expected));
+
+    ($this->show)($project)->assertInertia($hasProblem(true));
     $this->organization->update(['security_audits_enabled' => false]);
+
+    ($this->show)($project)->assertInertia($hasProblem(false));
 
     ($this->show)($project)->assertInertia(fn (Assert $page) => $page
         ->where('problems', null)

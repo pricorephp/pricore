@@ -24,6 +24,9 @@ class ListProjectPackagesAction
     {
         $hiddenPackageNames = $this->listHiddenPackageNamesAction->handle($user, $project->organization);
 
+        // What was found earlier stays stored while scanning is turned off.
+        $isScanned = $project->organization->security_audits_enabled;
+
         $installed = $project->packages()->whereNotIn('name', $hiddenPackageNames)->withExists('advisories')->orderBy('name')->get();
 
         $known = $project->organization->packages()
@@ -33,7 +36,7 @@ class ListProjectPackagesAction
             ->keyBy(fn (Package $package) => strtolower($package->name));
 
         return $installed
-            ->map(function (ProjectPackage $projectPackage) use ($known, $hiddenPackageNames) {
+            ->map(function (ProjectPackage $projectPackage) use ($known, $hiddenPackageNames, $isScanned) {
                 $package = $known->get($projectPackage->name);
                 $isOwn = $package !== null && $package->mirror_uuid === null;
                 $latestVersion = $isOwn ? $package->latestStableVersionName() : null;
@@ -44,7 +47,7 @@ class ListProjectPackagesAction
                     isDev: $projectPackage->is_dev,
                     constraint: $projectPackage->root_constraint,
                     dependencyPath: array_map(fn (string $name) => in_array($name, $hiddenPackageNames, true) ? null : $name, $projectPackage->dependency_path),
-                    hasProblem: $projectPackage->is_malware || $projectPackage->getAttribute('advisories_exists'),
+                    hasProblem: $isScanned && ($projectPackage->is_malware || $projectPackage->getAttribute('advisories_exists')),
                     packageUuid: $package?->uuid,
                     isOwn: $isOwn,
                     latestVersion: $latestVersion,
