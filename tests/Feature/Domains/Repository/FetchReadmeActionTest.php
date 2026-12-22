@@ -3,6 +3,7 @@
 use App\Domains\Repository\Actions\FetchReadmeAction;
 use App\Domains\Repository\Contracts\Interfaces\GitProviderInterface;
 use App\Domains\Repository\Exceptions\GitProviderException;
+use App\Domains\Repository\Exceptions\GitProviderRateLimitedException;
 
 /**
  * @param  array<string, string>  $files  file name => contents
@@ -70,3 +71,11 @@ it('returns null when the provider throws', function () {
 
     expect((new FetchReadmeAction)->handle($provider, 'main'))->toBeNull();
 });
+
+it('lets the caller wait out a rate limit', function () {
+    $provider = Mockery::mock(GitProviderInterface::class);
+    $provider->shouldReceive('getFileContent')->once()
+        ->andThrow(new GitProviderException('Failed to fetch file content', previous: new GitProviderRateLimitedException(30)));
+
+    (new FetchReadmeAction)->handle($provider, 'main');
+})->throws(GitProviderException::class, 'Failed to fetch file content');

@@ -37,7 +37,7 @@ class SyncDistArchiveAction
             $dist = $this->createDistArchiveAction->handle($provider, $version, $repository->organization->slug);
             $error = $dist === null ? 'The provider returned no archive' : null;
         } catch (GitProviderRateLimitedException $e) {
-            ReleaseWhenRateLimited::remember($repository->uuid, $e->retryAfter);
+            ReleaseWhenRateLimited::remember($repository, $e->retryAfter);
             $result->distRateLimited = true;
 
             if ($version->source_reference) {

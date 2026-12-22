@@ -1,6 +1,7 @@
 import { store } from '@/actions/App/Domains/Repository/Http/Controllers/RepositoryController';
 import GitCredentialSelect from '@/components/git-credential-select';
 import GitProviderIcon from '@/components/git-provider-icon';
+import RateLimitMessage from '@/components/rate-limit-message';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -145,6 +146,9 @@ function AddRepositoryDialogBody({
         [],
     );
     const [loadingRepos, setLoadingRepos] = useState(false);
+    const [rateLimitError, setRateLimitError] = useState<string | null>(null);
+    const [ownersAttempt, setOwnersAttempt] = useState(0);
+    const [reposAttempt, setReposAttempt] = useState(0);
     const [selectedRepo, setSelectedRepo] = useState<string>('');
     const [repoIdentifier, setRepoIdentifier] = useState<string>('');
     const [searchQuery, setSearchQuery] = useState<string>('');
@@ -190,6 +194,7 @@ function AddRepositoryDialogBody({
 
         const fetchOwners = async (): Promise<void> => {
             setLoadingOwners(true);
+            setRateLimitError(null);
             setOwners([]);
             setSelectedOwner('');
             setRepositories([]);
@@ -208,6 +213,8 @@ function AddRepositoryDialogBody({
                     if (fetchedOwners.length === 1) {
                         setSelectedOwner(fetchedOwners[0]);
                     }
+                } else if (response.status === 429) {
+                    setRateLimitError((await response.json()).error);
                 }
             } catch (e) {
                 if (e instanceof DOMException && e.name === 'AbortError') {
@@ -223,7 +230,13 @@ function AddRepositoryDialogBody({
         fetchOwners();
 
         return () => controller.abort();
-    }, [provider, credentialQuery, organizationSlug, isManualOwnerEntry]);
+    }, [
+        provider,
+        credentialQuery,
+        organizationSlug,
+        isManualOwnerEntry,
+        ownersAttempt,
+    ]);
 
     useEffect(() => {
         // Loading a list clears the selection, which would erase a typed identifier
@@ -235,6 +248,7 @@ function AddRepositoryDialogBody({
 
         const fetchRepositories = async (): Promise<void> => {
             setLoadingRepos(true);
+            setRateLimitError(null);
             setRepositories([]);
             setSelectedRepo('');
             setRepoIdentifier('');
@@ -262,6 +276,9 @@ function AddRepositoryDialogBody({
                     }
                 } else {
                     setRepositories([]);
+                    if (response.status === 429) {
+                        setRateLimitError((await response.json()).error);
+                    }
                 }
             } catch (e) {
                 if (e instanceof DOMException && e.name === 'AbortError') {
@@ -286,6 +303,7 @@ function AddRepositoryDialogBody({
         isManualOwnerEntry,
         workspaceStorageKey,
         isManualRepoEntry,
+        reposAttempt,
     ]);
 
     const handleRepoSelect = (
@@ -665,8 +683,19 @@ function AddRepositoryDialogBody({
                                     ) : selectedOwner &&
                                       repositories.length === 0 ? (
                                         <div className="px-2 py-4 text-center text-muted-foreground">
-                                            No repositories found for this
-                                            owner.
+                                            {rateLimitError ? (
+                                                <RateLimitMessage
+                                                    message={rateLimitError}
+                                                    onRetry={() =>
+                                                        setReposAttempt(
+                                                            (attempt) =>
+                                                                attempt + 1,
+                                                        )
+                                                    }
+                                                />
+                                            ) : (
+                                                'No repositories found for this owner.'
+                                            )}
                                         </div>
                                     ) : isManualOwnerEntry && !selectedOwner ? (
                                         <div className="px-2 py-4 text-center text-sm text-muted-foreground">
@@ -687,8 +716,19 @@ function AddRepositoryDialogBody({
                             ) : (
                                 <>
                                     <div className="rounded-md border border-destructive bg-destructive/10 p-3 text-destructive">
-                                        No repositories found. Please configure
-                                        your credentials in settings.
+                                        {rateLimitError ? (
+                                            <RateLimitMessage
+                                                message={rateLimitError}
+                                                onRetry={() =>
+                                                    setOwnersAttempt(
+                                                        (attempt) =>
+                                                            attempt + 1,
+                                                    )
+                                                }
+                                            />
+                                        ) : (
+                                            'No repositories found. Please configure your credentials in settings.'
+                                        )}
                                     </div>
                                     <input
                                         type="hidden"

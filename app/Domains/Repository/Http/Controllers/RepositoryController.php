@@ -26,6 +26,7 @@ use App\Domains\Repository\Contracts\Enums\GitProvider;
 use App\Domains\Repository\Http\Requests\BulkStoreRepositoryRequest;
 use App\Domains\Repository\Http\Requests\StoreRepositoryRequest;
 use App\Domains\Repository\Http\Requests\UpdateRepositoryRequest;
+use App\Domains\Repository\Jobs\Middleware\ReleaseWhenRateLimited;
 use App\Http\Controllers\Controller;
 use App\Models\Organization;
 use App\Models\Repository;
@@ -110,7 +111,9 @@ class RepositoryController extends Controller
 
         $message = 'Repository added successfully.';
         if ($repository->webhook_id === null && $repository->provider->supportsAutomaticWebhooks()) {
-            $message .= ' Webhook registration failed — you can retry from the repository page.';
+            $message .= ReleaseWhenRateLimited::secondsLeft($repository) > 0
+                ? ' The webhook will be registered once the Git provider rate limit resets.'
+                : ' Webhook registration failed — you can retry from the repository page.';
         }
 
         return redirect()

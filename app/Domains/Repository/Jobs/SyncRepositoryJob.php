@@ -96,7 +96,7 @@ class SyncRepositoryJob implements ShouldBeUniqueUntilProcessing, ShouldQueue
 
         return [
             (new WithoutOverlapping($this->uniqueId()))->releaseAfter(30)->expireAfter($this->timeout + 30),
-            new ReleaseWhenRateLimited($this->repository->uuid),
+            ReleaseWhenRateLimited::for($this->repository),
         ];
     }
 

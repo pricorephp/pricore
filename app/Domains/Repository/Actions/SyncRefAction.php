@@ -38,10 +38,14 @@ class SyncRefAction
      * Sync every package present at a ref (tag or branch), then drop the ref's
      * version from packages of this repository that are no longer found at it.
      * A tag in the repository's tag format syncs only the package it names.
+     * A passed $result tells what was written before a failure.
      */
-    public function handle(GitProviderInterface $provider, Repository $repository, RefData $ref): SyncRefResultData
-    {
-        $result = new SyncRefResultData;
+    public function handle(
+        GitProviderInterface $provider,
+        Repository $repository,
+        RefData $ref,
+        SyncRefResultData $result = new SyncRefResultData,
+    ): SyncRefResultData {
         $format = TagFormat::forRepository($repository);
         $target = TagFormat::target($format, $ref);
 

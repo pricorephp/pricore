@@ -88,7 +88,7 @@ Deletes [archives past their retention](/guide/dist-mirroring#cleaning-up). It i
 
 ## pricore:backfill-readmes {#pricore-backfill-readmes}
 
-Fetches the README of versions that were synced before Pricore stored them.
+Fetches the README of versions that have none, such as those synced before Pricore stored them. If a provider's rate limit is reached, the command says when to run it again to continue.
 
 | Option | Value |
 |--------|-------|
