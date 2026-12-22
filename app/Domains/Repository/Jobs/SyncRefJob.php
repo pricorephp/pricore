@@ -67,12 +67,13 @@ class SyncRefJob implements ShouldQueue
         }
 
         $provider = $this->createProvider();
+        $progress = new SyncRefResultData;
 
         try {
-            $result = $syncRefAction->handle($provider, $this->repository, $this->ref);
-
-            $this->incrementCounters($result);
+            $result = $syncRefAction->handle($provider, $this->repository, $this->ref, $progress);
         } catch (Throwable $e) {
+            $this->countWrittenVersions($progress);
+
             // Released by the middleware until the limit resets, not a failure
             if (GitProviderRateLimitedException::find($e) !== null) {
                 throw $e;
@@ -87,6 +88,34 @@ class SyncRefJob implements ShouldQueue
 
             throw $e;
         }
+
+        $result->skipped = max(0, $result->skipped - (int) Cache::pull($this->writtenVersionsKey(), 0));
+
+        $this->incrementCounters($result);
+    }
+
+    /**
+     * Versions written before a failure are found unchanged by the next attempt,
+     * so they are counted now and taken off its skipped versions.
+     */
+    protected function countWrittenVersions(SyncRefResultData $progress): void
+    {
+        $written = $progress->added + $progress->updated;
+
+        if (! $this->batchId || $written === 0) {
+            return;
+        }
+
+        $this->incrementCounters(new SyncRefResultData(added: $progress->added, updated: $progress->updated));
+
+        $key = $this->writtenVersionsKey();
+        Cache::put($key, (int) Cache::get($key, 0) + $written, now()->addDay());
+    }
+
+    protected function writtenVersionsKey(): string
+    {
+        // A tag and a branch can share a name
+        return "sync-batch:{$this->batchId}:written:".md5(($this->ref->isTag ? 'tag:' : 'branch:').$this->ref->name);
     }
 
     protected function createProvider(): GitProviderInterface

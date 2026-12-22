@@ -1,6 +1,7 @@
 import { bulkStore } from '@/actions/App/Domains/Repository/Http/Controllers/RepositoryController';
 import GitCredentialSelect from '@/components/git-credential-select';
 import GitProviderIcon from '@/components/git-provider-icon';
+import RateLimitMessage from '@/components/rate-limit-message';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -127,6 +128,8 @@ function ImportRepositoriesDialogBody({
     );
     const [loadingRepos, setLoadingRepos] = useState(false);
     const [rateLimitError, setRateLimitError] = useState<string | null>(null);
+    const [ownersAttempt, setOwnersAttempt] = useState(0);
+    const [reposAttempt, setReposAttempt] = useState(0);
     const [selectedRepos, setSelectedRepos] = useState<Set<string>>(new Set());
     const [searchQuery, setSearchQuery] = useState('');
     const [processing, setProcessing] = useState(false);
@@ -195,7 +198,13 @@ function ImportRepositoriesDialogBody({
         fetchOwners();
 
         return () => controller.abort();
-    }, [provider, credentialQuery, organizationSlug, isManualOwnerEntry]);
+    }, [
+        provider,
+        credentialQuery,
+        organizationSlug,
+        isManualOwnerEntry,
+        ownersAttempt,
+    ]);
 
     useEffect(() => {
         if (!provider || !selectedOwner) {
@@ -259,6 +268,7 @@ function ImportRepositoriesDialogBody({
         organizationSlug,
         isManualOwnerEntry,
         workspaceStorageKey,
+        reposAttempt,
     ]);
 
     const filteredRepositories = repositories.filter((repo) => {
@@ -530,8 +540,18 @@ function ImportRepositoriesDialogBody({
                             </>
                         ) : selectedOwner && repositories.length === 0 ? (
                             <div className="px-2 py-4 text-center text-muted-foreground">
-                                {rateLimitError ??
-                                    'No repositories found for this owner.'}
+                                {rateLimitError ? (
+                                    <RateLimitMessage
+                                        message={rateLimitError}
+                                        onRetry={() =>
+                                            setReposAttempt(
+                                                (attempt) => attempt + 1,
+                                            )
+                                        }
+                                    />
+                                ) : (
+                                    'No repositories found for this owner.'
+                                )}
                             </div>
                         ) : isManualOwnerEntry && !selectedOwner ? (
                             <div className="px-2 py-4 text-center text-sm text-muted-foreground">
@@ -544,8 +564,16 @@ function ImportRepositoriesDialogBody({
                     </>
                 ) : (
                     <div className="rounded-md border border-destructive bg-destructive/10 p-3 text-destructive">
-                        {rateLimitError ??
-                            'No repositories found. Please configure your Git credentials in settings.'}
+                        {rateLimitError ? (
+                            <RateLimitMessage
+                                message={rateLimitError}
+                                onRetry={() =>
+                                    setOwnersAttempt((attempt) => attempt + 1)
+                                }
+                            />
+                        ) : (
+                            'No repositories found. Please configure your Git credentials in settings.'
+                        )}
                     </div>
                 )}
             </div>
