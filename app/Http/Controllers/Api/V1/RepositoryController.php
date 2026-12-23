@@ -26,6 +26,7 @@ use App\Models\User;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
 use Spatie\LaravelData\PaginatedDataCollection;
 
 class RepositoryController extends ApiController
@@ -193,11 +194,13 @@ class RepositoryController extends ApiController
 
         $this->deleteWebhook->handle($repository);
 
-        // Packages, versions and archive rows all cascade at the database level,
-        // which fires no model events. Clear the files while the rows still exist.
-        $this->purgeDistArchiveFilesTask->handle($repository->packages()->pluck('uuid'));
+        DB::transaction(function () use ($repository) {
+            // Packages, versions and archive rows all cascade at the database level,
+            // which fires no model events. Clear the files while the rows still exist.
+            $this->purgeDistArchiveFilesTask->handle($repository->packages()->pluck('uuid'));
 
-        $repository->delete();
+            $repository->delete();
+        });
 
         return response()->noContent();
     }
