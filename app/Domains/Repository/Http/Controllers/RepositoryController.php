@@ -35,6 +35,7 @@ use App\Models\UserGitCredential;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -264,11 +265,13 @@ class RepositoryController extends Controller
 
         $this->deleteWebhookAction->handle($repository);
 
-        // Packages, versions and archive rows all cascade at the database level,
-        // which fires no model events. Clear the files while the rows still exist.
-        $this->purgeDistArchiveFilesTask->handle($repository->packages()->pluck('uuid'));
+        DB::transaction(function () use ($repository) {
+            // Packages, versions and archive rows all cascade at the database level,
+            // which fires no model events. Clear the files while the rows still exist.
+            $this->purgeDistArchiveFilesTask->handle($repository->packages()->pluck('uuid'));
 
-        $repository->delete();
+            $repository->delete();
+        });
 
         return redirect()
             ->route('organizations.repositories.index', $organization)

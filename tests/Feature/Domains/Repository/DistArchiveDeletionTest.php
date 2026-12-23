@@ -9,6 +9,7 @@ use App\Models\Package;
 use App\Models\PackageVersion;
 use App\Models\Repository;
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Spatie\LaravelData\DataCollection;
@@ -78,6 +79,20 @@ it('deletes every archive file when a version is removed as stale', function () 
     expect(DistArchive::query()->count())->toBe(1);
 });
 
+it('keeps the archive files when deleting a version is rolled back', function () {
+    $version = ($this->versionWithArchives)('dev-main', ['acme/main-current.zip', 'acme/main-old.zip']);
+
+    expect(fn () => DB::transaction(function () use ($version) {
+        $version->delete();
+
+        throw new RuntimeException('deadlock');
+    }))->toThrow(RuntimeException::class, 'deadlock');
+
+    Storage::disk('local')->assertExists('acme/main-current.zip');
+    Storage::disk('local')->assertExists('acme/main-old.zip');
+    expect(DistArchive::query()->count())->toBe(2);
+});
+
 it('deletes archive files when a package is deleted', function () {
     ($this->versionWithArchives)('dev-main', ['acme/main-current.zip', 'acme/main-old.zip']);
 
@@ -102,4 +117,18 @@ it('deletes archive files when a repository is deleted', function () {
     Storage::disk('local')->assertMissing('acme/main-current.zip');
     Storage::disk('local')->assertMissing('acme/main-old.zip');
     expect(DistArchive::query()->count())->toBe(0);
+});
+
+it('keeps the archive files when deleting a repository fails', function () {
+    ($this->versionWithArchives)('dev-main', ['acme/main.zip']);
+
+    Repository::deleting(fn () => throw new RuntimeException('deadlock'));
+
+    expect(fn () => $this->withoutExceptionHandling()
+        ->actingAs($this->user)
+        ->delete(route('organizations.repositories.destroy', [$this->organization, $this->repository]))
+    )->toThrow(RuntimeException::class, 'deadlock');
+
+    Storage::disk('local')->assertExists('acme/main.zip');
+    expect(DistArchive::query()->count())->toBe(1);
 });
