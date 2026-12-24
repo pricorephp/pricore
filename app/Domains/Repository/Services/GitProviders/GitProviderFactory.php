@@ -2,6 +2,7 @@
 
 namespace App\Domains\Repository\Services\GitProviders;
 
+use App\Domains\Repository\Actions\RefreshUserGitCredentialAction;
 use App\Domains\Repository\Contracts\Enums\GitProvider;
 use App\Domains\Repository\Contracts\Interfaces\GitProviderInterface;
 use App\Domains\Repository\Exceptions\GitProviderException;
@@ -33,7 +34,15 @@ class GitProviderFactory
             return static::getSshCredentials($repository);
         }
 
-        return static::resolveCredential($repository)->credentials ?? [];
+        $credential = static::resolveCredential($repository);
+
+        if (! $credential) {
+            return [];
+        }
+
+        app(RefreshUserGitCredentialAction::class)->handle($credential);
+
+        return $credential->credentials;
     }
 
     /**
