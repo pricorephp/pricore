@@ -20,6 +20,8 @@ function mockSocialiteUser(array $attributes = []): SocialiteUser
         'nickname' => 'johndoe',
         'avatar' => 'https://avatars.githubusercontent.com/u/12345678',
         'token' => 'gho_test_token_abc123',
+        'refresh_token' => null,
+        'expires_in' => null,
     ];
 
     $data = array_merge($defaults, $attributes);
@@ -31,6 +33,8 @@ function mockSocialiteUser(array $attributes = []): SocialiteUser
     $socialiteUser->shouldReceive('getNickname')->andReturn($data['nickname']);
     $socialiteUser->shouldReceive('getAvatar')->andReturn($data['avatar']);
     $socialiteUser->token = $data['token'];
+    $socialiteUser->refreshToken = $data['refresh_token'];
+    $socialiteUser->expiresIn = $data['expires_in'];
 
     return $socialiteUser;
 }
@@ -352,7 +356,7 @@ test('connect callback creates git credential for user', function () {
         ->first();
 
     expect($credential)->not->toBeNull()
-        ->and($credential->credentials['token'])->toBe('gho_elevated_token');
+        ->and($credential->credentials)->toBe(['token' => 'gho_elevated_token']);
 });
 
 test('connect callback updates existing credential', function () {
@@ -360,6 +364,7 @@ test('connect callback updates existing credential', function () {
 
     UserGitCredential::factory()->github()->create([
         'user_uuid' => $user->uuid,
+        'credentials' => ['token' => 'ghu_old', 'refresh_token' => 'ghr_old', 'expires_at' => now()->subHour()->getTimestamp()],
     ]);
 
     $socialiteUser = mockSocialiteUser(['id' => $user->github_id, 'token' => 'gho_elevated_token']);
@@ -372,7 +377,34 @@ test('connect callback updates existing credential', function () {
     $response->assertRedirect(route('settings.git-credentials'));
     $response->assertSessionHas('status', 'GitHub credentials updated successfully.');
 
-    expect(UserGitCredential::where('user_uuid', $user->uuid)->count())->toBe(1);
+    expect(UserGitCredential::where('user_uuid', $user->uuid)->sole()->credentials)->toBe(['token' => 'gho_elevated_token']);
+});
+
+test('connect callback keeps what renews an expiring GitHub token', function () {
+    $this->freezeSecond();
+    $user = User::factory()->withGitHub()->create();
+
+    UserGitCredential::factory()->github()->create([
+        'user_uuid' => $user->uuid,
+        'credentials' => ['token' => 'ghu_old', 'refresh_token' => 'ghr_old', 'expires_at' => now()->subHour()->getTimestamp()],
+    ]);
+
+    mockSocialiteCallback(mockSocialiteUser([
+        'id' => $user->github_id,
+        'token' => 'ghu_token',
+        'refresh_token' => 'ghr_refresh',
+        'expires_in' => 28800,
+    ]));
+
+    $this->actingAs($user)
+        ->withSession(['github_oauth_intent' => GitHubOAuthIntent::Connect])
+        ->get(route('auth.github.callback'));
+
+    expect(UserGitCredential::where('user_uuid', $user->uuid)->sole()->credentials)->toBe([
+        'token' => 'ghu_token',
+        'refresh_token' => 'ghr_refresh',
+        'expires_at' => now()->addSeconds(28800)->getTimestamp(),
+    ]);
 });
 
 test('connect callback names the credential after the GitHub account', function () {

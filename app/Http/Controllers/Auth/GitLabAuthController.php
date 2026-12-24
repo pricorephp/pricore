@@ -115,6 +115,8 @@ class GitLabAuthController extends Controller
             url: rtrim(config('services.gitlab.instance_uri'), '/'),
             accountId: (string) $gitlabUser->getId(),
             accountName: $gitlabUser->getNickname(),
+            refreshToken: $gitlabUser->refreshToken,
+            expiresIn: $gitlabUser->expiresIn,
         );
 
         $message = $updated

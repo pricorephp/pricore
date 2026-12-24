@@ -114,6 +114,8 @@ class GitHubAuthController extends Controller
             token: $githubUser->token,
             accountId: (string) $githubUser->getId(),
             accountName: $githubUser->getNickname(),
+            refreshToken: $githubUser->refreshToken,
+            expiresIn: $githubUser->expiresIn,
         );
 
         $message = $updated

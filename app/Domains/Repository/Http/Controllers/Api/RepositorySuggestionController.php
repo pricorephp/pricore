@@ -2,6 +2,7 @@
 
 namespace App\Domains\Repository\Http\Controllers\Api;
 
+use App\Domains\Repository\Actions\RefreshUserGitCredentialAction;
 use App\Domains\Repository\Actions\ResolveUserGitCredentialAction;
 use App\Domains\Repository\Contracts\Data\RepositorySuggestionData;
 use App\Domains\Repository\Contracts\Enums\GitProvider;
@@ -22,8 +23,12 @@ class RepositorySuggestionController extends Controller
 {
     use AuthorizesRequests;
 
-    public function index(Request $request, Organization $organization, ResolveUserGitCredentialAction $resolveUserGitCredentialAction): JsonResponse
-    {
+    public function index(
+        Request $request,
+        Organization $organization,
+        ResolveUserGitCredentialAction $resolveUserGitCredentialAction,
+        RefreshUserGitCredentialAction $refreshUserGitCredentialAction,
+    ): JsonResponse {
         $this->authorize('viewSettings', $organization);
 
         $provider = GitProvider::tryFrom($request->query('provider'));
@@ -40,6 +45,8 @@ class RepositorySuggestionController extends Controller
         if (! $credential) {
             return response()->json(['error' => 'No credentials found for this provider'], 404);
         }
+
+        $refreshUserGitCredentialAction->handle($credential);
 
         $owner = $request->query('owner');
         $owner = is_string($owner) && $owner !== '' ? $owner : null;
@@ -79,8 +86,12 @@ class RepositorySuggestionController extends Controller
         }
     }
 
-    public function owners(Request $request, Organization $organization, ResolveUserGitCredentialAction $resolveUserGitCredentialAction): JsonResponse
-    {
+    public function owners(
+        Request $request,
+        Organization $organization,
+        ResolveUserGitCredentialAction $resolveUserGitCredentialAction,
+        RefreshUserGitCredentialAction $refreshUserGitCredentialAction,
+    ): JsonResponse {
         $this->authorize('viewSettings', $organization);
 
         $provider = GitProvider::tryFrom($request->query('provider'));
@@ -97,6 +108,8 @@ class RepositorySuggestionController extends Controller
         if (! $credential) {
             return response()->json(['error' => 'No credentials found for this provider'], 404);
         }
+
+        $refreshUserGitCredentialAction->handle($credential);
 
         try {
             $owners = match ($provider) {

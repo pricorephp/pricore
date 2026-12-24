@@ -140,6 +140,7 @@ test('store requires ssh key for git provider', function () {
 test('update modifies existing credential', function () {
     $credential = UserGitCredential::factory()->github()->create([
         'user_uuid' => $this->user->uuid,
+        'credentials' => ['token' => 'ghu_old', 'refresh_token' => 'ghr_old', 'expires_at' => now()->addHour()->getTimestamp()],
     ]);
 
     $response = $this->actingAs($this->user)
@@ -151,7 +152,7 @@ test('update modifies existing credential', function () {
     $response->assertSessionHas('status', 'Git credentials updated successfully.');
 
     $credential->refresh();
-    expect($credential->credentials['token'])->toBe('ghp_updated_token');
+    expect($credential->credentials)->toBe(['token' => 'ghp_updated_token']);
 });
 
 test('update rejects other users credentials', function () {
