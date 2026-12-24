@@ -96,3 +96,15 @@ it('starts a sync that was requested while the batch ran', function (?string $re
     'sync requested' => 'sync_requested_at',
     'not requested' => null,
 ]);
+
+it('cleans up the clone when the repository was deleted during the sync', function () {
+    $repository = Repository::factory()->create();
+    $syncLog = RepositorySyncLog::factory()->for($repository)->pending()->create();
+    $repository->delete();
+
+    $cleanupGitCloneAction = Mockery::mock(CleanupGitCloneAction::class);
+    $cleanupGitCloneAction->shouldReceive('handle')->once()->with('/tmp/clone');
+
+    (new CompleteSyncBatchJob($syncLog->uuid, $repository->uuid, '/tmp/clone', 'batch-id'))
+        ->handle($cleanupGitCloneAction, app(RecordActivityTask::class));
+});

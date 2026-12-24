@@ -135,4 +135,15 @@ class Repository extends Model
     {
         return $this->hasMany(RepositoryEmptyRef::class, 'repository_uuid', 'uuid');
     }
+
+    /**
+     * Whether the repository or its organization was deleted since this model was
+     * loaded. Organizations are soft deleted, which keeps their repositories.
+     *
+     * @phpstan-impure
+     */
+    public function wasDeleted(): bool
+    {
+        return static::query()->whereKey($this->uuid)->whereHas('organization')->doesntExist();
+    }
 }

@@ -41,6 +41,8 @@ class SyncRefJob implements ShouldQueue
      */
     public array $backoff = [5, 30, 60];
 
+    public bool $deleteWhenMissingModels = true;
+
     public function __construct(
         public Repository $repository,
         public RefData $ref,
@@ -62,7 +64,7 @@ class SyncRefJob implements ShouldQueue
 
     public function handle(SyncRefAction $syncRefAction): void
     {
-        if ($this->batch()?->cancelled()) {
+        if ($this->batch()?->cancelled() || $this->repository->wasDeleted()) {
             return;
         }
 
@@ -72,6 +74,16 @@ class SyncRefJob implements ShouldQueue
         try {
             $result = $syncRefAction->handle($provider, $this->repository, $this->ref, $progress);
         } catch (Throwable $e) {
+            // Deleted while the ref was syncing, so whatever failed no longer matters
+            if ($this->repository->wasDeleted()) {
+                Log::info('Stopped syncing ref because the repository or its organization was deleted', [
+                    'repository_uuid' => $this->repository->uuid,
+                    'ref' => $this->ref->name,
+                ]);
+
+                return;
+            }
+
             $this->countWrittenVersions($progress);
 
             // Released by the middleware until the limit resets, not a failure
