@@ -86,6 +86,7 @@ class BuildTelemetryReportAction
     {
         /** @var array<string, int> $counts */
         $counts = Repository::query()
+            ->where('provides_packages', true)
             ->toBase()
             ->select('provider', DB::raw('count(*) as aggregate'))
             ->groupBy('provider')

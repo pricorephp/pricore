@@ -2,6 +2,8 @@
 
 namespace App\Domains\Repository\Services\GitProviders;
 
+use App\Domains\Repository\Contracts\Data\CommitData;
+use App\Domains\Repository\Contracts\Data\RefData;
 use App\Domains\Repository\Contracts\Enums\GitProvider;
 use App\Domains\Repository\Exceptions\GitProviderException;
 use App\Domains\Repository\Exceptions\UnsafeGitRemoteException;
@@ -129,6 +131,31 @@ class GenericGitProvider extends AbstractGitProvider
         } finally {
             File::deleteDirectory($tempDir);
         }
+    }
+
+    public function resolveBranch(?string $branch = null): RefData
+    {
+        $output = $this->runGitCommand(['ls-remote', '--symref', '--', $this->gitRemote()->url, $branch === null ? 'HEAD' : "refs/heads/{$branch}"]);
+
+        if ($branch === null && preg_match('#^ref: refs/heads/(\S+)\s#m', $output, $matches)) {
+            $branch = $matches[1];
+        }
+
+        if (! preg_match('/^([a-f0-9]{40,64})\s/m', $output, $matches)) {
+            throw new GitProviderException($branch === null ? 'The repository has no default branch.' : "Failed to find the branch {$branch}.");
+        }
+
+        return $this->branchRef($branch, $matches[1]);
+    }
+
+    public function findFiles(string $commit, string $name): array
+    {
+        throw new GitProviderException('GenericGitProvider does not support findFiles. Use CachedGitProvider on a clone.');
+    }
+
+    public function getLastCommit(string $commit, string $path): ?CommitData
+    {
+        throw new GitProviderException('GenericGitProvider does not support getLastCommit. Use CachedGitProvider on a clone.');
     }
 
     public function ensureRepositoryAccess(): void

@@ -2,10 +2,12 @@
 
 namespace App\Domains\Security\Actions;
 
+use App\Domains\Project\Jobs\AssessProjectJob;
 use App\Domains\Security\Contracts\Data\AdvisorySyncResultData;
 use App\Domains\Security\Jobs\ScanPackageVersionsJob;
 use App\Models\AdvisorySyncMetadata;
 use App\Models\Package;
+use App\Models\Project;
 
 class SyncAdvisoriesAction
 {
@@ -26,6 +28,10 @@ class SyncAdvisoriesAction
             Package::whereRelation('organization', 'security_audits_enabled', true)
                 ->lazyById(100, 'uuid')
                 ->each(fn (Package $package) => ScanPackageVersionsJob::dispatch($package));
+
+            Project::whereRelation('organization', 'security_audits_enabled', true)
+                ->lazyById(100, 'uuid')
+                ->each(fn (Project $project) => AssessProjectJob::dispatch($project));
 
             AdvisorySyncMetadata::query()->update(['scan_pending' => false]);
         }

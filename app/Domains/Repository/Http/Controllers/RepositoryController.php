@@ -12,6 +12,7 @@ use App\Domains\Package\Actions\HasHiddenPackagesAction;
 use App\Domains\Package\Contracts\Data\PackageData;
 use App\Domains\Package\Contracts\Interfaces\PackageAccessResolverInterface;
 use App\Domains\Package\Exceptions\HiddenPackagesException;
+use App\Domains\Project\Actions\ListRepositoryProjectNamesAction;
 use App\Domains\Repository\Actions\BulkCreateRepositoriesAction;
 use App\Domains\Repository\Actions\CreateRepositoryAction;
 use App\Domains\Repository\Actions\DeleteWebhookAction;
@@ -184,7 +185,7 @@ class RepositoryController extends Controller
         ]);
     }
 
-    public function edit(Organization $organization, Repository $repository): Response
+    public function edit(Organization $organization, Repository $repository, ListRepositoryProjectNamesAction $listRepositoryProjectNamesAction): Response
     {
         /** @var User|null $user */
         $user = auth()->user();
@@ -196,6 +197,7 @@ class RepositoryController extends Controller
         return Inertia::render('organizations/repositories/edit', [
             'organization' => OrganizationData::fromModel($organization),
             'repository' => RepositoryData::fromModel($repository),
+            'projectNames' => $listRepositoryProjectNamesAction->handle($repository),
             'distEnabled' => (bool) config('pricore.dist.enabled'),
         ]);
     }

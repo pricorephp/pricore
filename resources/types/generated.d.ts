@@ -18,7 +18,7 @@ createdAt: string | null,
 };
 }
 namespace Enums {
-export type ActivityType = 'repository.added' | 'repository.removed' | 'repository.synced' | 'repository.sync_failed' | 'package.created' | 'package.removed' | 'package.version_uploaded' | 'member.added' | 'member.removed' | 'member.role_changed' | 'invitation.sent' | 'token.created' | 'token.updated' | 'token.revoked' | 'ssh_key.generated' | 'ssh_key.deleted' | 'mirror.added' | 'mirror.removed' | 'mirror.synced' | 'mirror.sync_failed' | 'security.vulnerabilities_detected' | 'settings.anonymous_access_enabled' | 'settings.anonymous_access_disabled';
+export type ActivityType = 'repository.added' | 'repository.removed' | 'repository.synced' | 'repository.sync_failed' | 'package.created' | 'package.removed' | 'package.version_uploaded' | 'member.added' | 'member.removed' | 'member.role_changed' | 'invitation.sent' | 'token.created' | 'token.updated' | 'token.revoked' | 'ssh_key.generated' | 'ssh_key.deleted' | 'mirror.added' | 'mirror.removed' | 'mirror.synced' | 'mirror.sync_failed' | 'project.added' | 'project.removed' | 'security.vulnerabilities_detected' | 'settings.anonymous_access_enabled' | 'settings.anonymous_access_disabled';
 export type SecurityEventType = 'access_token.first_used' | 'access_token.scopes_changed' | 'organization.settings_changed' | 'ssh_key.added' | 'ssh_key.removed' | 'package_version.uploaded' | 'package_version.deleted' | 'package.deleted' | 'vulnerabilities.dismissed' | 'vulnerabilities.restored';
 }
 }
@@ -334,6 +334,105 @@ export type PackageStatus = 'vulnerable' | 'sync_failed';
 }
 }
 }
+namespace Project {
+namespace Contracts {
+namespace Data {
+export type MatchedPackageData = {
+name: string,
+version: string,
+};
+export type PackageBlockerData = {
+name: string | null,
+constraint: string,
+as: string | null,
+ownPackageUuid: string | null,
+};
+export type PackageUsageData = {
+projectUuid: string,
+projectName: string,
+version: string,
+normalizedVersion: string,
+isDev: boolean,
+constraint: string | null,
+via: string | null,
+isBehind: boolean,
+};
+export type ProjectAdvisoryData = {
+uuid: string,
+title: string,
+link: string | null,
+cve: string | null,
+severity: App.Domains.Security.Contracts.Enums.AdvisorySeverity,
+};
+export type ProjectData = {
+uuid: string,
+name: string,
+path: string,
+provider: string,
+repositoryIdentifier: string,
+repositoryUrl: string | null,
+branch: string | null,
+syncedBranch: string | null,
+syncStatus: App.Domains.Project.Contracts.Enums.ProjectSyncStatus,
+syncStatusLabel: string,
+syncError: string | null,
+lockChangedAt: string | null,
+lastSyncedAt: string | null,
+problemCounts: App.Domains.Project.Contracts.Data.ProjectProblemCountsData | null,
+matchedPackages: App.Domains.Project.Contracts.Data.MatchedPackageData[],
+matchedPackagesCount: number,
+};
+export type ProjectPackageData = {
+name: string,
+version: string,
+isDev: boolean,
+constraint: string | null,
+dependencyPath: (string | null)[],
+hasProblem: boolean,
+packageUuid: string | null,
+isOwn: boolean,
+latestVersion: string | null,
+isBehind: boolean,
+};
+export type ProjectProblemCountsData = {
+total: number,
+updatable: number,
+malware: number,
+critical: number,
+high: number,
+medium: number,
+low: number,
+unknown: number,
+};
+export type ProjectProblemData = {
+uuid: string,
+name: string,
+version: string,
+isDev: boolean,
+dependencyPath: (string | null)[],
+severity: App.Domains.Security.Contracts.Enums.AdvisorySeverity | null,
+advisories: App.Domains.Project.Contracts.Data.ProjectAdvisoryData[],
+malwareUrl: string | null,
+resolution: App.Domains.Project.Contracts.Enums.PackageResolution | null,
+fixedIn: string | null,
+isMajorUpdate: boolean,
+projectConstraint: string | null,
+blockers: App.Domains.Project.Contracts.Data.PackageBlockerData[],
+abandoned: string | null,
+command: string | null,
+};
+export type ProjectProblemsData = {
+problems: App.Domains.Project.Contracts.Data.ProjectProblemData[],
+updateAllCommand: string | null,
+uncheckable: App.Domains.Project.Contracts.Data.MatchedPackageData[],
+};
+}
+namespace Enums {
+export type PackageResolution = 'update' | 'raise_constraint' | 'blocked' | 'no_fix' | 'unknown';
+export type ProjectSyncStatus = 'pending' | 'ok' | 'missing_lock_file' | 'failed';
+}
+}
+}
 namespace Release {
 namespace Contracts {
 namespace Data {
@@ -458,6 +557,13 @@ skipped: number,
 removed: number,
 packagesFound: number,
 empty: boolean,
+distFailures: {
+package: string,
+version: string,
+reference: string,
+error: string,
+}[],
+distRateLimited: boolean,
 };
 export type SyncResultData = {
 added: number,
@@ -481,6 +587,7 @@ export type GitProvider = 'github' | 'gitlab' | 'bitbucket' | 'git';
 export type RepositorySyncStatus = 'ok' | 'failed' | 'pending';
 export type SyncStatus = 'pending' | 'success' | 'failed';
 export type TagRelease = 'package' | 'shared' | 'ignored';
+export type WebhookRegistrationStatus = 'registered' | 'queued' | 'failed';
 }
 }
 }
@@ -492,6 +599,11 @@ uuid: string,
 name: string,
 description: string | null,
 organizationName: string,
+organizationSlug: string,
+};
+export type SearchProjectData = {
+uuid: string,
+name: string,
 organizationSlug: string,
 };
 export type SearchRepositoryData = {
@@ -726,6 +838,7 @@ privacyUrl: string | null,
 export type SearchData = {
 packages: App.Domains.Search.Contracts.Data.SearchPackageData[],
 repositories: App.Domains.Search.Contracts.Data.SearchRepositoryData[],
+projects: App.Domains.Search.Contracts.Data.SearchProjectData[],
 };
 export type SharedData = {
 name: string,

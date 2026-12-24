@@ -11,6 +11,7 @@ import { type SharedData } from '@/types';
 import { router, usePage } from '@inertiajs/react';
 import { defaultFilter } from 'cmdk';
 import {
+    AppWindow,
     ChartLine,
     GitBranch,
     Key,
@@ -54,7 +55,7 @@ function keepServerOrder(
 ): number {
     const score = defaultFilter(value, search, keywords);
 
-    if (value.startsWith('package ') || value.startsWith('repository ')) {
+    if (/^(package|repository|project) /.test(value)) {
         return score > 0 ? 1 : 0;
     }
 
@@ -79,6 +80,9 @@ export function CommandPalette({
     const shown = query.trim() === '' ? page.props.recentlyVisited : results;
     const packages = shown?.packages ?? [];
     const repositories = shown?.repositories ?? [];
+    // Recently visited pages don't include projects.
+    const projects =
+        shown && 'projects' in shown ? (shown as SearchResults).projects : [];
 
     const handleOpenChange = useCallback(
         (open: boolean) => {
@@ -111,6 +115,26 @@ export function CommandPalette({
             />
             <CommandList>
                 <CommandEmpty>No results found.</CommandEmpty>
+
+                {projects.length > 0 && (
+                    <CommandGroup heading="Projects">
+                        {projects.map((project) => (
+                            <CommandItem
+                                key={project.uuid}
+                                value={`project ${project.uuid} ${project.name}`}
+                                keywords={[project.name]}
+                                onSelect={() =>
+                                    navigate(
+                                        `/organizations/${project.organizationSlug}/projects/${project.uuid}`,
+                                    )
+                                }
+                            >
+                                <AppWindow className="size-4 opacity-60" />
+                                <span>{project.name}</span>
+                            </CommandItem>
+                        ))}
+                    </CommandGroup>
+                )}
 
                 {repositories.length > 0 && (
                     <CommandGroup heading="Repositories">

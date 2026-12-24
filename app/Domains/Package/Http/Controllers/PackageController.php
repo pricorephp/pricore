@@ -17,6 +17,7 @@ use App\Domains\Package\Contracts\Data\PackageFiltersData;
 use App\Domains\Package\Contracts\Data\PackageVersionData;
 use App\Domains\Package\Contracts\Data\PackageVersionDetailData;
 use App\Domains\Package\Contracts\Interfaces\PackageAccessResolverInterface;
+use App\Domains\Project\Actions\ListPackageUsagesAction;
 use App\Http\Controllers\Controller;
 use App\Models\Organization;
 use App\Models\Package;
@@ -106,7 +107,7 @@ class PackageController extends Controller
             ->with('status', 'Package deleted successfully.');
     }
 
-    public function show(Request $request, Organization $organization, Package $package): Response
+    public function show(Request $request, Organization $organization, Package $package, ListPackageUsagesAction $listPackageUsagesAction): Response
     {
         $this->authorize('view', $organization);
 
@@ -164,6 +165,7 @@ class PackageController extends Controller
             'organization' => OrganizationData::fromModel($organization),
             'package' => fn () => PackageData::fromModel($package),
             'versions' => $versions,
+            'usages' => fn () => $listPackageUsagesAction->handle($organization, $package, $request->user()),
             'filters' => [
                 'query' => $query,
                 'type' => $type,

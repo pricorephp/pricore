@@ -1,5 +1,7 @@
 <?php
 
+use App\Domains\Repository\Contracts\Data\CommitData;
+use App\Domains\Repository\Contracts\Data\RefData;
 use App\Domains\Repository\Services\GitProviders\AbstractGitProvider;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Facades\File;
@@ -58,6 +60,21 @@ class FixtureArchiveProvider extends AbstractGitProvider
     public function listDirectory(string $ref, string $path): array
     {
         return [];
+    }
+
+    public function resolveBranch(?string $branch = null): RefData
+    {
+        return new RefData($branch ?? 'main', 'abc1234');
+    }
+
+    public function findFiles(string $commit, string $name): array
+    {
+        return [];
+    }
+
+    public function getLastCommit(string $commit, string $path): ?CommitData
+    {
+        return null;
     }
 
     public function ensureRepositoryAccess(): void {}

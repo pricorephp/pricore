@@ -26,6 +26,7 @@ use Illuminate\Support\Carbon;
  * @property string $repo_identifier
  * @property string|null $custom_base_url
  * @property string|null $default_branch
+ * @property bool $provides_packages False for a connection that only reads the lock files of projects
  * @property array<int, string>|null $package_paths
  * @property string|null $tag_format
  * @property Carbon|null $full_sync_requested_at
@@ -42,6 +43,7 @@ use Illuminate\Support\Carbon;
  * @property-read OrganizationSshKey|null $sshKey
  * @property-read Collection<int, Package> $packages
  * @property-read int|null $packages_count
+ * @property-read Collection<int, Project> $projects
  * @property-read Collection<int, RepositorySyncLog> $syncLogs
  * @property-read int|null $sync_logs_count
  * @property-read Collection<int, RepositoryEmptyRef> $emptyRefs
@@ -65,6 +67,13 @@ use Illuminate\Support\Carbon;
  */
 class Repository extends Model
 {
+    /**
+     * @var array<string, mixed>
+     */
+    protected $attributes = [
+        'provides_packages' => true,
+    ];
+
     /** @use HasFactory<RepositoryFactory> */
     use HasFactory, HasUuids;
 
@@ -75,6 +84,7 @@ class Repository extends Model
         'sync_status' => RepositorySyncStatus::class,
         'last_synced_at' => 'datetime',
         'webhook_secret' => 'encrypted',
+        'provides_packages' => 'boolean',
         'package_paths' => 'array',
         'full_sync_requested_at' => 'datetime',
         'sync_requested_at' => 'datetime',
@@ -118,6 +128,14 @@ class Repository extends Model
     public function packages(): HasMany
     {
         return $this->hasMany(Package::class, 'repository_uuid', 'uuid');
+    }
+
+    /**
+     * @return HasMany<Project, $this>
+     */
+    public function projects(): HasMany
+    {
+        return $this->hasMany(Project::class, 'repository_uuid', 'uuid');
     }
 
     /**

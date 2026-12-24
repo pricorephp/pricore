@@ -37,6 +37,7 @@ class BulkCreateRepositoriesAction
         $existingIdentifiers = Repository::query()
             ->where('organization_uuid', $organization->uuid)
             ->where('provider', $provider)
+            ->where('provides_packages', true)
             ->get(['repo_identifier', 'custom_base_url'])
             ->filter(fn (Repository $repository) => $provider->isSameInstance($baseUrl, $repository->custom_base_url))
             ->pluck('repo_identifier')

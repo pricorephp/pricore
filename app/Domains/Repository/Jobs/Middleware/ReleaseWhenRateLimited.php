@@ -2,6 +2,7 @@
 
 namespace App\Domains\Repository\Jobs\Middleware;
 
+use App\Domains\Project\Jobs\SyncRepositoryProjectsJob;
 use App\Domains\Repository\Exceptions\GitProviderRateLimitedException;
 use App\Domains\Repository\Jobs\RegisterWebhookJob;
 use App\Domains\Repository\Jobs\RetryDistArchivesJob;
@@ -52,7 +53,7 @@ class ReleaseWhenRateLimited
         return self::for($repository)->remaining();
     }
 
-    public function handle(SyncRefJob|SyncRepositoryJob|RetryDistArchivesJob|RegisterWebhookJob $job, Closure $next): void
+    public function handle(SyncRefJob|SyncRepositoryJob|RetryDistArchivesJob|RegisterWebhookJob|SyncRepositoryProjectsJob $job, Closure $next): void
     {
         $remaining = $this->remaining();
 

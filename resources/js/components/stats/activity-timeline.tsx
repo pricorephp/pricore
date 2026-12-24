@@ -6,6 +6,7 @@ import { Link } from '@inertiajs/react';
 import {
     Activity,
     AlertCircle,
+    AppWindow,
     Copy,
     GitBranch,
     Globe,
@@ -32,6 +33,7 @@ const iconMap: Record<string, LucideIcon> = {
     'git-branch': GitBranch,
     'refresh-cw': RefreshCw,
     'alert-circle': AlertCircle,
+    'app-window': AppWindow,
     'package-plus': PackagePlus,
     'package-minus': PackageMinus,
     'user-plus': UserPlus,
@@ -77,6 +79,11 @@ const categoryStyles: Record<string, { badge: string; standalone: string }> = {
         standalone:
             'bg-gradient-to-b from-neutral-400 to-neutral-600 text-white shadow-sm shadow-neutral-500/30 [text-shadow:0_1px_0_rgba(0,0,0,0.2)]',
     },
+    project: {
+        badge: 'bg-gradient-to-b from-indigo-400 to-indigo-600 text-white shadow-sm shadow-indigo-500/30 [text-shadow:0_1px_0_rgba(0,0,0,0.2)]',
+        standalone:
+            'bg-gradient-to-b from-indigo-400 to-indigo-600 text-white shadow-sm shadow-indigo-500/30 [text-shadow:0_1px_0_rgba(0,0,0,0.2)]',
+    },
     mirror: {
         badge: 'bg-gradient-to-b from-cyan-400 to-cyan-600 text-white shadow-sm shadow-cyan-500/30 [text-shadow:0_1px_0_rgba(0,0,0,0.2)]',
         standalone:
@@ -103,6 +110,8 @@ function getSubjectUrl(
             return `/organizations/${organizationSlug}/repositories/${subjectUuid}`;
         case 'package':
             return `/organizations/${organizationSlug}/packages/${subjectUuid}`;
+        case 'project':
+            return `/organizations/${organizationSlug}/projects/${subjectUuid}`;
         case 'access_token':
             return `/organizations/${organizationSlug}/settings/tokens`;
         case 'user':
@@ -166,6 +175,24 @@ function formatDescription(
                 action: (
                     <>
                         {verb('removed')} repository {bold(props.name)}
+                    </>
+                ),
+            };
+        case 'project.added':
+            return {
+                actor,
+                action: (
+                    <>
+                        {verb('added')} project {subject(props.name)}
+                    </>
+                ),
+            };
+        case 'project.removed':
+            return {
+                actor,
+                action: (
+                    <>
+                        {verb('removed')} project {bold(props.name)}
                     </>
                 ),
             };
