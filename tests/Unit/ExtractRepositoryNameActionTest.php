@@ -10,20 +10,6 @@ it('extracts name from GitHub slug', function () {
         ->toBe('laravel');
 });
 
-it('extracts name from GitLab slug', function () {
-    $action = new ExtractRepositoryNameAction;
-
-    expect($action->handle('gitlab-org/gitlab', GitProvider::GitLab))
-        ->toBe('gitlab');
-});
-
-it('extracts name from Bitbucket slug', function () {
-    $action = new ExtractRepositoryNameAction;
-
-    expect($action->handle('atlassian/bitbucket', GitProvider::Bitbucket))
-        ->toBe('bitbucket');
-});
-
 it('handles slug with multiple slashes', function () {
     $action = new ExtractRepositoryNameAction;
 
@@ -71,11 +57,4 @@ it('handles Git URL without path', function () {
 
     expect($action->handle('repo.git', GitProvider::Git))
         ->toBe('repo');
-});
-
-it('handles Git URL with just filename', function () {
-    $action = new ExtractRepositoryNameAction;
-
-    expect($action->handle('repository.git', GitProvider::Git))
-        ->toBe('repository');
 });

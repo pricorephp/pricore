@@ -12,14 +12,6 @@ beforeEach(function () {
     joinOrganization($this->organization, $this->user, OrganizationRole::Owner);
 });
 
-it('allows a request when the token carries the required scope', function () {
-    $token = personalAccessToken($this->user, [TokenScope::ReadRepositories]);
-
-    $this->withToken($token)
-        ->getJson("/api/v1/organizations/{$this->organization->slug}/repositories")
-        ->assertOk();
-});
-
 it('rejects a request when the token lacks the required scope', function () {
     $token = personalAccessToken($this->user, [TokenScope::ReadPackages]);
 

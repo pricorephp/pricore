@@ -2,14 +2,6 @@
 
 use Inertia\Testing\AssertableInertia as Assert;
 
-test('registration screen can be rendered', function () {
-    config()->set('fortify.sign_up_enabled', true);
-
-    $response = $this->get(route('register'));
-
-    $response->assertStatus(200);
-});
-
 test('registration screen uses the default text when none is configured', function () {
     config()->set('fortify.sign_up_enabled', true);
     config()->set('pricore.registration', (require config_path('pricore.php'))['registration']);

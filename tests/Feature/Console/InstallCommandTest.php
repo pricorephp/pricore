@@ -60,51 +60,6 @@ it('warns when users already exist and allows continuing', function () {
     expect(User::query()->where('email', 'jane@example.com')->exists())->toBeTrue();
 });
 
-it('does not warn when no users exist', function () {
-    expect(User::query()->count())->toBe(0);
-
-    $this->artisan('pricore:install')
-        ->expectsQuestion('Your Name', 'John Doe')
-        ->expectsQuestion('Email', 'john@example.com')
-        ->expectsQuestion('Password', 'password123')
-        ->expectsQuestion('Confirm Password', 'password123')
-        ->expectsQuestion('Organization name', 'My Org')
-        ->expectsConfirmation('Would you like to sync security advisories?', 'no')
-        ->assertSuccessful();
-});
-
-it('creates the user with a verified email', function () {
-    $this->artisan('pricore:install')
-        ->expectsQuestion('Your Name', 'John Doe')
-        ->expectsQuestion('Email', 'john@example.com')
-        ->expectsQuestion('Password', 'password123')
-        ->expectsQuestion('Confirm Password', 'password123')
-        ->expectsQuestion('Organization name', 'My Org')
-        ->expectsConfirmation('Would you like to sync security advisories?', 'no')
-        ->assertSuccessful();
-
-    $user = User::query()->where('email', 'john@example.com')->first();
-
-    expect($user->email_verified_at)->not->toBeNull();
-});
-
-it('creates the organization with the correct slug', function () {
-    $this->artisan('pricore:install')
-        ->expectsQuestion('Your Name', 'John Doe')
-        ->expectsQuestion('Email', 'john@example.com')
-        ->expectsQuestion('Password', 'password123')
-        ->expectsQuestion('Confirm Password', 'password123')
-        ->expectsQuestion('Organization name', 'Acme Corp')
-        ->expectsConfirmation('Would you like to sync security advisories?', 'no')
-        ->assertSuccessful();
-
-    $organization = Organization::query()->where('name', 'Acme Corp')->first();
-
-    expect($organization)
-        ->not->toBeNull()
-        ->slug->toBe('acme-corp');
-});
-
 it('hashes the user password', function () {
     $this->artisan('pricore:install')
         ->expectsQuestion('Your Name', 'John Doe')

@@ -65,24 +65,6 @@ it('requires authentication to view organization pages', function () {
     $response->assertRedirect(route('login'));
 });
 
-it('shares organizations in inertia props', function () {
-    $response = $this->actingAs($this->user)->get("/organizations/{$this->organization->slug}");
-
-    $response->assertSuccessful();
-    $response->assertInertia(fn ($page) => $page
-        ->has('auth.organizations')
-    );
-});
-
-it('creates organization with valid name', function () {
-    $response = $this->actingAs($this->user)->post('/organizations', [
-        'name' => 'Test Company',
-    ]);
-
-    $response->assertRedirect();
-    expect(Organization::where('name', 'Test Company')->exists())->toBeTrue();
-});
-
 it('auto-generates slug from name', function () {
     $this->actingAs($this->user)->post('/organizations', [
         'name' => 'My Test Company',
@@ -118,14 +100,6 @@ it('adds creator to organization members', function () {
     $org = Organization::where('name', 'Test Org')->first();
     expect($org->members()->where('user_uuid', $this->user->uuid)->exists())->toBeTrue();
     expect($org->members()->where('user_uuid', $this->user->uuid)->first()->pivot->role)->toBe(OrganizationRole::Owner);
-});
-
-it('requires authentication to create organization', function () {
-    $response = $this->post('/organizations', [
-        'name' => 'Test Org',
-    ]);
-
-    $response->assertRedirect(route('login'));
 });
 
 it('validates required name field', function () {

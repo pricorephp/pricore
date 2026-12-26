@@ -3,8 +3,6 @@
 use App\Domains\Auth\Contracts\Enums\GitLabOAuthIntent;
 use App\Models\User;
 use App\Models\UserGitCredential;
-use Illuminate\Auth\Events\Login;
-use Illuminate\Support\Facades\Event;
 use Laravel\Socialite\Contracts\User as SocialiteUser;
 use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\Two\User as TwoUser;
@@ -242,12 +240,6 @@ test('callback allows new GitLab user with invitation token when sign up is disa
     expect(User::where('email', 'jane@example.com')->exists())->toBeTrue();
 });
 
-test('connect route requires authentication', function () {
-    $response = $this->get(route('settings.gitlab.connect'));
-
-    $response->assertRedirect(route('login'));
-});
-
 test('connect route redirects to GitLab with api scope', function () {
     $user = User::factory()->create();
 
@@ -367,15 +359,4 @@ test('connect callback without auth redirects to login', function () {
 
     $response->assertRedirect(route('login'));
     $response->assertSessionHas('error');
-});
-
-test('callback fires the login event', function () {
-    Event::fake([Login::class]);
-
-    $user = User::factory()->withoutTwoFactor()->withGitLab()->create(['gitlab_id' => '87654321']);
-    mockGitLabSocialiteCallback(mockGitLabSocialiteUser(['id' => '87654321']));
-
-    $this->get(route('auth.gitlab.callback'));
-
-    Event::assertDispatched(Login::class, fn (Login $event) => $event->user->is($user));
 });

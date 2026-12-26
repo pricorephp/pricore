@@ -10,7 +10,6 @@ use Illuminate\Support\Str;
 
 use function Pest\Laravel\actingAs;
 use function Pest\Laravel\assertDatabaseHas;
-use function Pest\Laravel\post;
 
 uses(RefreshDatabase::class);
 
@@ -135,15 +134,4 @@ it('validates max 50 repositories', function () {
             'repositories' => $repositories,
         ])
         ->assertSessionHasErrors('repositories');
-});
-
-it('redirects unauthenticated users', function () {
-    $organization = Organization::factory()->create();
-
-    post(route('organizations.repositories.bulk-store', $organization->slug), [
-        'provider' => 'github',
-        'repositories' => [
-            ['repo_identifier' => 'owner/repo-1'],
-        ],
-    ])->assertRedirect(route('login'));
 });

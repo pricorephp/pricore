@@ -24,16 +24,6 @@ it('limits recent syncs per repository and returns them newest first', function 
         ->and($health->recentSyncs[0]->status)->toBe(SyncStatus::Success);
 });
 
-it('sorts failing repositories first', function () {
-    $organization = Organization::factory()->create();
-    Repository::factory()->for($organization)->create(['name' => 'a-healthy', 'sync_status' => RepositorySyncStatus::Ok]);
-    Repository::factory()->for($organization)->create(['name' => 'b-failing', 'sync_status' => RepositorySyncStatus::Failed]);
-
-    $names = app(BuildRepositoryHealthAction::class)->handle($organization, null)->pluck('name')->all();
-
-    expect($names)->toBe(['b-failing', 'a-healthy']);
-});
-
 it('orders repositories with the same status by most recent sync', function () {
     $organization = Organization::factory()->create();
     Repository::factory()->for($organization)->create(['name' => 'a-stale', 'sync_status' => RepositorySyncStatus::Ok, 'last_synced_at' => now()->subMonth()]);

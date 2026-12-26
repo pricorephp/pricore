@@ -34,7 +34,7 @@ composer run dev:ssr  # Same, with Inertia SSR
 
 ```bash
 composer test                                   # Run all tests (clears config first)
-php artisan test tests/Feature/ExampleTest.php  # Run one file
+php artisan test tests/Feature/MirrorTest.php   # Run one file
 php artisan test --filter=testName              # Run one test by name
 ```
 

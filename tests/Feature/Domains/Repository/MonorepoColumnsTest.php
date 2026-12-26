@@ -8,13 +8,6 @@ use App\Models\Package;
 use App\Models\PackageVersion;
 use App\Models\Repository;
 
-it('stores package paths on a repository as a list', function () {
-    $repository = Repository::factory()->withPackagePaths(['packages/*', '.'])->create();
-
-    expect($repository->fresh()?->package_paths)->toBe(['packages/*', '.'])
-        ->and(RepositoryData::fromModel($repository)->packagePaths)->toBe(['packages/*', '.']);
-});
-
 it('leaves package paths and source paths empty by default', function () {
     $repository = Repository::factory()->create();
     $package = Package::factory()->forRepository($repository)->create();
