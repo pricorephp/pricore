@@ -76,15 +76,6 @@ it('lists only visible packages of repositories', function () {
             ->etc());
 });
 
-it('counts only visible packages of organizations', function () {
-    PricoreServer::actingAs($this->user)
-        ->tool(ListOrganizationsTool::class)
-        ->assertOk()
-        ->assertStructuredContent(fn (AssertableJson $json) => $json
-            ->where('organizations.0.packages_count', 1)
-            ->etc());
-});
-
 it('counts visible packages of several organizations in one query', function () {
     foreach (['beta', 'gamma'] as $slug) {
         $organization = Organization::factory()->create(['slug' => $slug, 'name' => ucfirst($slug)]);

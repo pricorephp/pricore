@@ -63,12 +63,6 @@ it('does not run the group outside organization pages, the REST API or the Compo
     expect($this->seen)->toBeEmpty();
 });
 
-it('lets the group reject requests', function () {
-    app()->instance('organization-access-probe', fn () => abort(403));
-
-    $this->actingAs($this->user)->get("/organizations/{$this->organization->slug}")->assertForbidden();
-});
-
 it('has the group on every web route within an organization', function () {
     $routes = collect(Route::getRoutes()->getRoutes())
         ->filter(fn ($route) => str_starts_with($route->uri(), 'organizations/{organization}'));

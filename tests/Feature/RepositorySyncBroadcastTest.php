@@ -8,28 +8,21 @@ use App\Models\Repository;
 use App\Models\User;
 use App\Models\UserGitCredential;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Broadcast;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Str;
 
 uses(RefreshDatabase::class);
 
-it('allows organization members to access the organization channel', function () {
-    $user = User::factory()->create();
-    $organization = Organization::factory()->create(['owner_uuid' => $user->uuid]);
-    $organization->members()->attach($user->uuid, [
-        'uuid' => Str::uuid()->toString(),
-        'role' => 'owner',
-    ]);
-
-    expect($user->organizations()->where('organizations.uuid', $organization->uuid)->exists())->toBeTrue();
-});
-
-it('denies non-members from the organization channel', function () {
-    $user = User::factory()->create();
+it('only lets members listen to the organization channel', function () {
     $organization = Organization::factory()->create();
+    $member = User::factory()->create();
+    joinOrganization($organization, $member);
 
-    expect($user->organizations()->where('organizations.uuid', $organization->uuid)->exists())->toBeFalse();
+    $authorize = Broadcast::driver()->getChannels()->get('organization.{organizationUuid}');
+
+    expect($authorize($member, $organization->uuid))->toBeTrue()
+        ->and($authorize(User::factory()->create(), $organization->uuid))->toBeFalse();
 });
 
 it('dispatches RepositorySyncStatusUpdated event during sync', function () {

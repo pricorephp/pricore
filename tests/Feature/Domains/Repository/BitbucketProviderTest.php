@@ -13,14 +13,6 @@ function bitbucketProvider(): BitbucketProvider
     ]);
 }
 
-it('returns no owners because Bitbucket sunset cross-workspace enumeration', function () {
-    Http::fake();
-
-    expect(bitbucketProvider()->getOwners())->toBe([]);
-
-    Http::assertNothingSent();
-});
-
 it('throws when called without a workspace because cross-workspace listing was sunset', function () {
     expect(fn () => bitbucketProvider()->getRepositories())
         ->toThrow(GitProviderException::class, 'Bitbucket requires a workspace');

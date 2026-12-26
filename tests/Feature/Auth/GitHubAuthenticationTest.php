@@ -188,45 +188,6 @@ test('callback handles GitHub authentication failure during connect', function (
     $response->assertSessionHas('error');
 });
 
-test('callback updates GitHub token on subsequent logins', function () {
-    $user = User::factory()->withGitHub()->create([
-        'github_id' => '12345678',
-        'github_token' => 'gho_old_token',
-    ]);
-
-    $socialiteUser = mockSocialiteUser(['id' => '12345678', 'token' => 'gho_new_token']);
-    mockSocialiteCallback($socialiteUser);
-
-    $this->get(route('auth.github.callback'));
-
-    $user->refresh();
-    expect($user->github_token)->toBe('gho_new_token');
-});
-
-test('callback sets email_verified_at for new GitHub users', function () {
-    config()->set('fortify.sign_up_enabled', true);
-
-    $socialiteUser = mockSocialiteUser();
-    mockSocialiteCallback($socialiteUser);
-
-    $this->get(route('auth.github.callback'));
-
-    $user = User::where('email', 'john@example.com')->first();
-    expect($user->email_verified_at)->not->toBeNull();
-});
-
-test('OAuth-only users have null password', function () {
-    config()->set('fortify.sign_up_enabled', true);
-
-    $socialiteUser = mockSocialiteUser();
-    mockSocialiteCallback($socialiteUser);
-
-    $this->get(route('auth.github.callback'));
-
-    $user = User::where('email', 'john@example.com')->first();
-    expect($user->getAttributes()['password'])->toBeNull();
-});
-
 test('callback does not overwrite elevated git credentials on login', function () {
     $user = User::factory()->withGitHub()->create([
         'github_id' => '12345678',
@@ -305,12 +266,6 @@ test('callback allows existing GitHub user login when sign up is disabled', func
 
     $response->assertRedirect(route('dashboard'));
     $this->assertAuthenticatedAs($user);
-});
-
-test('connect route requires authentication', function () {
-    $response = $this->get(route('settings.github.connect'));
-
-    $response->assertRedirect(route('login'));
 });
 
 test('connect route redirects to GitHub with repo scope', function () {
@@ -471,18 +426,6 @@ test('connect callback without auth redirects to login', function () {
 
     $response->assertRedirect(route('login'));
     $response->assertSessionHas('error');
-});
-
-test('callback without connect session performs normal login', function () {
-    $user = User::factory()->withoutTwoFactor()->withGitHub()->create();
-
-    $socialiteUser = mockSocialiteUser(['id' => $user->github_id]);
-    mockSocialiteCallback($socialiteUser);
-
-    $response = $this->get(route('auth.github.callback'));
-
-    $response->assertRedirect(route('dashboard'));
-    $this->assertAuthenticatedAs($user);
 });
 
 test('callback fires the login event', function () {

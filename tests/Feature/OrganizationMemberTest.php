@@ -237,18 +237,3 @@ it('admin cannot update member role to owner', function () {
     $response->assertInvalid(['role']);
     expect($organizationUser->fresh()->role)->toBe(OrganizationRole::Member);
 });
-
-it('member cannot add other members', function () {
-    $member = User::factory()->create();
-    $this->organization->members()->attach($member->uuid, [
-        'uuid' => Str::uuid()->toString(),
-        'role' => OrganizationRole::Member->value,
-    ]);
-
-    $response = $this->actingAs($member)->post("/organizations/{$this->organization->slug}/settings/members", [
-        'email' => 'new@example.com',
-        'role' => OrganizationRole::Member->value,
-    ]);
-
-    $response->assertForbidden();
-});

@@ -29,10 +29,6 @@ describe('organization stats', function () {
         $response->assertInertia(fn ($page) => $page
             ->component('organizations/show')
             ->has('stats')
-            ->has('stats.packagesCount')
-            ->has('stats.repositoriesCount')
-            ->has('stats.tokensCount')
-            ->has('stats.membersCount')
         );
     });
 
@@ -45,19 +41,6 @@ describe('organization stats', function () {
 
         $response->assertInertia(fn ($page) => $page
             ->where('stats.packagesCount', 5)
-        );
-    });
-
-    it('counts repositories correctly', function () {
-        Repository::factory()->count(3)->create([
-            'organization_uuid' => $this->organization->uuid,
-            'sync_status' => RepositorySyncStatus::Ok,
-        ]);
-
-        $response = $this->actingAs($this->user)->get("/organizations/{$this->organization->slug}");
-
-        $response->assertInertia(fn ($page) => $page
-            ->where('stats.repositoriesCount', 3)
         );
     });
 

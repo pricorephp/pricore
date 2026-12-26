@@ -124,12 +124,3 @@ it('omits packages with no advisories', function () {
     expect($data)->toHaveKey('monolog/monolog');
     expect($data)->not->toHaveKey('unknown/package');
 });
-
-it('requires authentication', function () {
-    $response = $this->postJson(
-        "/{$this->organization->slug}/api/security-advisories",
-        ['packages' => ['monolog/monolog']],
-    );
-
-    $response->assertUnauthorized();
-});

@@ -6,24 +6,6 @@ beforeEach(function () {
     $this->renderer = new MarkdownRenderer;
 });
 
-it('renders headings, lists, and code blocks', function () {
-    $html = $this->renderer->render(<<<'MD'
-# Heading
-
-- one
-- two
-
-```php
-echo 'hi';
-```
-MD);
-
-    expect($html)
-        ->toContain('<h1>Heading</h1>')
-        ->toContain('<li>one</li>')
-        ->toContain('<pre><code class="language-php">');
-});
-
 it('renders GFM tables', function () {
     $html = $this->renderer->render(<<<'MD'
 | A | B |

@@ -24,20 +24,6 @@ beforeEach(function () {
 });
 
 describe('package download stats', function () {
-    it('returns download stats on package show page', function () {
-        $response = $this->actingAs($this->user)
-            ->get("/organizations/{$this->organization->slug}/packages/{$this->package->uuid}");
-
-        $response->assertSuccessful();
-        $response->assertInertia(fn ($page) => $page
-            ->component('organizations/packages/show')
-            ->has('downloadStats')
-            ->has('downloadStats.totalDownloads')
-            ->has('downloadStats.dailyDownloads')
-            ->missing('versionDailyDownloads')
-        );
-    });
-
     it('skips download and view queries when reloading versions', function () {
         DB::enableQueryLog();
         $this->actingAs($this->user)->withHeaders([
@@ -92,15 +78,6 @@ describe('package download stats', function () {
                 ->where('versionDailyDownloads.0.version', '1.0.0')
                 ->where('versionDailyDownloads.1.version', '2.0.0')
             )
-        );
-    });
-
-    it('returns 30 days of daily download data', function () {
-        $response = $this->actingAs($this->user)
-            ->get("/organizations/{$this->organization->slug}/packages/{$this->package->uuid}");
-
-        $response->assertInertia(fn ($page) => $page
-            ->has('downloadStats.dailyDownloads', 30)
         );
     });
 

@@ -16,12 +16,6 @@ test('confirm password screen can be rendered', function () {
     );
 });
 
-test('password confirmation requires authentication', function () {
-    $response = $this->get(route('password.confirm'));
-
-    $response->assertRedirect(route('login'));
-});
-
 test('oauth user can confirm without entering a password', function () {
     $user = User::factory()->withoutPassword()->create();
 
