@@ -92,12 +92,14 @@ jobs:
             # Parallel tests create a database per process, which only root may do
             username: root
             image: mysql:8.0
+            data: /var/lib/mysql
             port: 3306
             health-cmd: mysqladmin ping -h 127.0.0.1 -ppassword
           - name: PostgreSQL 14
             connection: pgsql
             username: pricore
             image: postgres:14
+            data: /var/lib/postgresql/data
             port: 5432
             health-cmd: pg_isready -U pricore
 
@@ -116,9 +118,10 @@ jobs:
           - ${{ matrix.port }}:${{ matrix.port }}
         options: >-
           --health-cmd "${{ matrix.health-cmd }}"
-          --health-interval 5s
+          --health-interval 2s
           --health-timeout 5s
-          --health-retries 20
+          --health-retries 50
+          --tmpfs ${{ matrix.data }}
 
     steps:
       - name: Checkout
