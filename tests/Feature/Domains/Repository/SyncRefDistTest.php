@@ -246,6 +246,15 @@ it('does not rebuild a dist archive that was removed on purpose', function () {
         ->and($packageVersion->dist_failed_at)->toBeNull();
 });
 
+it('skips an unchanged commit that already has a dist archive', function () {
+    $commit = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+
+    ($this->syncBranch)($commit);
+
+    expect(($this->syncBranch)($commit, archiveSucceeds: false)->skipped)->toBe(1)
+        ->and(PackageVersion::query()->sole()->dist_shasum)->toBe(sha1("zip-for-{$commit}"));
+});
+
 it('retries a rejected write without publishing a missing archive', function () {
     $commit = str_repeat('a', 40);
     $disk = Storage::disk('local');

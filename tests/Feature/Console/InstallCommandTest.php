@@ -60,6 +60,22 @@ it('warns when users already exist and allows continuing', function () {
     expect(User::query()->where('email', 'jane@example.com')->exists())->toBeTrue();
 });
 
+it('hashes the user password', function () {
+    $this->artisan('pricore:install')
+        ->expectsQuestion('Your Name', 'John Doe')
+        ->expectsQuestion('Email', 'john@example.com')
+        ->expectsQuestion('Password', 'password123')
+        ->expectsQuestion('Confirm Password', 'password123')
+        ->expectsQuestion('Organization name', 'My Org')
+        ->expectsConfirmation('Would you like to sync security advisories?', 'no')
+        ->assertSuccessful();
+
+    $user = User::query()->where('email', 'john@example.com')->first();
+
+    expect($user->password)->not->toBe('password123');
+    expect(password_verify('password123', $user->password))->toBeTrue();
+});
+
 it('explains telemetry and how to turn it off', function (bool $enabled) {
     config(['pricore.telemetry.enabled' => $enabled]);
 

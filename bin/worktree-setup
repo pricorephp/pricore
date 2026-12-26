@@ -8,7 +8,7 @@
 #   - composer and npm dependencies installed
 #   - Passport keys copied from the main checkout (or generated)
 #   - database migrated (and seeded on first run)
-#   - frontend built, so pages and tests work without the Vite dev server
+#   - frontend built, so pages work without the Vite dev server
 #     (the build also generates the Wayfinder routes)
 #
 # Usage: bin/worktree-setup [--force] [--quiet-if-ready]
