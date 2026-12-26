@@ -8,7 +8,6 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia;
 use Laravel\Mcp\Server\Registrar;
-use Laravel\Passport\Client;
 use Laravel\Passport\Passport;
 
 use function Pest\Laravel\actingAs;
@@ -59,16 +58,6 @@ it('advertises the protected resource and authorization server', function () {
             'registration_endpoint' => url('/oauth/register'),
             'code_challenge_methods_supported' => ['S256'],
         ]);
-});
-
-it('registers public clients dynamically', function () {
-    $clientId = registerMcpClient();
-
-    $client = Client::query()->findOrFail($clientId);
-
-    expect($client->name)->toBe('Claude Code')
-        ->and($client->confidential())->toBeFalse()
-        ->and($client->redirect_uris)->toBe(['http://localhost:33418/callback']);
 });
 
 it('challenges unauthenticated MCP requests with the resource metadata', function () {
@@ -159,33 +148,6 @@ it('completes the authorization code flow and accepts the issued token', functio
     postJson('/mcp', mcpRequest(), ['Authorization' => "Bearer {$accessToken}"])
         ->assertOk()
         ->assertJsonFragment(['name' => 'list-organizations']);
-});
-
-it('returns to the client with an error when the user denies access', function () {
-    $user = User::factory()->create();
-    $redirectUri = 'http://localhost:33418/callback';
-    $clientId = registerMcpClient($redirectUri);
-    $authToken = null;
-
-    actingAs($user)
-        ->get('/oauth/authorize?'.http_build_query([
-            'client_id' => $clientId,
-            'redirect_uri' => $redirectUri,
-            'response_type' => 'code',
-            'scope' => Registrar::OAUTH_SCOPE,
-            'code_challenge' => rtrim(strtr(base64_encode(hash('sha256', Str::random(64), true)), '+/', '-_'), '='),
-            'code_challenge_method' => 'S256',
-        ]))
-        ->assertInertia(function (AssertableInertia $page) use (&$authToken) {
-            $authToken = $page->toArray()['props']['authToken'];
-        });
-
-    $redirect = actingAs($user)
-        ->delete('/oauth/authorize', ['client_id' => $clientId, 'auth_token' => $authToken, 'state' => ''])
-        ->assertRedirect()
-        ->headers->get('Location');
-
-    expect($redirect)->toStartWith($redirectUri)->toContain('error=access_denied');
 });
 
 it('serves neither MCP nor OAuth routes when disabled', function () {

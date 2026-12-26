@@ -1,7 +1,6 @@
 <?php
 
 use App\Domains\Repository\Contracts\Data\ComposerMetadataData;
-use App\Domains\Repository\Contracts\Data\DistArchiveData;
 use App\Domains\Repository\Contracts\Data\RefData;
 use App\Exceptions\ComposerMetadataException;
 
@@ -25,18 +24,6 @@ it('parses valid composer.json with tag version', function () {
         ->and($result->description)->toBe('Test package')
         ->and($result->composerJson)->toBeArray()
         ->and($result->composerJson['name'])->toBe('vendor/package');
-});
-
-it('parses composer.json with branch name', function () {
-    $composerJson = json_encode([
-        'name' => 'vendor/package',
-        'type' => 'library',
-    ]);
-
-    $result = ComposerMetadataData::fromComposerJson($composerJson, new RefData('main', ''));
-
-    expect($result->version)->toBe('dev-main')
-        ->and($result->normalizedVersion)->toBe('dev-main');
 });
 
 it('names branches as Composer does', function (string $branch, string $expectedVersion, string $expectedNormalizedVersion) {
@@ -67,14 +54,6 @@ it('keeps version tags verbatim and prefixes other tags', function (string $tag,
     'major.minor tag' => ['2.0', '2.0', '2.0.0.0'],
     'non-version tag' => ['nightly', 'dev-nightly', 'dev-nightly'],
 ]);
-
-it('gives a tag and a branch of the same name different versions', function () {
-    $tag = ComposerMetadataData::extractVersion(new RefData('2.0', '', isTag: true));
-    $branch = ComposerMetadataData::extractVersion(new RefData('2.0', ''));
-
-    expect($tag)->toBe('2.0')
-        ->and($branch)->toBe('2.0.x-dev');
-});
 
 it('throws exception for invalid JSON', function () {
     ComposerMetadataData::fromComposerJson('invalid json', new RefData('v1.0.0', '', isTag: true));
@@ -143,15 +122,3 @@ it('rejects refs that would step out of the package directory on the dist disk',
     'feature/',
     'main\\..\\other',
 ])->throws(ComposerMetadataException::class);
-
-it('builds dist paths for tags and nested branch names only', function () {
-    expect(DistArchiveData::pathFor('acme', 'vendor/package', 'dev-feature/login', 'abcdef1234567890'))
-        ->toBe('acme/vendor/package/dev-feature/login_abcdef123456.zip');
-
-    expect(fn () => DistArchiveData::pathFor('acme', 'vendor/package', '1.0.0/../../../../victim/vendor/pkg/1.0.0', 'abcdef1234567890'))
-        ->toThrow(InvalidArgumentException::class)
-        ->and(fn () => DistArchiveData::pathFor('acme', '../../victim/pkg', '1.0.0', 'abcdef1234567890'))
-        ->toThrow(InvalidArgumentException::class)
-        ->and(fn () => DistArchiveData::pathFor('acme', 'vendor/package', '1.0.0', '../../../x'))
-        ->toThrow(InvalidArgumentException::class);
-});

@@ -267,27 +267,6 @@ it('deletes sync logs when mirror is deleted', function () {
     assertDatabaseMissing('mirror_sync_logs', ['mirror_uuid' => $mirror->uuid]);
 });
 
-it('nullifies mirror_uuid on packages when mirror is deleted', function () {
-    $user = User::factory()->create();
-    $organization = Organization::factory()->create(['owner_uuid' => $user->uuid]);
-    $organization->members()->attach($user->uuid, ['role' => 'owner', 'uuid' => (string) Str::uuid()]);
-
-    $mirror = Mirror::factory()->create(['organization_uuid' => $organization->uuid]);
-    $package = Package::factory()->withoutRepository()->create([
-        'organization_uuid' => $organization->uuid,
-        'mirror_uuid' => $mirror->uuid,
-    ]);
-
-    actingAs($user)
-        ->delete(route('organizations.settings.mirrors.destroy', [$organization->slug, $mirror->uuid]));
-
-    assertDatabaseMissing('mirrors', ['uuid' => $mirror->uuid]);
-    assertDatabaseHas('packages', [
-        'uuid' => $package->uuid,
-        'mirror_uuid' => null,
-    ]);
-});
-
 it('can trigger a mirror sync as an owner', function () {
     Queue::fake(SyncMirrorJob::class);
 

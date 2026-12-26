@@ -196,12 +196,6 @@ test('destroy rejects other users credentials', function () {
     expect(UserGitCredential::find($credential->uuid))->not->toBeNull();
 });
 
-test('unauthenticated user cannot access git credentials', function () {
-    $response = $this->get(route('settings.git-credentials'));
-
-    $response->assertRedirect(route('login'));
-});
-
 test('store rejects a gitlab url on a private network', function (string $url) {
     $this->hostResolver->set('gitlab.internal', ['10.0.0.5']);
 

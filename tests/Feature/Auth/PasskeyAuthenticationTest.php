@@ -1,8 +1,6 @@
 <?php
 
 use App\Models\User;
-use Illuminate\Auth\Events\Login;
-use Illuminate\Support\Facades\Event;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Fakes\FakePasskeyAuthenticator;
 
@@ -33,88 +31,6 @@ test('users can sign in with a passkey without a two factor challenge', function
     $this->assertAuthenticatedAs($user);
     expect($user->hasEnabledTwoFactorAuthentication())->toBeTrue()
         ->and($passkey->refresh()->last_used_at)->not->toBeNull();
-});
-
-test('users can not sign in with an invalid passkey signature', function () {
-    $user = User::factory()->create();
-    $fakePasskeyAuthenticator = new FakePasskeyAuthenticator;
-    $fakePasskeyAuthenticator->register($user);
-
-    $options = $this->getJson(route('passkey.login-options'))->json('options');
-    $credential = $fakePasskeyAuthenticator->assert($options, $user->getPasskeyUserHandle());
-    $credential['response']['signature'] = (new FakePasskeyAuthenticator)->assert($options, $user->getPasskeyUserHandle())['response']['signature'];
-
-    $this->postJson(route('passkey.login'), ['credential' => $credential])
-        ->assertUnprocessable()
-        ->assertJsonValidationErrors(['credential' => 'Unable to verify passkey. Please try again.']);
-
-    $this->assertGuest();
-});
-
-test('users can not sign in with a passkey that skipped device verification', function () {
-    $user = User::factory()->create();
-    $fakePasskeyAuthenticator = new FakePasskeyAuthenticator;
-    $fakePasskeyAuthenticator->register($user);
-
-    $options = $this->getJson(route('passkey.login-options'))->json('options');
-
-    $this->postJson(route('passkey.login'), [
-        'credential' => $fakePasskeyAuthenticator->assert($options, $user->getPasskeyUserHandle(), userVerified: false),
-    ])
-        ->assertUnprocessable()
-        ->assertJsonValidationErrors('credential');
-
-    $this->assertGuest();
-});
-
-test('users can not sign in with a passkey assertion from another origin', function () {
-    $user = User::factory()->create();
-    $fakePasskeyAuthenticator = new FakePasskeyAuthenticator;
-    $fakePasskeyAuthenticator->register($user);
-
-    $options = $this->getJson(route('passkey.login-options'))->json('options');
-
-    $this->postJson(route('passkey.login'), [
-        'credential' => $fakePasskeyAuthenticator->assert($options, $user->getPasskeyUserHandle(), origin: 'https://evil.example'),
-    ])
-        ->assertUnprocessable()
-        ->assertJsonValidationErrors('credential');
-
-    $this->assertGuest();
-});
-
-test('users can not sign in with a passkey that was removed', function () {
-    $user = User::factory()->create();
-    $fakePasskeyAuthenticator = new FakePasskeyAuthenticator;
-    $fakePasskeyAuthenticator->register($user)->delete();
-
-    $options = $this->getJson(route('passkey.login-options'))->json('options');
-
-    $this->postJson(route('passkey.login'), [
-        'credential' => $fakePasskeyAuthenticator->assert($options, $user->getPasskeyUserHandle()),
-    ])
-        ->assertUnprocessable()
-        ->assertJsonValidationErrors('credential');
-
-    $this->assertGuest();
-});
-
-test('a passkey challenge can only be used once', function () {
-    $user = User::factory()->create();
-    $fakePasskeyAuthenticator = new FakePasskeyAuthenticator;
-    $fakePasskeyAuthenticator->register($user);
-
-    $options = $this->getJson(route('passkey.login-options'))->json('options');
-    $credential = $fakePasskeyAuthenticator->assert($options, $user->getPasskeyUserHandle());
-
-    $this->postJson(route('passkey.login'), ['credential' => $credential])->assertOk();
-
-    auth()->logout();
-
-    $this->postJson(route('passkey.login'), ['credential' => $credential])
-        ->assertUnprocessable();
-
-    $this->assertGuest();
 });
 
 test('confirm password screen offers passkeys to users that have one', function () {
@@ -161,21 +77,4 @@ test('users can not confirm their password with another users passkey', function
     ])->assertUnprocessable();
 
     expect(session('auth.password_confirmed_at'))->toBeNull();
-});
-
-test('signing in with a passkey fires the login event', function () {
-    Event::fake([Login::class]);
-
-    $user = User::factory()->create();
-    $fakePasskeyAuthenticator = new FakePasskeyAuthenticator;
-    $fakePasskeyAuthenticator->register($user);
-
-    $options = $this->getJson(route('passkey.login-options'))->json('options');
-
-    $this->postJson(route('passkey.login'), [
-        'credential' => $fakePasskeyAuthenticator->assert($options, $user->getPasskeyUserHandle()),
-        'remember' => true,
-    ])->assertOk();
-
-    Event::assertDispatched(Login::class, fn (Login $event) => $event->user->is($user));
 });

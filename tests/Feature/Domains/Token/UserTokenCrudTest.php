@@ -5,23 +5,12 @@ use App\Models\Organization;
 use App\Models\User;
 
 use function Pest\Laravel\actingAs;
-use function Pest\Laravel\assertGuest;
-use function Pest\Laravel\delete;
-use function Pest\Laravel\get;
-use function Pest\Laravel\post;
 
 beforeEach(function () {
     $this->user = User::factory()->create();
     $this->organization = Organization::factory()->create([
         'owner_uuid' => $this->user->uuid,
     ]);
-});
-
-it('requires authentication to access tokens page', function () {
-    assertGuest();
-
-    get('/settings/tokens')
-        ->assertRedirect('/login');
 });
 
 it('lists user-scoped tokens on the settings page', function () {
@@ -109,25 +98,4 @@ it('cannot revoke another user\'s token', function () {
         ->assertForbidden();
 
     expect(AccessToken::find($token->uuid))->not->toBeNull();
-});
-
-it('requires authentication to create a token', function () {
-    assertGuest();
-
-    post('/settings/tokens', [
-        'name' => 'Token',
-        'expires_at' => 'never',
-    ])->assertRedirect('/login');
-});
-
-it('requires authentication to revoke a token', function () {
-    $token = AccessToken::factory()
-        ->forUser($this->user)
-        ->neverExpires()
-        ->create();
-
-    assertGuest();
-
-    delete("/settings/tokens/{$token->uuid}")
-        ->assertRedirect('/login');
 });

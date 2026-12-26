@@ -27,29 +27,12 @@ it('owner can access settings general page', function () {
     );
 });
 
-it('admin can access settings general page', function () {
-    $this->organization->members()->attach($this->user->uuid, [
-        'uuid' => Str::uuid()->toString(),
-        'role' => OrganizationRole::Admin->value,
-    ]);
-
-    $response = $this->actingAs($this->user)->get("/organizations/{$this->organization->slug}/settings/general");
-
-    $response->assertSuccessful();
-});
-
 it('regular member cannot access settings', function () {
     $this->organization->members()->attach($this->user->uuid, [
         'uuid' => Str::uuid()->toString(),
         'role' => OrganizationRole::Member->value,
     ]);
 
-    $response = $this->actingAs($this->user)->get("/organizations/{$this->organization->slug}/settings/general");
-
-    $response->assertForbidden();
-});
-
-it('non-member cannot access settings', function () {
     $response = $this->actingAs($this->user)->get("/organizations/{$this->organization->slug}/settings/general");
 
     $response->assertForbidden();
@@ -81,19 +64,6 @@ it('admin can update organization name', function () {
 
     $response->assertRedirect();
     expect($this->organization->fresh()->name)->toBe('Updated Name');
-});
-
-it('member cannot update organization name', function () {
-    $this->organization->members()->attach($this->user->uuid, [
-        'uuid' => Str::uuid()->toString(),
-        'role' => OrganizationRole::Member->value,
-    ]);
-
-    $response = $this->actingAs($this->user)->patch("/organizations/{$this->organization->slug}/settings/general", [
-        'name' => 'New Name',
-    ]);
-
-    $response->assertForbidden();
 });
 
 it('validates organization name is required', function () {

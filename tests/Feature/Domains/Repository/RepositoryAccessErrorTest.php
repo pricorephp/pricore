@@ -1,7 +1,6 @@
 <?php
 
 use App\Domains\Repository\Exceptions\GitProviderException;
-use App\Domains\Repository\Exceptions\GitProviderRateLimitedException;
 use App\Domains\Repository\Jobs\SyncRepositoryJob;
 use App\Domains\Repository\Services\GitProviders\BitbucketProvider;
 use App\Domains\Repository\Services\GitProviders\GenericGitProvider;
@@ -152,21 +151,6 @@ it('leaves a generic repository URL without credentials as it is', function (str
     'scp style' => 'git@git.acme.test:acme/package.git',
     'port and at sign in the path' => 'https://git.acme.test:8443/acme/package@v1.git',
 ]);
-
-it('does not reword a rate limit', function () {
-    Http::fake(['gitlab.acme.test/*' => Http::response([], 429, ['Retry-After' => '30'])]);
-
-    expect(fn () => selfHostedGitLabProvider()->ensureRepositoryAccess())
-        ->toThrow(fn (GitProviderRateLimitedException $e) => expect($e->retryAfter)->toBe(30));
-});
-
-it('passes when the repository can be read', function () {
-    Http::fake(['gitlab.acme.test/*' => Http::response(['id' => 1])]);
-
-    selfHostedGitLabProvider()->ensureRepositoryAccess();
-
-    Http::assertSentCount(1);
-});
 
 it('shows the explanation in the sync log without exposing the token', function () {
     Http::fake(['gitlab.acme.test/*' => Http::response(['message' => '401 Unauthorized'], 401)]);

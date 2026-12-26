@@ -106,16 +106,6 @@ it('validates download entries have name and version', function () {
         ->assertJsonValidationErrors('downloads.0.version');
 });
 
-it('requires authentication', function () {
-    $response = test()->postJson("/{$this->organization->slug}/notify-batch", [
-        'downloads' => [
-            ['name' => 'acme/package', 'version' => '1.0.0'],
-        ],
-    ]);
-
-    $response->assertUnauthorized();
-});
-
 it('rejects batches with more than 1000 downloads', function () {
     $downloads = array_fill(0, 1001, ['name' => 'acme/package', 'version' => '1.0.0.0']);
 

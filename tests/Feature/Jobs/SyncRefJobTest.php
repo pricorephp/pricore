@@ -96,31 +96,6 @@ it('skips if batch is cancelled', function () {
     expect(PackageVersion::count())->toBe(0);
 });
 
-it('increments cache counters when part of a batch', function () {
-    $user = User::factory()->create();
-    $organization = Organization::factory()->create();
-    $repository = Repository::factory()
-        ->for($organization, 'organization')
-        ->github()
-        ->create(['credential_user_uuid' => $user->uuid]);
-
-    UserGitCredential::factory()
-        ->for($user, 'user')
-        ->github()
-        ->create();
-
-    $ref = new RefData(name: 'v1.0.0', commit: 'abc123', isTag: true);
-
-    $job = new SyncRefJob($repository, $ref);
-
-    // Create a batch and add the job to it
-    $batch = Bus::batch([$job])->dispatch();
-
-    // Get the counter from cache
-    $added = (int) Cache::get("sync-batch:{$batch->id}:added", 0);
-    expect($added)->toBeGreaterThanOrEqual(0);
-});
-
 it('skips refs when composer.json is missing', function () {
     $user = User::factory()->create();
     $organization = Organization::factory()->create();

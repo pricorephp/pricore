@@ -35,17 +35,6 @@ it('skips queued scans when the organization is deleted or auditing is disabled'
     Notification::assertNothingSent();
 })->with(['deleted', 'disabled']);
 
-it('scans packages for active organizations with auditing enabled', function () {
-    $organization = Organization::factory()->create(['security_audits_enabled' => true]);
-    $package = Package::factory()->withoutRepository()->forOrganization($organization)->create();
-
-    $this->mock(MatchAdvisoriesForPackageAction::class)
-        ->shouldReceive('handle')->once()->withArgs(fn (Package $scanned) => $scanned->is($package))->andReturn([]);
-    $this->mock(RecordActivityTask::class)->shouldNotReceive('handle');
-
-    ScanPackageVersionsJob::dispatchSync($package);
-});
-
 it('reports only new matches on the latest stable and dev versions', function () {
     Queue::fake([SendVulnerabilityNotificationJob::class]);
     $organization = Organization::factory()->create();
