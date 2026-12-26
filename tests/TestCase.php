@@ -18,6 +18,9 @@ abstract class TestCase extends BaseTestCase
     {
         parent::setUp();
 
+        // Pages render without a frontend build, so a fresh checkout can run the tests.
+        $this->withoutVite();
+
         $this->hostResolver = new FakeHostResolver;
         $this->app->instance(HostResolverInterface::class, $this->hostResolver);
 

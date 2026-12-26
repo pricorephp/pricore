@@ -23,6 +23,7 @@ jobs:
         uses: shivammathur/setup-php@v2
         with:
           php-version: '8.4'
+          coverage: none
 
       - name: Install Dependencies
         run: |
@@ -30,7 +31,7 @@ jobs:
           npm install
 
       - name: Run Pint
-        run: vendor/bin/pint --test
+        run: vendor/bin/pint --test --parallel
 
       - name: Run PHPStan
         run: vendor/bin/phpstan analyse --error-format=github
