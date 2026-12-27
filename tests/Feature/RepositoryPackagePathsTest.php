@@ -1,6 +1,7 @@
 <?php
 
 use App\Domains\Activity\Contracts\Enums\ActivityType;
+use App\Domains\Repository\Actions\UpdatePackagePathsAction;
 use App\Domains\Repository\Jobs\SyncRepositoryJob;
 use App\Models\ActivityLog;
 use App\Models\DistArchive;
@@ -132,6 +133,20 @@ it('removes packages the new paths no longer select and purges their archives', 
 
     Storage::disk('local')->assertMissing('acme/acme-monorepo.zip');
     Storage::disk('local')->assertExists('acme/acme-billing.zip');
+});
+
+it('keeps the archives when changing the paths is rolled back', function () {
+    [$organization, $admin] = packagePathsOrganization();
+    $repository = Repository::factory()->forOrganization($organization)->withPackagePaths(['.', 'packages/*'])->create();
+    $root = packageWithArchive($organization, $repository, 'acme/monorepo', null);
+
+    Repository::updating(fn () => throw new RuntimeException('deadlock'));
+
+    expect(fn () => app(UpdatePackagePathsAction::class)->handle($repository, ['packages/*'], $admin))
+        ->toThrow(RuntimeException::class, 'deadlock');
+
+    expect(Package::query()->find($root->uuid))->not->toBeNull();
+    Storage::disk('local')->assertExists('acme/acme-monorepo.zip');
 });
 
 it('clears package paths and keeps only the root package', function () {

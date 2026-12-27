@@ -3,10 +3,14 @@
 use App\Domains\Organization\Contracts\Enums\OrganizationRole;
 use App\Domains\Repository\Jobs\SyncRepositoryJob;
 use App\Domains\Token\Contracts\Enums\TokenScope;
+use App\Models\DistArchive;
 use App\Models\Organization;
+use App\Models\Package;
+use App\Models\PackageVersion;
 use App\Models\Repository;
 use App\Models\User;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Storage;
 
 use function Pest\Laravel\assertDatabaseHas;
 use function Pest\Laravel\assertDatabaseMissing;
@@ -61,6 +65,25 @@ it('deletes a repository with the delete scope', function () {
         ->assertNoContent();
 
     assertDatabaseMissing('repositories', ['uuid' => $repository->uuid]);
+});
+
+it('keeps the archive files when deleting a repository fails', function () {
+    Storage::fake('local');
+
+    $repository = Repository::factory()->create(['organization_uuid' => $this->organization->uuid]);
+    $package = Package::factory()->forOrganization($this->organization)->forRepository($repository)->create();
+    $version = PackageVersion::factory()->forPackage($package)->create();
+    DistArchive::factory()->forPackageVersion($version)->create(['path' => 'acme/main.zip']);
+    Storage::disk('local')->put('acme/main.zip', 'zip');
+
+    Repository::deleting(fn () => throw new RuntimeException('deadlock'));
+
+    $this->withToken(personalAccessToken($this->user, [TokenScope::DeleteRepositories]))
+        ->deleteJson("/api/v1/organizations/{$this->organization->slug}/repositories/{$repository->uuid}")
+        ->assertServerError();
+
+    Storage::disk('local')->assertExists('acme/main.zip');
+    expect(DistArchive::query()->count())->toBe(1);
 });
 
 it('forbids a member from creating repositories', function () {

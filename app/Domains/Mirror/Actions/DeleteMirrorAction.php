@@ -24,13 +24,11 @@ class DeleteMirrorAction
             return;
         }
 
-        $packageUuids = $mirror->packages()->pluck('uuid');
-
-        // Versions and archive rows cascade at the database level, which fires
-        // no model events. Clear the files while the rows still exist.
-        $this->purgeDistArchiveFilesTask->handle($packageUuids);
-
         DB::transaction(function () use ($mirror) {
+            // Versions and archive rows cascade at the database level, which fires
+            // no model events. Clear the files while the rows still exist.
+            $this->purgeDistArchiveFilesTask->handle($mirror->packages()->pluck('uuid'));
+
             $mirror->packages()->delete();
             $mirror->delete();
         });
