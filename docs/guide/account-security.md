@@ -28,7 +28,7 @@ A passkey only works on the domain it was created on. When a self-hosted Pricore
 ## Access to your account
 
 - **Settings** > **Access Tokens** lists your personal tokens. Revoke tokens you no longer use.
-- **Settings** > **Connected Apps** lists the AI clients you signed in to the [MCP server](/guide/mcp).
+- **Settings** > **MCP** lists the AI clients you signed in to the [MCP server](/guide/mcp).
 - **Settings** > **Git Providers** holds the credentials Pricore uses for the repositories you added. Removing one stops their syncs.
 
 ## Locked out
