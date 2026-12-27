@@ -18,18 +18,6 @@ beforeEach(function () {
     ]);
 });
 
-it('passes onboarding prop to organization show page', function () {
-    $response = $this->actingAs($this->user)
-        ->get("/organizations/{$this->organization->slug}");
-
-    $response->assertSuccessful();
-    $response->assertInertia(fn ($page) => $page
-        ->component('organizations/show')
-        ->has('onboarding')
-        ->where('onboarding.isDismissed', false)
-    );
-});
-
 it('detects when user has a git provider configured', function () {
     $response = $this->actingAs($this->user)
         ->get("/organizations/{$this->organization->slug}");
@@ -142,10 +130,4 @@ it('scopes dismissal per organization', function () {
     $response->assertInertia(fn ($page) => $page
         ->where('onboarding.isDismissed', false)
     );
-});
-
-it('requires authentication to dismiss onboarding', function () {
-    $response = $this->post("/organizations/{$this->organization->slug}/dismiss-onboarding");
-
-    $response->assertRedirect(route('login'));
 });

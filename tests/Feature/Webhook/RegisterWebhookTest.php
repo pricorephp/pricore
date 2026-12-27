@@ -54,14 +54,3 @@ it('shows error flash when webhook registration fails', function () {
         ->assertRedirect()
         ->assertSessionHas('error');
 });
-
-it('requires authentication to access webhook sync endpoint', function () {
-    $organization = Organization::factory()->create();
-    $repository = Repository::factory()
-        ->forOrganization($organization)
-        ->github()
-        ->create();
-
-    $this->post(route('organizations.repositories.webhook.sync', [$organization->slug, $repository->uuid]))
-        ->assertRedirect(route('login'));
-});

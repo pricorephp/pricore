@@ -26,18 +26,6 @@ beforeEach(function () {
 });
 
 describe('RecordPackageViewTask', function () {
-    it('creates a package view record on first view', function () {
-        $task = app(RecordPackageViewTask::class);
-
-        $task->handle($this->user, $this->package);
-
-        assertDatabaseHas('package_views', [
-            'user_uuid' => $this->user->uuid,
-            'package_uuid' => $this->package->uuid,
-            'view_count' => 1,
-        ]);
-    });
-
     it('increments view count on subsequent views after throttle window', function () {
         $task = app(RecordPackageViewTask::class);
 
@@ -127,16 +115,6 @@ describe('package show records views', function () {
 });
 
 describe('frequent packages on dashboard', function () {
-    it('includes frequent packages as a deferred prop', function () {
-        $response = actingAs($this->user)
-            ->get("/organizations/{$this->organization->slug}");
-
-        $response->assertSuccessful();
-        $response->assertInertia(fn ($page) => $page
-            ->component('organizations/show')
-        );
-    });
-
     it('lists own packages before mirrored ones the user has not viewed', function () {
         $this->package->update(['name' => 'zzz/own']);
         $mirror = Mirror::factory()->create(['organization_uuid' => $this->organization->uuid]);

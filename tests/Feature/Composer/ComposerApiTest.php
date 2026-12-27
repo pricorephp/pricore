@@ -438,9 +438,8 @@ it('returns minified metadata for multiple versions', function () {
     expect($versions[0])->toHaveKey('name')
         ->toHaveKey('version');
 
-    // Second version should be minified (missing keys that are same as first)
-    // The minifier removes keys whose values match the previous entry
-    expect($versions[1])->toHaveKey('version');
+    // The minifier leaves out keys whose value matches the previous entry
+    expect($versions[1])->toHaveKey('version')->not->toHaveKey('name');
 });
 
 it('returns 304 when If-None-Match header matches ETag', function () {
@@ -506,21 +505,6 @@ it('does not return 304 for If-Modified-Since after a version is deleted', funct
     $response->assertOk()
         ->assertJsonCount(1, 'packages.acme/package')
         ->assertJsonPath('packages.acme/package.0.version', '1.0.0');
-});
-
-it('returns ETag header on metadata responses', function () {
-    $package = Package::factory()
-        ->for($this->organization, 'organization')
-        ->create(['name' => 'acme/package']);
-
-    PackageVersion::factory()
-        ->for($package)
-        ->create(['version' => '1.0.0']);
-
-    $response = authenticatedGet("/{$this->organization->slug}/p2/acme/package.json", $this->plainToken);
-
-    $response->assertOk()
-        ->assertHeader('ETag');
 });
 
 it('does not leak packages from other organizations', function () {

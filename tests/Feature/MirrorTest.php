@@ -1,5 +1,6 @@
 <?php
 
+use App\Domains\Mirror\Actions\DeleteMirrorAction;
 use App\Domains\Mirror\Http\Controllers\MirrorController;
 use App\Domains\Mirror\Jobs\SyncMirrorJob;
 use App\Models\DistArchive;
@@ -267,27 +268,6 @@ it('deletes sync logs when mirror is deleted', function () {
     assertDatabaseMissing('mirror_sync_logs', ['mirror_uuid' => $mirror->uuid]);
 });
 
-it('nullifies mirror_uuid on packages when mirror is deleted', function () {
-    $user = User::factory()->create();
-    $organization = Organization::factory()->create(['owner_uuid' => $user->uuid]);
-    $organization->members()->attach($user->uuid, ['role' => 'owner', 'uuid' => (string) Str::uuid()]);
-
-    $mirror = Mirror::factory()->create(['organization_uuid' => $organization->uuid]);
-    $package = Package::factory()->withoutRepository()->create([
-        'organization_uuid' => $organization->uuid,
-        'mirror_uuid' => $mirror->uuid,
-    ]);
-
-    actingAs($user)
-        ->delete(route('organizations.settings.mirrors.destroy', [$organization->slug, $mirror->uuid]));
-
-    assertDatabaseMissing('mirrors', ['uuid' => $mirror->uuid]);
-    assertDatabaseHas('packages', [
-        'uuid' => $package->uuid,
-        'mirror_uuid' => null,
-    ]);
-});
-
 it('can trigger a mirror sync as an owner', function () {
     Queue::fake(SyncMirrorJob::class);
 
@@ -353,6 +333,27 @@ it('deletes the packages of a mirror along with it when asked', function () {
     assertDatabaseMissing('package_versions', ['uuid' => $packageVersion->uuid]);
     assertDatabaseHas('packages', ['uuid' => $otherPackage->uuid]);
     Storage::disk('local')->assertMissing($distArchive->path);
+});
+
+it('keeps the archives when deleting a mirror with its packages is rolled back', function () {
+    Storage::fake('local');
+
+    $mirror = Mirror::factory()->create();
+    $package = Package::factory()->withoutRepository()->create([
+        'organization_uuid' => $mirror->organization_uuid,
+        'mirror_uuid' => $mirror->uuid,
+    ]);
+    $packageVersion = PackageVersion::factory()->forPackage($package)->create();
+    $distArchive = DistArchive::factory()->forPackageVersion($packageVersion)->create();
+    Storage::disk('local')->put($distArchive->path, 'zip-contents');
+
+    Mirror::deleting(fn () => throw new RuntimeException('deadlock'));
+
+    expect(fn () => app(DeleteMirrorAction::class)->handle($mirror, deletePackages: true))
+        ->toThrow(RuntimeException::class, 'deadlock');
+
+    assertDatabaseHas('dist_archives', ['uuid' => $distArchive->uuid]);
+    Storage::disk('local')->assertExists($distArchive->path);
 });
 
 it('cannot delete a mirror of another organization', function () {

@@ -14,7 +14,7 @@ import { Separator } from '@/components/ui/separator';
 import AppLayout from '@/layouts/app-layout';
 import SettingsLayout from '@/layouts/settings/layout';
 import { edit as editProfile } from '@/routes/profile';
-import { index as connectedAppsIndex } from '@/routes/settings/connected-apps';
+import { index as mcpIndex } from '@/routes/settings/mcp';
 import { type BreadcrumbItem } from '@/types';
 import { Form, Head } from '@inertiajs/react';
 import { Trash2 } from 'lucide-react';
@@ -23,7 +23,7 @@ import { useState } from 'react';
 
 type ConnectedAppData = App.Domains.Mcp.Contracts.Data.ConnectedAppData;
 
-interface ConnectedAppsPageProps {
+interface McpPageProps {
     connectedApps: ConnectedAppData[];
     mcpUrl: string;
 }
@@ -34,8 +34,8 @@ const breadcrumbs: BreadcrumbItem[] = [
         href: editProfile().url,
     },
     {
-        title: 'Connected Apps',
-        href: connectedAppsIndex().url,
+        title: 'MCP',
+        href: mcpIndex().url,
     },
 ];
 
@@ -45,10 +45,7 @@ function formatDate(value: string | null): string {
         : 'Unknown';
 }
 
-export default function ConnectedApps({
-    connectedApps,
-    mcpUrl,
-}: ConnectedAppsPageProps) {
+export default function Mcp({ connectedApps, mcpUrl }: McpPageProps) {
     const [selectedApp, setSelectedApp] = useState<ConnectedAppData | null>(
         null,
     );
@@ -56,12 +53,12 @@ export default function ConnectedApps({
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
-            <Head title="Connected apps" />
+            <Head title="MCP" />
 
             <SettingsLayout>
                 <div className="space-y-6">
                     <div>
-                        <h3 className="text-lg font-medium">Connected Apps</h3>
+                        <h3 className="text-lg font-medium">MCP</h3>
                         <p className="text-muted-foreground">
                             AI assistants and other MCP clients you have
                             authorized to use your account
@@ -72,8 +69,8 @@ export default function ConnectedApps({
                         {connectedApps.length === 0 ? (
                             <div className="my-2 rounded-lg border border-dashed p-8 text-center">
                                 <p className="text-muted-foreground">
-                                    No connected apps yet. Connect an MCP client
-                                    to see it here.
+                                    No MCP clients connected yet. Connect one to
+                                    see it here.
                                 </p>
                             </div>
                         ) : (

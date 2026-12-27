@@ -6,7 +6,7 @@ import { cn, isSameUrl, resolveUrl } from '@/lib/utils';
 import { edit as editAppearance } from '@/routes/appearance';
 import { edit } from '@/routes/profile';
 import { gitCredentials, organizations, passkeys } from '@/routes/settings';
-import { index as connectedAppsIndex } from '@/routes/settings/connected-apps';
+import { index as mcpIndex } from '@/routes/settings/mcp';
 import { index as tokensIndex } from '@/routes/settings/tokens';
 import { show } from '@/routes/two-factor';
 import { edit as editPassword } from '@/routes/user-password';
@@ -25,9 +25,9 @@ import {
 } from 'lucide-react';
 import { type PropsWithChildren } from 'react';
 
-const connectedAppsNavItem: NavItem = {
-    title: 'Connected Apps',
-    href: connectedAppsIndex(),
+const mcpNavItem: NavItem = {
+    title: 'MCP',
+    href: mcpIndex(),
     icon: Plug,
 };
 
@@ -67,7 +67,7 @@ const sidebarNavItems: NavItem[] = [
         href: tokensIndex(),
         icon: Key,
     },
-    connectedAppsNavItem,
+    mcpNavItem,
     {
         title: 'Organizations',
         href: organizations.url(),
@@ -85,7 +85,7 @@ export default function SettingsLayout({ children }: PropsWithChildren) {
 
     const currentPath = window.location.pathname;
     const navItems = sidebarNavItems.filter(
-        (item) => mcpEnabled || item !== connectedAppsNavItem,
+        (item) => mcpEnabled || item !== mcpNavItem,
     );
     const activeItem = navItems.find((item) =>
         isSameUrl(currentPath, item.href),

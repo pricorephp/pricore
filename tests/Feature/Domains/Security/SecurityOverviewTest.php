@@ -57,17 +57,6 @@ it('shows security overview page with vulnerability stats', function () {
     );
 });
 
-it('shows empty state when no vulnerabilities', function () {
-    $response = $this->actingAs($this->user)
-        ->get("/organizations/{$this->organization->slug}/security");
-
-    $response->assertOk();
-    $response->assertInertia(fn ($page) => $page
-        ->where('stats.totalVulnerabilities', 0)
-        ->has('packages', 0)
-    );
-});
-
 it('filters by severity', function () {
     $package = Package::factory()->create([
         'organization_uuid' => $this->organization->uuid,

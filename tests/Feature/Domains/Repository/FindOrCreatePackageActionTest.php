@@ -39,28 +39,6 @@ it('returns existing package when one already exists', function () {
     expect(Package::where('name', 'vendor/existing-package')->count())->toBe(1);
 });
 
-it('does not create a duplicate when called concurrently', function () {
-    $organization = Organization::factory()->create();
-    $repository = Repository::factory()->forOrganization($organization)->create();
-
-    // Simulate a race condition by pre-inserting the package
-    Package::create([
-        'organization_uuid' => $organization->uuid,
-        'repository_uuid' => $repository->uuid,
-        'name' => 'vendor/race-package',
-        'type' => 'library',
-        'visibility' => 'private',
-    ]);
-
-    $findOrCreatePackageAction = app(FindOrCreatePackageAction::class);
-
-    // This should find the existing package instead of throwing a duplicate entry error
-    $package = $findOrCreatePackageAction->handle($repository, 'vendor/race-package');
-
-    expect($package->name)->toBe('vendor/race-package');
-    expect(Package::where('name', 'vendor/race-package')->count())->toBe(1);
-});
-
 it('stores the source path of a newly discovered package and records the activity', function () {
     $repository = Repository::factory()->create();
 

@@ -114,6 +114,11 @@ class SyncRepositoryJob implements ShouldBeUniqueUntilProcessing, ShouldQueue
         RemoveStaleVersionsAction $removeStaleVersionsAction,
         PruneEmptyRefsAction $pruneEmptyRefsAction,
     ): void {
+        // Webhooks of a deleted organization's repositories keep arriving
+        if ($this->repository->wasDeleted()) {
+            return;
+        }
+
         if ($this->deferWhileBatchRuns()) {
             return;
         }

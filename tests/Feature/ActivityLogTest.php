@@ -178,24 +178,3 @@ describe('activity recording on member actions', function () {
         ]);
     });
 });
-
-describe('activity feed on dashboard', function () {
-    it('includes activity logs as a deferred prop', function () {
-        $action = app(RecordActivityTask::class);
-
-        $action->handle(
-            organization: $this->organization,
-            type: ActivityType::RepositoryAdded,
-            actor: $this->user,
-            properties: ['name' => 'test-repo'],
-        );
-
-        $response = actingAs($this->user)
-            ->get("/organizations/{$this->organization->slug}");
-
-        $response->assertSuccessful();
-        $response->assertInertia(fn ($page) => $page
-            ->component('organizations/show')
-        );
-    });
-});

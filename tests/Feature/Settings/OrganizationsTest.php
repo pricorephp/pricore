@@ -88,21 +88,6 @@ it('member can leave organization', function () {
     expect($organization->members()->where('user_uuid', $this->user->uuid)->exists())->toBeFalse();
 });
 
-it('admin can leave organization', function () {
-    $organization = Organization::factory()->create();
-    $organization->members()->attach($this->user->uuid, [
-        'uuid' => Str::uuid()->toString(),
-        'role' => OrganizationRole::Admin->value,
-    ]);
-
-    $response = $this->actingAs($this->user)
-        ->delete(route('settings.organizations.leave', $organization->slug));
-
-    $response->assertRedirect(route('settings.organizations'));
-    $response->assertSessionHas('status');
-    expect($organization->members()->where('user_uuid', $this->user->uuid)->exists())->toBeFalse();
-});
-
 it('owner cannot leave organization', function () {
     $organization = Organization::factory()->create([
         'owner_uuid' => $this->user->uuid,

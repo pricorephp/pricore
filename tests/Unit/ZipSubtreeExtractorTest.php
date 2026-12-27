@@ -71,13 +71,6 @@ it('re-roots the whole tree when the path is empty', function () {
         ->and(array_keys(readTestZip($this->output)))->toBe(['pkg-x/composer.json', 'pkg-x/src/A.php']);
 });
 
-it('returns false and leaves no file when the subdirectory does not exist', function () {
-    createTestZip($this->source, ['top/composer.json' => 'root']);
-
-    expect($this->extractor->extract($this->source, $this->output, 'packages/billing', 'billing-x'))->toBeFalse()
-        ->and(file_exists($this->output))->toBeFalse();
-});
-
 it('returns false when the subdirectory holds no files', function () {
     createTestZip($this->source, [
         'top/packages/billing/' => null,

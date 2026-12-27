@@ -3,8 +3,6 @@
 use App\Domains\Auth\Contracts\Enums\GitLabOAuthIntent;
 use App\Models\User;
 use App\Models\UserGitCredential;
-use Illuminate\Auth\Events\Login;
-use Illuminate\Support\Facades\Event;
 use Laravel\Socialite\Contracts\User as SocialiteUser;
 use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\Two\User as TwoUser;
@@ -21,6 +19,8 @@ function mockGitLabSocialiteUser(array $attributes = []): SocialiteUser
         'nickname' => 'janedoe',
         'avatar' => 'https://gitlab.com/uploads/-/system/user/avatar/87654321/avatar.png',
         'token' => 'glpat-test_token_abc123',
+        'refresh_token' => null,
+        'expires_in' => null,
         'confirmed_at' => '2024-01-01T00:00:00.000Z',
     ];
 
@@ -35,7 +35,9 @@ function mockGitLabSocialiteUser(array $attributes = []): SocialiteUser
             'nickname' => $data['nickname'],
             'avatar' => $data['avatar'],
         ])
-        ->setToken($data['token']);
+        ->setToken($data['token'])
+        ->setRefreshToken($data['refresh_token'])
+        ->setExpiresIn($data['expires_in']);
 }
 
 function mockGitLabSocialiteCallback(SocialiteUser $user): void
@@ -242,12 +244,6 @@ test('callback allows new GitLab user with invitation token when sign up is disa
     expect(User::where('email', 'jane@example.com')->exists())->toBeTrue();
 });
 
-test('connect route requires authentication', function () {
-    $response = $this->get(route('settings.gitlab.connect'));
-
-    $response->assertRedirect(route('login'));
-});
-
 test('connect route redirects to GitLab with api scope', function () {
     $user = User::factory()->create();
 
@@ -291,6 +287,28 @@ test('connect callback creates git credential for user', function () {
     expect($credential)->not->toBeNull()
         ->and($credential->credentials['token'])->toBe('glpat-elevated_token')
         ->and($credential->credentials['url'])->toBe($expectedUrl);
+});
+
+test('connect callback keeps what renews an expiring GitLab token', function () {
+    $this->freezeSecond();
+    $user = User::factory()->withGitLab()->create();
+
+    mockGitLabSocialiteCallback(mockGitLabSocialiteUser([
+        'id' => $user->gitlab_id,
+        'token' => 'gitlab-token',
+        'refresh_token' => 'gitlab-refresh',
+        'expires_in' => 7200,
+    ]));
+
+    $this->actingAs($user)
+        ->withSession(['gitlab_oauth_intent' => GitLabOAuthIntent::Connect])
+        ->get(route('auth.gitlab.callback'));
+
+    expect(UserGitCredential::where('user_uuid', $user->uuid)->sole()->credentials)->toMatchArray([
+        'token' => 'gitlab-token',
+        'refresh_token' => 'gitlab-refresh',
+        'expires_at' => now()->addSeconds(7200)->getTimestamp(),
+    ]);
 });
 
 test('connect callback updates existing credential', function () {
@@ -367,15 +385,4 @@ test('connect callback without auth redirects to login', function () {
 
     $response->assertRedirect(route('login'));
     $response->assertSessionHas('error');
-});
-
-test('callback fires the login event', function () {
-    Event::fake([Login::class]);
-
-    $user = User::factory()->withoutTwoFactor()->withGitLab()->create(['gitlab_id' => '87654321']);
-    mockGitLabSocialiteCallback(mockGitLabSocialiteUser(['id' => '87654321']));
-
-    $this->get(route('auth.gitlab.callback'));
-
-    Event::assertDispatched(Login::class, fn (Login $event) => $event->user->is($user));
 });

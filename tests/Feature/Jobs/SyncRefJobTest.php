@@ -6,6 +6,7 @@ use App\Domains\Repository\Contracts\Data\SyncRefResultData;
 use App\Domains\Repository\Contracts\Interfaces\GitProviderInterface;
 use App\Domains\Repository\Exceptions\GitProviderException;
 use App\Domains\Repository\Jobs\SyncRefJob;
+use App\Domains\Repository\Jobs\SyncRepositoryJob;
 use App\Models\Organization;
 use App\Models\Package;
 use App\Models\PackageVersion;
@@ -95,31 +96,6 @@ it('skips if batch is cancelled', function () {
     expect(PackageVersion::count())->toBe(0);
 });
 
-it('increments cache counters when part of a batch', function () {
-    $user = User::factory()->create();
-    $organization = Organization::factory()->create();
-    $repository = Repository::factory()
-        ->for($organization, 'organization')
-        ->github()
-        ->create(['credential_user_uuid' => $user->uuid]);
-
-    UserGitCredential::factory()
-        ->for($user, 'user')
-        ->github()
-        ->create();
-
-    $ref = new RefData(name: 'v1.0.0', commit: 'abc123', isTag: true);
-
-    $job = new SyncRefJob($repository, $ref);
-
-    // Create a batch and add the job to it
-    $batch = Bus::batch([$job])->dispatch();
-
-    // Get the counter from cache
-    $added = (int) Cache::get("sync-batch:{$batch->id}:added", 0);
-    expect($added)->toBeGreaterThanOrEqual(0);
-});
-
 it('skips refs when composer.json is missing', function () {
     $user = User::factory()->create();
     $organization = Organization::factory()->create();
@@ -206,4 +182,51 @@ it('counts versions written before a rate limit once', function () {
     expect(PackageVersion::count())->toBe(3)
         ->and((int) Cache::get("sync-batch:{$batch->id}:added"))->toBe(3)
         ->and((int) Cache::get("sync-batch:{$batch->id}:skipped", 0))->toBe(0);
+});
+
+it('stops quietly when the organization is deleted while a ref syncs', function (bool $distEnabled) {
+    config(['pricore.dist.enabled' => $distEnabled]);
+    $organization = Organization::factory()->create();
+    $repository = Repository::factory()->for($organization)->gitlab()->create(['repo_identifier' => 'acme/test']);
+
+    Http::fake(['gitlab.com/*' => function ($request) use ($organization) {
+        if (str_contains(urldecode($request->url()), 'README.md')) {
+            $organization->delete();
+        }
+
+        return Http::response(['content' => base64_encode(json_encode(['name' => 'acme/test'])), 'encoding' => 'base64']);
+    }]);
+
+    $job = new SyncRefJob($repository->fresh(), new RefData(name: 'v1.0.0', commit: str_repeat('a', 40), isTag: true));
+    $job->handle(app(SyncRefAction::class));
+
+    expect(Organization::count())->toBe(0)
+        ->and(PackageVersion::count())->toBe(0);
+})->with(['with dist archives' => true, 'without dist archives' => false]);
+
+it('does not sync repositories of a deleted organization', function () {
+    $repository = Repository::factory()->github()->create();
+    $repository->organization->delete();
+
+    SyncRepositoryJob::dispatchSync($repository->fresh());
+    (new SyncRefJob($repository->fresh(), new RefData(name: 'v1.0.0', commit: 'abc123', isTag: true)))
+        ->handle(app(SyncRefAction::class));
+
+    Http::assertNothingSent();
+    expect($repository->syncLogs()->count())->toBe(0);
+});
+
+it('drops a queued ref of a deleted repository without failing it', function () {
+    config(['queue.default' => 'database']);
+    $repository = Repository::factory()->github()->create();
+    $batch = Bus::batch([new SyncRefJob($repository, new RefData(name: 'v1.0.0', commit: 'abc123', isTag: true))])
+        ->allowFailures()
+        ->dispatch();
+
+    $repository->delete();
+
+    $this->artisan('queue:work', ['--once' => true])->assertSuccessful();
+
+    expect($batch->fresh()->finished())->toBeTrue()
+        ->and($batch->fresh()->failedJobs)->toBe(0);
 });

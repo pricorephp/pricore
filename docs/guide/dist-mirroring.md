@@ -83,7 +83,7 @@ DIST_KEEP_DETACHED_DAYS=30
 Removes archives that stopped being the head of their branch more than 30 days ago. The age is counted from the moment the branch moved on, not from when the archive was built.
 
 ::: warning
-A lock file that pins a commit older than this window, and not downloaded for `DIST_KEEP_DOWNLOADED_DAYS`, fails to install with a 404. Run `composer update` for that package, or raise the window.
+The first install of a commit older than this window, and not downloaded for `DIST_KEEP_DOWNLOADED_DAYS`, has to wait for its archive to be [built again](#rebuilding-removed-archives). For registry mirrors it fails with a 404: run `composer update` for that package, or raise the window.
 :::
 
 ### Old releases
@@ -102,7 +102,19 @@ DIST_KEEP_DOWNLOADED_DAYS=90
 
 Downloads are recorded at most once a day per archive. Installs served from Composer's local cache never reach Pricore, so they do not count.
 
-Removing an archive doesn't remove the version. Composer falls back to cloning it from Git, which doesn't work for monorepo packages.
+Removing an archive doesn't remove the version.
+
+### Rebuilding removed archives
+
+For packages synced from a repository, only the archive file is removed. The metadata keeps offering the `dist`, and the first download builds the archive again: Pricore answers `503` with `Retry-After: 60` and queues the build, and Composer retries up to three times.
+
+Composer honours `Retry-After` since version 2.11. Older versions, including the 2.2 LTS, retry within a second, so that first install falls back to cloning from Git, which doesn't work for monorepo packages. Later installs get the rebuilt archive.
+
+If the build fails, for example because the commit no longer exists in the repository, downloads answer 404 for 10 minutes and Composer falls back to Git. The next download after that tries again.
+
+A rebuilt archive can differ from the original, whose checksum is in `composer.lock`. Pricore then keeps the new one and logs a warning, and Composer rejects it for lock files written before. Run `composer update` for the package to refresh them.
+
+Archives of mirrored packages can't be rebuilt from a repository and are removed for good.
 
 ## Troubleshooting
 
@@ -111,3 +123,5 @@ Removing an archive doesn't remove the version. Composer falls back to cloning i
 **A version disappeared after upgrading.** Versions whose archive had failed to build used to be offered with `source` only. They are now kept out of the Composer metadata until their archive builds. Click **Sync Now** on the repository page to retry them.
 
 **Disk usage keeps growing.** Every push to a branch adds an archive. Set `DIST_KEEP_DETACHED_DAYS` and schedule `dist:cleanup`.
+
+**An install fails with a 404 on a removed archive.** It could not be [built again](#rebuilding-removed-archives). Look for `Failed to rebuild dist archive` in the logs, or run `composer update` for the package.

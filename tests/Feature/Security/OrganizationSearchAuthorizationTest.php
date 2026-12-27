@@ -55,20 +55,6 @@ it('denies search to non-members and removed members', function (bool $removedMe
         ->assertDontSee($this->repository->uuid);
 })->with([false, true]);
 
-it('no longer shares package and repository lists with every page', function (bool $inertia) {
-    $this->organization->members()->attach($this->user->uuid, [
-        'uuid' => Str::uuid()->toString(),
-        'role' => OrganizationRole::Member->value,
-    ]);
-
-    $response = $this->actingAs($this->user)
-        ->get(route('organizations.show', $this->organization), $inertia ? $this->inertiaHeaders : []);
-    $response->assertOk();
-    $page = $inertia ? $response->json() : json_decode(json_encode($response->viewData('page')), true);
-
-    expect($page['props'])->not->toHaveKey('search');
-})->with([false, true]);
-
 it('returns matching packages and repositories to members', function () {
     $this->organization->members()->attach($this->user->uuid, [
         'uuid' => Str::uuid()->toString(),

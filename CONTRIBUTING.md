@@ -107,7 +107,7 @@ npm run types
 php artisan test
 
 # Run specific test file
-php artisan test tests/Feature/ExampleTest.php
+php artisan test tests/Feature/MirrorTest.php
 
 # Run with coverage
 php artisan test --coverage

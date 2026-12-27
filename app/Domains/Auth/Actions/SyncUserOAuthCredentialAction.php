@@ -22,7 +22,14 @@ class SyncUserOAuthCredentialAction
         array $credentials,
         string $accountId,
         ?string $accountName = null,
+        ?string $refreshToken = null,
+        ?int $expiresIn = null,
     ): bool {
+        if ($refreshToken !== null && $expiresIn !== null) {
+            $credentials['refresh_token'] = $refreshToken;
+            $credentials['expires_at'] = now()->addSeconds($expiresIn)->getTimestamp();
+        }
+
         $accountName = $accountName !== null && $accountName !== '' ? $accountName : null;
 
         $sameInstance = $user->gitCredentials()

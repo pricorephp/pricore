@@ -15,6 +15,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
@@ -99,17 +100,11 @@ class PackageVersion extends Model
         });
 
         static::deleting(function (PackageVersion $version) {
-            $disk = Storage::disk(config('pricore.dist.disk'));
-
             // A version owns every archive ever built for it, not just the one
             // dist_path points at. The rows themselves go by foreign key cascade.
-            foreach ($version->archives as $archive) {
-                $disk->delete($archive->path);
-            }
+            $paths = $version->archives->pluck('path')->push($version->dist_path)->filter()->unique()->all();
 
-            if ($version->dist_path) {
-                $disk->delete($version->dist_path);
-            }
+            DB::afterCommit(fn () => Storage::disk(config('pricore.dist.disk'))->delete($paths));
         });
 
         // Removing a version leaves the remaining versions' timestamps as they

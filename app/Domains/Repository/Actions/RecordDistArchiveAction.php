@@ -40,7 +40,10 @@ class RecordDistArchiveAction
                     'path' => $archive->path,
                     'shasum' => $archive->shasum,
                     'size' => $archive->size,
+                    'source_path' => $version->source_path,
                     'detached_at' => null,
+                    'file_removed_at' => null,
+                    'rebuild_failed_at' => null,
                 ],
             );
 
@@ -48,7 +51,7 @@ class RecordDistArchiveAction
             // under an existing archive; without this the old file is stranded.
             $existingPath = $distArchive->getPrevious()['path'] ?? null;
             if (is_string($existingPath) && $existingPath !== $archive->path) {
-                Storage::disk(config('pricore.dist.disk'))->delete($existingPath);
+                DB::afterCommit(fn () => Storage::disk(config('pricore.dist.disk'))->delete($existingPath));
             }
 
             DistArchive::query()

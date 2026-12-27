@@ -64,7 +64,7 @@ Tokens created with `create-access-token` are returned to the assistant once, so
 
 ## Revoking access
 
-Go to **Settings** > **Connected Apps** to see the clients you have authorized and revoke any of them. A revoked client stops working immediately and has to be authorized again to reconnect.
+Go to **Settings** > **MCP** to see the clients you have authorized and revoke any of them. A revoked client stops working immediately and has to be authorized again to reconnect.
 
 ## Self-hosting
 

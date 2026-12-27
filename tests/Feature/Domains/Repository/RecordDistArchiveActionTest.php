@@ -6,6 +6,7 @@ use App\Models\DistArchive;
 use App\Models\Organization;
 use App\Models\Package;
 use App\Models\PackageVersion;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 beforeEach(function () {
@@ -111,4 +112,38 @@ it('deletes only the old file when a renamed package records a new path for the 
     $disk->assertMissing('old.zip');
     $disk->assertExists('new.zip');
     expect(DistArchive::query()->sole()->path)->toBe('new.zip');
+});
+
+it('keeps the old file when recording a new path is rolled back', function () {
+    $version = PackageVersion::factory()->forPackage($this->package)->create();
+    Storage::disk('local')->put('old.zip', 'before');
+    ($this->record)($version, 'old.zip', 'sha-one');
+
+    expect(fn () => DB::transaction(function () use ($version) {
+        ($this->record)($version, 'new.zip', 'sha-two');
+
+        throw new RuntimeException('deadlock');
+    }))->toThrow(RuntimeException::class, 'deadlock');
+
+    Storage::disk('local')->assertExists('old.zip');
+    expect(DistArchive::query()->sole()->path)->toBe('old.zip');
+});
+
+it('clears the rebuild state of an archive recorded again', function () {
+    $packageVersion = PackageVersion::factory()->for($this->package)->atPath('packages/billing')->create([
+        'version' => 'dev-main',
+        'source_reference' => 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+    ]);
+
+    $archive = DistArchive::factory()->forPackageVersion($packageVersion)->create([
+        'file_removed_at' => now(),
+        'rebuild_failed_at' => now(),
+    ]);
+
+    ($this->record)($packageVersion, 'acme/acme/test-package/dev-main_aaaaaaaaaaaa.zip', 'sha-one');
+
+    expect($archive->fresh())
+        ->file_removed_at->toBeNull()
+        ->rebuild_failed_at->toBeNull()
+        ->source_path->toBe('packages/billing');
 });

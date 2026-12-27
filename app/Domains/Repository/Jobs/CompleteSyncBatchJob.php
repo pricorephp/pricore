@@ -31,8 +31,16 @@ class CompleteSyncBatchJob implements ShouldQueue
 
     public function handle(CleanupGitCloneAction $cleanupGitCloneAction, RecordActivityTask $recordActivityTask): void
     {
-        $syncLog = RepositorySyncLog::findOrFail($this->syncLogUuid);
-        $repository = Repository::findOrFail($this->repositoryUuid);
+        $syncLog = RepositorySyncLog::find($this->syncLogUuid);
+        $repository = Repository::find($this->repositoryUuid);
+
+        // Deleted while the batch ran: only the clone is left to clean up
+        if ($syncLog === null || $repository === null) {
+            $cleanupGitCloneAction->handle($this->clonePath);
+
+            return;
+        }
+
         $batch = $this->getBatch();
 
         $this->completeSyncLog($syncLog, $batch);

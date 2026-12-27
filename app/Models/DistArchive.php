@@ -21,11 +21,14 @@ use Illuminate\Support\Carbon;
  * @property string $package_uuid
  * @property string $package_version_uuid
  * @property string $source_reference
+ * @property string|null $source_path
  * @property string $path
  * @property string|null $shasum
  * @property int|null $size
  * @property Carbon|null $detached_at
  * @property Carbon|null $last_downloaded_at
+ * @property Carbon|null $file_removed_at
+ * @property Carbon|null $rebuild_failed_at
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Package $package
@@ -52,6 +55,8 @@ class DistArchive extends Model
         return [
             'detached_at' => 'datetime',
             'last_downloaded_at' => 'datetime',
+            'file_removed_at' => 'datetime',
+            'rebuild_failed_at' => 'datetime',
             'size' => 'integer',
         ];
     }
