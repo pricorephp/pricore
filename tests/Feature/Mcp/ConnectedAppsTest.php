@@ -42,10 +42,10 @@ it('lists the apps that still hold a valid token', function () {
     issueMcpToken(User::factory()->create(), Client::factory()->asPublic()->create(['name' => 'Someone else']));
 
     actingAs($this->user)
-        ->get(route('settings.connected-apps.index'))
+        ->get(route('settings.mcp.index'))
         ->assertOk()
         ->assertInertia(fn (AssertableInertia $page) => $page
-            ->component('settings/connected-apps')
+            ->component('settings/mcp')
             ->has('connectedApps', 2)
             ->where('connectedApps', fn ($connectedApps) => collect($connectedApps)->pluck('name')->sort()->values()->all() === ['Claude Code', 'Cursor'])
             ->where('mcpUrl', url('/mcp')));
@@ -56,8 +56,8 @@ it('revokes the access and refresh tokens of an app', function () {
     $refreshToken = RefreshToken::query()->create(['id' => Str::random(80), 'access_token_id' => $token->id, 'revoked' => false, 'expires_at' => now()->addDays(30)]);
 
     actingAs($this->user)
-        ->delete(route('settings.connected-apps.destroy', $this->client->getKey()))
-        ->assertRedirect(route('settings.connected-apps.index'))
+        ->delete(route('settings.mcp.destroy', $this->client->getKey()))
+        ->assertRedirect(route('settings.mcp.index'))
         ->assertSessionHas('status');
 
     expect($token->fresh()->revoked)->toBeTrue()
@@ -68,7 +68,7 @@ it('does not revoke apps authorized by other users', function () {
     $otherToken = issueMcpToken(User::factory()->create(), $this->client);
 
     actingAs($this->user)
-        ->delete(route('settings.connected-apps.destroy', $this->client->getKey()))
+        ->delete(route('settings.mcp.destroy', $this->client->getKey()))
         ->assertNotFound();
 
     expect($otherToken->fresh()->revoked)->toBeFalse();
@@ -78,8 +78,12 @@ it('is not available when MCP is disabled', function () {
     config(['pricore.mcp.enabled' => false]);
     $token = issueMcpToken($this->user, $this->client);
 
-    actingAs($this->user)->get(route('settings.connected-apps.index'))->assertNotFound();
-    actingAs($this->user)->delete(route('settings.connected-apps.destroy', $this->client->getKey()))->assertNotFound();
+    actingAs($this->user)->get(route('settings.mcp.index'))->assertNotFound();
+    actingAs($this->user)->delete(route('settings.mcp.destroy', $this->client->getKey()))->assertNotFound();
 
     expect($token->fresh()->revoked)->toBeFalse();
+});
+
+it('redirects the old connected apps URL', function () {
+    actingAs($this->user)->get('/settings/connected-apps')->assertRedirect('/settings/mcp');
 });

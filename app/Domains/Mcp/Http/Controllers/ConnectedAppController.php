@@ -41,7 +41,7 @@ class ConnectedAppController extends Controller
             ->sortByDesc(fn (ConnectedAppData $connectedApp) => $connectedApp->lastActiveAt)
             ->values();
 
-        return Inertia::render('settings/connected-apps', [
+        return Inertia::render('settings/mcp', [
             'connectedApps' => $connectedApps,
             'mcpUrl' => route('mcp'),
         ]);
@@ -66,7 +66,7 @@ class ConnectedAppController extends Controller
         Token::query()->whereIn('id', $tokenIds)->update(['revoked' => true]);
         RefreshToken::query()->whereIn('access_token_id', $tokenIds)->update(['revoked' => true]);
 
-        return to_route('settings.connected-apps.index')
+        return to_route('settings.mcp.index')
             ->with('status', 'Application access revoked.');
     }
 

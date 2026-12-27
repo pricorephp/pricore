@@ -52,6 +52,7 @@ Route::middleware('auth')->group(function () {
     Route::patch('settings/tokens/{token}', [UserTokenController::class, 'update'])->name('settings.tokens.update');
     Route::delete('settings/tokens/{token}', [UserTokenController::class, 'destroy'])->name('settings.tokens.destroy');
 
-    Route::get('settings/connected-apps', [ConnectedAppController::class, 'index'])->name('settings.connected-apps.index');
-    Route::delete('settings/connected-apps/{client}', [ConnectedAppController::class, 'destroy'])->name('settings.connected-apps.destroy');
+    Route::redirect('settings/connected-apps', '/settings/mcp');
+    Route::get('settings/mcp', [ConnectedAppController::class, 'index'])->name('settings.mcp.index');
+    Route::delete('settings/mcp/{client}', [ConnectedAppController::class, 'destroy'])->name('settings.mcp.destroy');
 });
