@@ -104,7 +104,7 @@ Each sync starts by checking that the credential can read the repository. If it 
 | Error | Check |
 |-------|-------|
 | No token available | That person still has a credential for this provider |
-| HTTP 401 | The token hasn't expired or been revoked, and belongs to the right GitLab instance |
+| HTTP 401 | The token hasn't expired or been revoked, and belongs to the right GitLab instance. For a connected account, connect it again. |
 | HTTP 403 | The token has the required access, and no IP allowlist or SSO policy blocks it |
 | HTTP 404 | The repository path is correct and the account can see it. Providers answer 404 for repositories an account has no access to. On GitLab, at least the Reporter role is needed. |
 | Could not connect | The GitLab URL is correct and reachable from Pricore, with a trusted TLS certificate |
