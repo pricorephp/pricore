@@ -149,3 +149,16 @@ jobs:
           DB_DATABASE: pricore
           DB_USERNAME: ${{ matrix.username }}
           DB_PASSWORD: password
+
+  # Required status check for main, so matrix changes don't affect the ruleset
+  tests-passed:
+    if: always()
+    needs: [ci, frontend, database]
+    runs-on: ubuntu-latest
+    permissions: {}
+
+    steps:
+      # A skipped job counts as passing for a required check, so fail explicitly
+      - name: Check Test Results
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped')
+        run: exit 1
