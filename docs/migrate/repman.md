@@ -23,23 +23,26 @@ Repman and Pricore both build packages from Git and both use organizations with 
 ## Steps
 
 1. Create the organization in Pricore and add your repositories. **Import Repositories** adds several at once.
-2. If your projects used the Repman proxy plugin, remove it from each project and from your global Composer setup:
+2. In each project, replace the Repman repository in `composer.json` with your Pricore URL. The URL changes from a subdomain to a path, and the username stays `token`.
+3. If a project used the Repman proxy, take that out of `composer.json` too:
+    - Remove the proxy from `repositories`, such as `https://repo.repman.io`, together with `"packagist": false` or `"packagist.org": false`. Otherwise Composer can't find public packages.
+    - Remove `extra.repman` and the proxy plugin. The plugin can be installed globally as well:
 
     ```bash
-    composer remove repman-io/composer-plugin
-    composer global remove repman-io/composer-plugin
+    composer remove repman-io/composer-plugin --no-update --no-plugins
+    composer global remove repman-io/composer-plugin --no-plugins
     ```
 
     Composer then downloads public packages from Packagist itself. To serve them through Pricore instead, add a [Packagist mirror](/guide/registry-mirrors#mirroring-packagist).
-3. [Switch your projects](/migrate/#switching-a-project). The repository URL changes from a subdomain to a path. The username stays `token`.
-4. Remove the Repman webhooks from your Git provider and revoke Repman's access to your account. Pricore registers its own webhooks.
+4. [Update the lock file](/migrate/#switching-a-project) of each project.
+5. Remove the Repman webhooks from your Git provider and revoke Repman's access to your account. Pricore registers its own webhooks.
 
 ## If your Repman is already offline
 
 Your packages can be rebuilt without it, because their versions come from the tags and branches in Git.
 
-- **Keep `composer.lock`.** Once the packages are in Pricore and the repository URL is changed, `composer update --lock` replaces the download URLs and keeps the locked versions. It doesn't contact the old registry.
+- **Keep `composer.lock`.** It lists the versions you run now. Change the repository URL first, then [update each private package to its locked version](/migrate/#switching-a-project). Composer doesn't need the old registry for that.
 - **A locked version is missing in Pricore.** Its tag was probably deleted from Git. Push the tag again on the commit that `composer.lock` lists as `reference`, then sync the repository.
-- **A package has no Git repository you can reach.** Look for a copy in the directory shown by `composer config --global cache-files-dir`, or in the `vendor` directory of a running project. [Upload it](/guide/packages#uploading-packages) as a zip.
+- **A package has no Git repository you can reach.** Look for a copy in the directory shown by `composer config --global cache-files-dir`, or in the `vendor` directory of a running project. [Upload it](/guide/packages#uploading-packages) as a zip, then update that package in your projects, because the new archive has its own reference in the lock file.
 
 Test the result with a clean install, for example in CI. On your own machine, Composer's cache can hide a missing package.

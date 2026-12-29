@@ -33,16 +33,24 @@ Change the repository URL in `composer.json`:
 }
 ```
 
-Add the [token](/guide/tokens#configuring-composer), then rewrite the lock file without changing versions:
+Add the [token](/guide/tokens#configuring-composer). Then look up which versions of your private packages are locked:
 
 ```bash
-composer update --lock
+composer show --locked "acme/*"
 ```
 
-`composer.lock` holds the download URL of each package. Check the `dist` URL of your private packages in it: if they still point to the old registry, run `composer update` for those packages.
+Update those packages to exactly the same versions. Composer keeps the versions and replaces the download URLs:
 
 ```bash
-composer update "acme/*"
+composer update acme/billing:1.4.2 acme/mailer:2.0.1
 ```
+
+For a package on a branch, such as `dev-main`, leave out the version. It moves to the latest commit of that branch.
+
+Check the `dist` URL of your private packages in `composer.lock`: none should point to the old registry anymore.
+
+::: tip
+From Composer 2.11.4, `composer update --lock` does this for all tagged packages from Git at once. Older versions leave their download URLs unchanged.
+:::
 
 Keep the old registry online until every branch and deployment you still need has a lock file with the new URLs.
