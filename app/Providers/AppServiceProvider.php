@@ -21,6 +21,7 @@ use App\Models\User;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Console\Events\CommandStarting;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
@@ -48,6 +49,13 @@ class AppServiceProvider extends ServiceProvider
         // Generated URLs follow APP_URL, never the host of the request
         URL::useOrigin(config('app.url'));
         URL::forceHttps(str_starts_with(config('app.url'), 'https://'));
+
+        // Wayfinder would compile the APP_URL of the build into the frontend, so it needs relative URLs
+        Event::listen(function (CommandStarting $event): void {
+            if ($event->command === 'wayfinder:generate') {
+                URL::useOrigin(null);
+            }
+        });
 
         Event::listen(Login::class, AcceptPendingInvitationListener::class);
         Event::listen(Registered::class, AcceptPendingInvitationListener::class);
