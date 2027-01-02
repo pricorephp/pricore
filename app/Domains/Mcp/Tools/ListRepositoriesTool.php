@@ -46,7 +46,7 @@ class ListRepositoriesTool extends Tool
                 'uuid' => $repository->uuid,
                 'name' => $repository->name,
                 'provider' => $repository->provider->value,
-                'identifier' => $repository->repo_identifier,
+                'identifier' => $repository->publicIdentifier(),
                 'default_branch' => $repository->default_branch,
                 'sync_status' => $repository->sync_status?->value,
                 'last_synced_at' => $repository->last_synced_at?->toIso8601String(),

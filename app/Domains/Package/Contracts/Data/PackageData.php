@@ -53,7 +53,7 @@ class PackageData extends Data
             latestVersion: $package->latestStableVersionName(),
             updatedAt: $updatedAt,
             repositoryName: $package->repository?->name,
-            repositoryIdentifier: $package->repository?->repo_identifier,
+            repositoryIdentifier: $package->repository?->publicIdentifier(),
             repositoryUuid: $package->repository?->uuid,
             repositoryProvider: $package->repository?->provider->value,
             repositorySyncStatus: $package->repository?->sync_status,

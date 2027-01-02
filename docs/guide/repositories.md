@@ -41,6 +41,8 @@ Pricore keeps syncing with the account the repository was added with, for everyo
 2. Go to **Repositories**, click **Add Repository** and choose **Generic Git**.
 3. Enter the clone URL, for example `git@git.example.com:acme/billing.git`, and select the SSH key. Leave the key empty for a public HTTPS URL.
 
+Use an SSH key instead of putting a username, password or token in the URL. Pricore shows and returns the URL without them.
+
 #### Git servers on a private network
 
 Pricore refuses Generic Git URLs that resolve to a private, loopback or other reserved IP address. This check runs when the repository is added and on every sync, and also applies to redirects.

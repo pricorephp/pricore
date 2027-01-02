@@ -3,11 +3,13 @@
 namespace App\Models;
 
 use App\Domains\Repository\Contracts\Data\DistArchiveData;
+use App\Domains\Repository\Services\GitProviders\GenericGitProvider;
 use App\Models\Concerns\HasUuids;
 use Database\Factories\PackageVersionFactory;
 use Eloquent;
 use Illuminate\Database\Connection;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -112,6 +114,19 @@ class PackageVersion extends Model
         static::deleted(function (PackageVersion $version) {
             Package::query()->whereKey($version->package_uuid)->touch();
         });
+    }
+
+    /**
+     * Everyone who can install the package gets this URL. Syncs use the
+     * repository's own address, so the credentials in it are never needed here.
+     *
+     * @return Attribute<string|null, string|null>
+     */
+    protected function sourceUrl(): Attribute
+    {
+        $strip = fn (?string $url): ?string => $url === null ? null : GenericGitProvider::stripUrlCredentials($url);
+
+        return Attribute::make(get: $strip, set: $strip);
     }
 
     /**

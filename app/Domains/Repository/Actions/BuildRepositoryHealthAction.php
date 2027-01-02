@@ -48,7 +48,7 @@ class BuildRepositoryHealthAction
                 uuid: $repository->uuid,
                 name: $repository->name,
                 provider: $repository->provider->value,
-                repoIdentifier: $repository->repo_identifier,
+                repoIdentifier: $repository->publicIdentifier(),
                 syncStatus: $repository->sync_status,
                 syncStatusLabel: $repository->sync_status?->label(),
                 lastSyncedAt: $repository->last_synced_at,

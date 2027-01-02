@@ -3,6 +3,7 @@
 namespace App\Domains\Repository\Actions;
 
 use App\Domains\Repository\Contracts\Enums\GitProvider;
+use App\Domains\Repository\Services\GitProviders\GenericGitProvider;
 
 class ExtractRepositoryNameAction
 {
@@ -23,6 +24,7 @@ class ExtractRepositoryNameAction
 
     protected function extractNameFromUrl(string $url): string
     {
+        $url = GenericGitProvider::stripUrlCredentials($url);
         $path = parse_url($url, PHP_URL_PATH);
 
         if (! $path) {
