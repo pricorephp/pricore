@@ -2,6 +2,8 @@
 
 namespace App\Domains\Repository\Actions;
 
+use App\Domains\Project\Contracts\Enums\ProjectSyncStatus;
+use App\Domains\Project\Jobs\SyncRepositoryProjectsJob;
 use App\Domains\Repository\Contracts\Enums\RepositorySyncStatus;
 use App\Domains\Repository\Jobs\SyncRepositoryJob;
 use App\Models\Repository;
@@ -15,6 +17,13 @@ class RequestRepositorySyncAction
      */
     public function handle(Repository $repository): void
     {
+        if (! $repository->provides_packages) {
+            $repository->projects()->update(['sync_status' => ProjectSyncStatus::Pending]);
+            SyncRepositoryProjectsJob::dispatch($repository);
+
+            return;
+        }
+
         $repository->update([
             'sync_status' => RepositorySyncStatus::Pending,
             'sync_requested_at' => now(),

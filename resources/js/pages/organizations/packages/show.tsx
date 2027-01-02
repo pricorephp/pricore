@@ -6,9 +6,10 @@ import { EmptyState } from '@/components/empty-state';
 import GitProviderIcon, {
     getProviderColor,
 } from '@/components/git-provider-icon';
+import { ProjectUsageWarning } from '@/components/project-usage-warning';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
+import { Card, CardContent, CardList } from '@/components/ui/card';
 import {
     Dialog,
     DialogClose,
@@ -39,6 +40,7 @@ import { createOrganizationBreadcrumb } from '@/lib/breadcrumbs';
 import { cn, formatBytes } from '@/lib/utils';
 import { Head, Link, router, usePage, WhenVisible } from '@inertiajs/react';
 import {
+    AppWindow,
     BookOpen,
     Boxes,
     Calendar,
@@ -76,7 +78,7 @@ const VersionDownloadChart = lazy(() =>
     })),
 );
 
-type PackageTab = 'overview' | 'stats' | 'versions';
+type PackageTab = 'overview' | 'stats' | 'versions' | 'projects';
 
 const PACKAGE_TABS: ReadonlyArray<{
     value: PackageTab;
@@ -85,13 +87,14 @@ const PACKAGE_TABS: ReadonlyArray<{
 }> = [
     { value: 'overview', label: 'Readme', icon: BookOpen },
     { value: 'versions', label: 'Versions', icon: Tag },
+    { value: 'projects', label: 'Used by', icon: AppWindow },
     { value: 'stats', label: 'Downloads', icon: ChartLine },
 ];
 
 function parseTabFromUrl(search: string): PackageTab {
     const value = new URLSearchParams(search).get('tab');
 
-    if (value === 'versions' || value === 'stats') {
+    if (value === 'versions' || value === 'stats' || value === 'projects') {
         return value;
     }
 
@@ -104,6 +107,7 @@ type PackageData = App.Domains.Package.Contracts.Data.PackageData;
 type PackageVersionData = App.Domains.Package.Contracts.Data.PackageVersionData;
 type PackageDownloadStatsData =
     App.Domains.Package.Contracts.Data.PackageDownloadStatsData;
+type PackageUsageData = App.Domains.Project.Contracts.Data.PackageUsageData;
 type PackageVersionDetailData =
     App.Domains.Package.Contracts.Data.PackageVersionDetailData;
 
@@ -124,6 +128,7 @@ interface PackageShowProps {
         per_page: number;
         total: number;
     };
+    usages: PackageUsageData[];
     filters: {
         query: string;
         type: string;
@@ -625,6 +630,86 @@ function StatsTabContent({
     );
 }
 
+function UsagesTabContent({
+    organizationSlug,
+    usages,
+    latestVersion,
+}: {
+    organizationSlug: string;
+    usages: PackageUsageData[];
+    latestVersion: string | null;
+}) {
+    const behind = usages.filter((usage) => usage.isBehind).length;
+
+    if (usages.length === 0) {
+        return (
+            <EmptyState
+                icon={AppWindow}
+                title="Not used by any project"
+                description="Projects that have this package in their composer.lock show up here, with the version they use."
+                action={{
+                    label: 'View Projects',
+                    href: `/organizations/${organizationSlug}/projects`,
+                }}
+            />
+        );
+    }
+
+    return (
+        <div className="space-y-4">
+            <p className="text-muted-foreground">
+                {usages.length} {usages.length === 1 ? 'project' : 'projects'}
+                {latestVersion &&
+                    (behind > 0
+                        ? `, ${behind} of which ${behind === 1 ? 'is' : 'are'} behind ${latestVersion}`
+                        : ', none behind the latest version')}
+            </p>
+            <CardList>
+                {usages.map((usage) => (
+                    <Link
+                        key={usage.projectUuid}
+                        href={`/organizations/${organizationSlug}/projects/${usage.projectUuid}`}
+                        className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3 transition-colors hover:bg-accent/50"
+                    >
+                        <div className="min-w-0 flex-1 basis-60">
+                            <div className="flex flex-wrap items-center gap-2">
+                                <span className="font-medium wrap-anywhere">
+                                    {usage.projectName}
+                                </span>
+                                {usage.isDev && (
+                                    <Badge variant="outline">Dev</Badge>
+                                )}
+                            </div>
+                            <p className="text-sm text-muted-foreground">
+                                {usage.constraint ? (
+                                    <>
+                                        Requires{' '}
+                                        <code className="font-mono">
+                                            {usage.constraint}
+                                        </code>
+                                    </>
+                                ) : usage.via ? (
+                                    `Installed through ${usage.via}`
+                                ) : (
+                                    'Installed through another package'
+                                )}
+                            </p>
+                        </div>
+                        <div className="flex items-center gap-2 font-mono text-sm">
+                            {usage.isBehind && (
+                                <Badge variant="warning" className="font-sans">
+                                    Behind
+                                </Badge>
+                            )}
+                            {usage.version}
+                        </div>
+                    </Link>
+                ))}
+            </CardList>
+        </div>
+    );
+}
+
 interface VersionsTabContentProps {
     versions: PackageShowProps['versions'];
     queryFilter: string;
@@ -992,6 +1077,7 @@ export default function PackageShow({
     downloadStats,
     versionDailyDownloads,
     versions,
+    usages,
     filters,
     canManageVersions,
     canDeletePackage,
@@ -1263,6 +1349,13 @@ export default function PackageShow({
                                                     : 's'}
                                                 . This action cannot be undone.
                                             </DialogDescription>
+                                            <ProjectUsageWarning
+                                                subject="this package"
+                                                projectNames={usages.map(
+                                                    (usage) =>
+                                                        usage.projectName,
+                                                )}
+                                            />
                                             <DialogFooter className="gap-2">
                                                 <DialogClose asChild>
                                                     <Button variant="secondary">
@@ -1314,6 +1407,11 @@ export default function PackageShow({
                                             {versions.total}
                                         </span>
                                     )}
+                                    {tab.value === 'projects' && (
+                                        <span className="rounded-full bg-muted px-1.5 text-xs font-medium text-muted-foreground tabular-nums">
+                                            {usages.length}
+                                        </span>
+                                    )}
                                 </button>
                             );
                         })}
@@ -1353,6 +1451,14 @@ export default function PackageShow({
                             <StatsTabContent
                                 downloadStats={downloadStats}
                                 versionDailyDownloads={versionDailyDownloads}
+                            />
+                        )}
+
+                        {activeTab === 'projects' && (
+                            <UsagesTabContent
+                                organizationSlug={organization.slug}
+                                usages={usages}
+                                latestVersion={pkg.latestVersion}
                             />
                         )}
 
@@ -1684,6 +1790,19 @@ export default function PackageShow({
                                                     from {pkg.name}. This action
                                                     cannot be undone.
                                                 </DialogDescription>
+                                                <ProjectUsageWarning
+                                                    subject="this version"
+                                                    projectNames={usages
+                                                        .filter(
+                                                            (usage) =>
+                                                                usage.normalizedVersion ===
+                                                                activeVersion.normalizedVersion,
+                                                        )
+                                                        .map(
+                                                            (usage) =>
+                                                                usage.projectName,
+                                                        )}
+                                                />
                                                 <DialogFooter className="gap-2">
                                                     <DialogClose asChild>
                                                         <Button variant="secondary">

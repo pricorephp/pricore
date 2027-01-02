@@ -22,7 +22,7 @@ it('returns nothing for an empty query', function () {
     $this->actingAs($this->user)
         ->getJson(route('organizations.search', $this->organization))
         ->assertOk()
-        ->assertExactJson(['packages' => [], 'repositories' => []]);
+        ->assertExactJson(['packages' => [], 'repositories' => [], 'projects' => []]);
 });
 
 it('matches package names and descriptions as literal text', function () {

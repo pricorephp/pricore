@@ -105,20 +105,7 @@ class MatchAdvisoriesForPackageAction
             }
         }
 
-        // Use the ordinary index for case-insensitive MySQL collations and
-        // the expression index on SQLite and PostgreSQL.
-        $connection = (new SecurityAdvisory)->getConnection();
-        $column = in_array($connection->getDriverName(), ['mysql', 'mariadb'], true)
-            && str_ends_with((string) $connection->getConfig('collation'), '_ci')
-            ? 'package_name'
-            : DB::raw('LOWER(package_name)');
-
-        $advisories = [];
-        foreach (array_chunk(array_keys($names), 500) as $chunk) {
-            foreach (SecurityAdvisory::whereIn($column, $chunk)->get(['uuid', 'package_name', 'affected_versions']) as $advisory) {
-                $advisories[strtolower($advisory->package_name)][] = $advisory;
-            }
-        }
+        $advisories = SecurityAdvisory::byPackageName(array_keys($names));
 
         $existing = SecurityAdvisoryMatch::whereIn('package_version_uuid', $versions->pluck('uuid'))
             ->get(['uuid', 'package_version_uuid', 'security_advisory_uuid', 'match_type', 'dependency_name', 'exposure', 'fixed_in', 'notified_at']);

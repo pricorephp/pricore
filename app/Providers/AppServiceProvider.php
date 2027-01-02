@@ -16,6 +16,7 @@ use App\Models\Mirror;
 use App\Models\OrganizationInvitation;
 use App\Models\OrganizationSshKey;
 use App\Models\Package;
+use App\Models\Project;
 use App\Models\Repository;
 use App\Models\User;
 use Illuminate\Auth\Events\Login;
@@ -63,6 +64,7 @@ class AppServiceProvider extends ServiceProvider
             'organization_invitation' => OrganizationInvitation::class,
             'organization_ssh_key' => OrganizationSshKey::class,
             'mirror' => Mirror::class,
+            'project' => Project::class,
         ]);
 
         RateLimiter::for('api', function (Request $request) {

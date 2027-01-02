@@ -24,9 +24,9 @@ The owner can change the slug later under **Organization Settings** > **General*
 
 | | Viewer | Member | Admin | Owner |
 |---|:---:|:---:|:---:|:---:|
-| View packages, repositories and the security overview | ✓ | ✓ | ✓ | ✓ |
+| View packages, repositories, projects and the security overview | ✓ | ✓ | ✓ | ✓ |
 | Install packages with a personal token | ✓ | ✓ | ✓ | ✓ |
-| Add, sync and delete repositories, packages and versions | | | ✓ | ✓ |
+| Add, sync and delete repositories, projects, packages and versions | | | ✓ | ✓ |
 | Upload packages | | | ✓ | ✓ |
 | Manage members, access tokens, SSH keys, mirrors and security settings | | | ✓ | ✓ |
 | Change the slug or delete the organization | | | | ✓ |

@@ -16,6 +16,9 @@ use Throwable;
 
 class CreateGitCloneAction
 {
+    /** Leaves time to read the clone before the jobs that use it time out. */
+    private const int TIMEOUT = 240;
+
     public function __construct(
         protected GitRemotePolicy $gitRemotePolicy,
         protected GitCloneCache $gitCloneCache,
@@ -60,6 +63,7 @@ class CreateGitCloneAction
 
         try {
             $result = Process::env($env)
+                ->timeout(self::TIMEOUT)
                 ->run(['git', ...$gitRemote->gitOptions(), 'clone', '--bare', '--', $gitRemote->url, $clonePath]);
 
             if ($result->failed()) {
@@ -84,6 +88,7 @@ class CreateGitCloneAction
             // repository's address because a leftover clone's origin can be out of date.
             $result = Process::path($clonePath)
                 ->env($env)
+                ->timeout(self::TIMEOUT)
                 ->run(['git', ...$gitRemote->gitOptions(), 'fetch', '--prune', '--', $gitRemote->url, '+refs/heads/*:refs/heads/*', '+refs/tags/*:refs/tags/*']);
 
             if ($result->failed()) {

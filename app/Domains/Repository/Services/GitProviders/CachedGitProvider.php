@@ -2,9 +2,12 @@
 
 namespace App\Domains\Repository\Services\GitProviders;
 
+use App\Domains\Repository\Contracts\Data\CommitData;
+use App\Domains\Repository\Contracts\Data\RefData;
 use App\Domains\Repository\Contracts\Interfaces\GitProviderInterface;
 use App\Domains\Repository\Exceptions\GitProviderException;
 use App\Domains\Repository\Services\Archive\ZipSubtreeExtractor;
+use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Process\ProcessResult;
 use Illuminate\Support\Facades\Process;
 use Symfony\Component\Process\Exception\ExceptionInterface as ProcessException;
@@ -64,6 +67,32 @@ class CachedGitProvider implements GitProviderInterface
         }
 
         return $result->output();
+    }
+
+    public function resolveBranch(?string $branch = null): RefData
+    {
+        throw new GitProviderException('CachedGitProvider does not support resolveBranch. Use GenericGitProvider for collection.');
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    public function findFiles(string $commit, string $name): array
+    {
+        $this->ensureRefResolves($commit);
+
+        $paths = explode("\0", $this->git(['ls-tree', '-r', '-z', '--name-only', $commit])->output());
+
+        return array_values(array_filter($paths, fn (string $path) => basename($path) === $name));
+    }
+
+    public function getLastCommit(string $commit, string $path): ?CommitData
+    {
+        $this->ensureRefResolves($commit);
+
+        [$sha, $committedAt] = explode(' ', trim($this->git(['log', '-1', '--format=%H %cI', $commit, '--', $path])->output())) + ['', ''];
+
+        return $sha === '' ? null : new CommitData($sha, CarbonImmutable::parse($committedAt)->setTimezone(config('app.timezone')));
     }
 
     public function ensureRepositoryAccess(): void

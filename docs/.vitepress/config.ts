@@ -40,6 +40,7 @@ const sidebar = [
       { text: 'Access tokens', link: '/guide/tokens' },
       { text: 'CI and update bots', link: '/guide/ci' },
       { text: 'Dist archives', link: '/guide/dist-mirroring' },
+      { text: 'Projects', link: '/guide/projects' },
       { text: 'Security auditing', link: '/guide/security-auditing' },
     ],
   },

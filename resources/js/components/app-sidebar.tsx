@@ -11,6 +11,7 @@ import { dashboard } from '@/routes';
 import { type NavItem, type SharedData } from '@/types';
 import { Link, usePage } from '@inertiajs/react';
 import {
+    AppWindow,
     BookOpen,
     ChartLine,
     GitBranch,
@@ -67,6 +68,11 @@ export function AppSidebar() {
                 href: `/organizations/${currentOrgSlug}/packages`,
                 icon: Package,
                 quickMenu: 'packages',
+            },
+            {
+                title: 'Projects',
+                href: `/organizations/${currentOrgSlug}/projects`,
+                icon: AppWindow,
             },
             {
                 title: 'Security',

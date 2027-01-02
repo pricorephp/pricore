@@ -1,3 +1,4 @@
+import { store as storeProjects } from '@/actions/App/Domains/Project/Http/Controllers/ProjectController';
 import { bulkStore } from '@/actions/App/Domains/Repository/Http/Controllers/RepositoryController';
 import GitCredentialSelect from '@/components/git-credential-select';
 import GitProviderIcon from '@/components/git-provider-icon';
@@ -14,6 +15,7 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import {
     Select,
     SelectContent,
@@ -22,11 +24,14 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
-import { router } from '@inertiajs/react';
+import { Link, router } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 
 type GitCredentialData =
     App.Domains.Organization.Contracts.Data.GitCredentialData;
+
+type OrganizationSshKeyData =
+    App.Domains.Organization.Contracts.Data.OrganizationSshKeyData;
 
 type RepositorySuggestion =
     App.Domains.Repository.Contracts.Data.RepositorySuggestionData;
@@ -35,6 +40,7 @@ const gitProviders: Record<string, string> = {
     github: 'GitHub',
     gitlab: 'GitLab',
     bitbucket: 'Bitbucket',
+    git: 'Generic Git',
 };
 
 interface ImportRepositoriesDialogProps {
@@ -43,6 +49,9 @@ interface ImportRepositoriesDialogProps {
     onClose: () => void;
     configuredProviders: string[];
     gitCredentials?: GitCredentialData[];
+    /** Whether the repositories hold packages to serve, or projects that use packages */
+    purpose?: 'packages' | 'projects';
+    sshKeys?: OrganizationSshKeyData[];
 }
 
 export default function ImportRepositoriesDialog({
@@ -51,16 +60,22 @@ export default function ImportRepositoriesDialog({
     onClose,
     configuredProviders,
     gitCredentials = [],
+    purpose = 'packages',
+    sshKeys = [],
 }: ImportRepositoriesDialogProps) {
+    const isForProjects = purpose === 'projects';
+
     return (
         <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
             <DialogContent className="sm:max-w-2xl">
                 <DialogHeader>
-                    <DialogTitle>Import Repositories</DialogTitle>
+                    <DialogTitle>
+                        {isForProjects ? 'Add Projects' : 'Import Repositories'}
+                    </DialogTitle>
                     <DialogDescription>
-                        Select multiple repositories to import at once. Packages
-                        will be discovered automatically when versions are
-                        synced.
+                        {isForProjects
+                            ? 'Select the repositories of your applications. Pricore finds the composer.lock files in them and reads those again on every push.'
+                            : 'Select multiple repositories to import at once. Packages will be discovered automatically when versions are synced.'}
                     </DialogDescription>
                 </DialogHeader>
                 {isOpen && (
@@ -69,6 +84,8 @@ export default function ImportRepositoriesDialog({
                         onClose={onClose}
                         configuredProviders={configuredProviders}
                         gitCredentials={gitCredentials}
+                        purpose={purpose}
+                        sshKeys={sshKeys}
                     />
                 )}
             </DialogContent>
@@ -81,6 +98,8 @@ interface ImportRepositoriesDialogBodyProps {
     onClose: () => void;
     configuredProviders: string[];
     gitCredentials?: GitCredentialData[];
+    purpose: 'packages' | 'projects';
+    sshKeys: OrganizationSshKeyData[];
 }
 
 function readRememberedWorkspace(provider: string, storageKey: string): string {
@@ -95,10 +114,14 @@ function ImportRepositoriesDialogBody({
     onClose,
     configuredProviders,
     gitCredentials = [],
+    purpose,
+    sshKeys,
 }: ImportRepositoriesDialogBodyProps) {
-    const supportedProviders = configuredProviders.filter(
-        (p) => p in gitProviders,
-    );
+    const isForProjects = purpose === 'projects';
+    const supportedProviders = [
+        ...configuredProviders.filter((p) => p in gitProviders && p !== 'git'),
+        ...(isForProjects ? ['git'] : []),
+    ];
     const defaultProvider = supportedProviders[0] ?? '';
     const workspaceStorageKey = `pricore.bitbucket.workspace.${organizationSlug}`;
     const initialWorkspace = readRememberedWorkspace(
@@ -133,6 +156,10 @@ function ImportRepositoriesDialogBody({
     const [selectedRepos, setSelectedRepos] = useState<Set<string>>(new Set());
     const [searchQuery, setSearchQuery] = useState('');
     const [processing, setProcessing] = useState(false);
+    const [gitUrl, setGitUrl] = useState('');
+    const [sshKeyUuid, setSshKeyUuid] = useState('');
+    const [submitError, setSubmitError] = useState<string | null>(null);
+    const isGenericGit = provider === 'git';
 
     // Bitbucket sunset its workspace enumeration API in CHANGE-2770, so the
     // user has to type their workspace slug instead of picking from a list.
@@ -154,7 +181,7 @@ function ImportRepositoriesDialogBody({
     };
 
     useEffect(() => {
-        if (!provider || isManualOwnerEntry) {
+        if (!provider || provider === 'git' || isManualOwnerEntry) {
             return;
         }
 
@@ -207,7 +234,7 @@ function ImportRepositoriesDialogBody({
     ]);
 
     useEffect(() => {
-        if (!provider || !selectedOwner) {
+        if (!provider || provider === 'git' || !selectedOwner) {
             return;
         }
 
@@ -219,7 +246,7 @@ function ImportRepositoriesDialogBody({
             setRepositories([]);
             setSelectedRepos(new Set());
             try {
-                const url = `/organizations/${organizationSlug}/repositories/suggest?provider=${encodeURIComponent(provider)}&owner=${encodeURIComponent(selectedOwner)}${credentialQuery}`;
+                const url = `/organizations/${organizationSlug}/repositories/suggest?provider=${encodeURIComponent(provider)}&owner=${encodeURIComponent(selectedOwner)}&for=${purpose}${credentialQuery}`;
                 const response = await fetch(url, {
                     headers: { Accept: 'application/json' },
                     credentials: 'same-origin',
@@ -268,6 +295,7 @@ function ImportRepositoriesDialogBody({
         organizationSlug,
         isManualOwnerEntry,
         workspaceStorageKey,
+        purpose,
         reposAttempt,
     ]);
 
@@ -314,31 +342,49 @@ function ImportRepositoriesDialogBody({
         }
     };
 
+    const identifiers = isGenericGit
+        ? [gitUrl.trim()].filter(Boolean)
+        : Array.from(selectedRepos);
+
     const handleSubmit = () => {
-        if (selectedRepos.size === 0) return;
+        if (identifiers.length === 0) return;
 
         setProcessing(true);
-
-        const repositoriesPayload = Array.from(selectedRepos).map(
-            (repoIdentifier) => ({
-                repo_identifier: repoIdentifier,
-            }),
-        );
+        setSubmitError(null);
 
         router.post(
-            bulkStore.url(organizationSlug),
+            isForProjects
+                ? storeProjects.url(organizationSlug)
+                : bulkStore.url(organizationSlug),
             {
                 provider,
-                git_credential_uuid: credentialUuid || null,
-                repositories: repositoriesPayload,
+                git_credential_uuid: isGenericGit
+                    ? null
+                    : credentialUuid || null,
+                ...(isForProjects && isGenericGit
+                    ? { ssh_key_uuid: sshKeyUuid || null }
+                    : {}),
+                repositories: identifiers.map((repoIdentifier) => ({
+                    repo_identifier: repoIdentifier,
+                })),
             },
             {
                 onSuccess: () => onClose(),
-                onError: () => setProcessing(false),
+                onError: (errors) =>
+                    setSubmitError(Object.values(errors)[0] ?? null),
                 onFinish: () => setProcessing(false),
             },
         );
     };
+
+    const noun = isForProjects
+        ? identifiers.length === 1
+            ? 'Project'
+            : 'Projects'
+        : identifiers.length === 1
+          ? 'Repository'
+          : 'Repositories';
+    const verb = isForProjects ? 'Add' : 'Import';
 
     return (
         <>
@@ -366,7 +412,55 @@ function ImportRepositoriesDialogBody({
                     onValueChange={setCredentialUuid}
                 />
 
-                {loadingOwners ? (
+                {isGenericGit ? (
+                    <>
+                        <div className="grid space-y-2">
+                            <Label htmlFor="git_url">Repository URL</Label>
+                            <Input
+                                id="git_url"
+                                placeholder="git@example.com:owner/app.git"
+                                value={gitUrl}
+                                onChange={(e) => setGitUrl(e.target.value)}
+                            />
+                        </div>
+                        {sshKeys.length > 0 && (
+                            <div className="grid space-y-2">
+                                <Label htmlFor="git_ssh_key">SSH Key</Label>
+                                <Select
+                                    value={sshKeyUuid}
+                                    onValueChange={setSshKeyUuid}
+                                >
+                                    <SelectTrigger id="git_ssh_key">
+                                        <SelectValue placeholder="No SSH key (public repositories only)" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        {sshKeys.map((sshKey) => (
+                                            <SelectItem
+                                                key={sshKey.uuid}
+                                                value={sshKey.uuid}
+                                            >
+                                                {sshKey.name}
+                                            </SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                        )}
+                        {configuredProviders.length === 0 && (
+                            <p className="text-sm text-muted-foreground">
+                                To pick from a list, connect GitHub, GitLab or
+                                Bitbucket in{' '}
+                                <Link
+                                    href="/settings/git-credentials"
+                                    className="font-medium text-primary underline underline-offset-4 hover:no-underline"
+                                >
+                                    your settings
+                                </Link>
+                                .
+                            </p>
+                        )}
+                    </>
+                ) : loadingOwners ? (
                     <div className="flex items-center gap-2 rounded-md border px-3 py-8">
                         <Spinner className="size-4" />
                         <span className="text-muted-foreground">
@@ -576,6 +670,18 @@ function ImportRepositoriesDialogBody({
                         )}
                     </div>
                 )}
+
+                {submitError && (
+                    <p className="text-destructive">{submitError}</p>
+                )}
+
+                {isForProjects && (
+                    <p className="text-sm text-muted-foreground">
+                        Pricore only reads <code>composer.lock</code> and{' '}
+                        <code>composer.json</code>. It stores the package names,
+                        versions and requirements in them, none of your code.
+                    </p>
+                )}
             </div>
 
             <DialogFooter>
@@ -585,17 +691,17 @@ function ImportRepositoriesDialogBody({
                 <Button
                     type="button"
                     onClick={handleSubmit}
-                    disabled={processing || selectedRepos.size === 0}
+                    disabled={processing || identifiers.length === 0}
                 >
                     {processing ? (
                         <>
                             <Spinner className="size-4" />
-                            Importing...
+                            {isForProjects ? 'Adding...' : 'Importing...'}
                         </>
-                    ) : selectedRepos.size > 0 ? (
-                        `Import ${selectedRepos.size} ${selectedRepos.size === 1 ? 'Repository' : 'Repositories'}`
+                    ) : identifiers.length > 0 ? (
+                        `${verb} ${identifiers.length} ${noun}`
                     ) : (
-                        'Import Repositories'
+                        `${verb} ${noun}`
                     )}
                 </Button>
             </DialogFooter>

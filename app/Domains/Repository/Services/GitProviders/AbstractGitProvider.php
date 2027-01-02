@@ -2,10 +2,13 @@
 
 namespace App\Domains\Repository\Services\GitProviders;
 
+use App\Domains\Repository\Contracts\Data\CommitData;
+use App\Domains\Repository\Contracts\Data\RefData;
 use App\Domains\Repository\Contracts\Interfaces\GitProviderInterface;
 use App\Domains\Repository\Exceptions\GitProviderException;
 use App\Domains\Repository\Exceptions\GitProviderRateLimitedException;
 use App\Domains\Repository\Services\Archive\ZipSubtreeExtractor;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Http\Client\Response;
@@ -133,6 +136,48 @@ abstract class AbstractGitProvider implements GitProviderInterface
         if (! $response->successful()) {
             throw new GitProviderException($failureMessage($response->status()));
         }
+    }
+
+    /**
+     * @param  array<string, mixed>  $query
+     *
+     * @throws GitProviderException
+     */
+    protected function getJson(string $path, array $query, string $purpose): Response
+    {
+        try {
+            // An empty query would drop the one in $path
+            $response = $this->http->get($path, $query ?: null);
+        } catch (GitProviderException $e) {
+            throw $e;
+        } catch (\Exception $e) {
+            throw new GitProviderException("Failed to {$purpose}: {$e->getMessage()}", previous: $e);
+        }
+
+        if ($response->failed()) {
+            throw new GitProviderException("Failed to {$purpose}: the Git provider responded with HTTP {$response->status()}.");
+        }
+
+        return $response;
+    }
+
+    /**
+     * @throws GitProviderException
+     */
+    protected function branchRef(?string $branch, mixed $commit): RefData
+    {
+        if ($branch === null || ! is_string($commit) || $commit === '') {
+            throw new GitProviderException('The repository has no commits yet.');
+        }
+
+        return new RefData(name: $branch, commit: $commit);
+    }
+
+    protected function commitData(mixed $sha, mixed $committedAt): ?CommitData
+    {
+        return is_string($sha)
+            ? new CommitData($sha, is_string($committedAt) ? CarbonImmutable::parse($committedAt)->setTimezone(config('app.timezone')) : null)
+            : null;
     }
 
     /**

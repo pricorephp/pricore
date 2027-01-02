@@ -2,6 +2,8 @@
 
 namespace App\Domains\Repository\Services\GitProviders;
 
+use App\Domains\Repository\Contracts\Data\CommitData;
+use App\Domains\Repository\Contracts\Data\RefData;
 use App\Domains\Repository\Contracts\Data\RepositorySuggestionData;
 use App\Domains\Repository\Exceptions\GitProviderException;
 use App\Domains\Repository\Exceptions\GitProviderRateLimitedException;
@@ -215,6 +217,51 @@ class BitbucketProvider extends AbstractGitProvider
                 previous: $e
             );
         }
+    }
+
+    public function resolveBranch(?string $branch = null): RefData
+    {
+        $repository = "/repositories/{$this->repositoryIdentifier}";
+        $branch ??= $this->getJson($repository, [], 'read the repository')->json('mainbranch.name');
+        $response = $this->getJson("{$repository}/refs/branches/".implode('/', array_map(rawurlencode(...), explode('/', (string) $branch))), [], "find the branch {$branch}");
+
+        return $this->branchRef($branch, $response->json('target.hash'));
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    public function findFiles(string $commit, string $name): array
+    {
+        $paths = [];
+        $url = "/repositories/{$this->repositoryIdentifier}/src/{$commit}/";
+        $query = ['pagelen' => 100, 'max_depth' => 10, 'q' => "path ~ \"{$name}\""];
+
+        while ($url !== null) {
+            $response = $this->getJson($url, $query, 'list the files');
+
+            foreach ((array) $response->json('values') as $entry) {
+                if ($entry['type'] === 'commit_file' && basename($entry['path']) === $name) {
+                    $paths[] = $entry['path'];
+                }
+            }
+
+            $url = $this->extractNextPath($response->json('next'));
+            $query = [];
+        }
+
+        return $paths;
+    }
+
+    public function getLastCommit(string $commit, string $path): ?CommitData
+    {
+        $response = $this->getJson(
+            "/repositories/{$this->repositoryIdentifier}/commits/{$commit}",
+            ['path' => $path, 'pagelen' => 1],
+            'read the history',
+        );
+
+        return $this->commitData($response->json('values.0.hash'), $response->json('values.0.date'));
     }
 
     public function ensureRepositoryAccess(): void

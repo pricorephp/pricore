@@ -23,7 +23,7 @@ Not every match needs work, so each one is also classified:
 
 An advisory only names the affected versions. When it says "up to and including 3.0.59", Pricore can't tell which release has the fix, or in rare cases whether there is one, and says so on the package page.
 
-These results describe what your packages allow, not what a project has installed. Run `composer audit` in the project to check that.
+These results describe what your packages allow, not what an application has installed. Add your applications as [projects](/guide/projects) to check that too.
 
 ## Where to see results
 
@@ -85,7 +85,7 @@ Under **Organization Settings** > **Security**, admins and the owner can turn of
 ## When scans run
 
 - Pricore fetches new advisories every 4 hours. Most runs only fetch changes. Once a day all advisories are downloaded and compared, so findings for withdrawn advisories disappear.
-- When advisories were added, changed or withdrawn, all packages are scanned again.
+- When advisories were added, changed or withdrawn, all packages and [projects](/guide/projects) are scanned again.
 - After a repository or mirror sync, the new and changed versions are scanned.
 - **Scan Now** on the Security page scans the organization immediately, with the advisories already downloaded.
 

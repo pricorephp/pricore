@@ -164,4 +164,14 @@ class RepositoryFactory extends Factory
             'sync_status' => RepositorySyncStatus::Failed,
         ]);
     }
+
+    /**
+     * Indicate that the repository only connects projects, not packages.
+     */
+    public function forProjects(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'provides_packages' => false,
+        ]);
+    }
 }

@@ -12,6 +12,8 @@ use App\Domains\Organization\Http\Controllers\SshKeyController;
 use App\Domains\Package\Http\Controllers\ArtifactController;
 use App\Domains\Package\Http\Controllers\PackageController;
 use App\Domains\Package\Http\Controllers\PackageVersionController;
+use App\Domains\Project\Http\Controllers\ProjectController;
+use App\Domains\Project\Http\Controllers\SyncProjectController;
 use App\Domains\Release\Http\Controllers\ReleaseController;
 use App\Domains\Repository\Http\Controllers\Api\RepositorySuggestionController;
 use App\Domains\Repository\Http\Controllers\RepositoryController;
@@ -71,6 +73,14 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('organizations/{organization:slug}/security/scan', ScanSecurityController::class)->name('organizations.security.scan');
         Route::post('organizations/{organization:slug}/security/dismissals', [SecurityDismissalController::class, 'store'])->name('organizations.security.dismissals.store');
         Route::delete('organizations/{organization:slug}/security/dismissals', [SecurityDismissalController::class, 'destroy'])->name('organizations.security.dismissals.destroy');
+        Route::get('organizations/{organization:slug}/projects', [ProjectController::class, 'index'])->name('organizations.projects.index');
+        Route::post('organizations/{organization:slug}/projects', [ProjectController::class, 'store'])->name('organizations.projects.store');
+        Route::get('organizations/{organization:slug}/projects/{project:uuid}', [ProjectController::class, 'show'])->name('organizations.projects.show');
+        Route::get('organizations/{organization:slug}/projects/{project:uuid}/edit', [ProjectController::class, 'edit'])->name('organizations.projects.edit');
+        Route::patch('organizations/{organization:slug}/projects/{project:uuid}', [ProjectController::class, 'update'])->name('organizations.projects.update');
+        Route::delete('organizations/{organization:slug}/projects/{project:uuid}', [ProjectController::class, 'destroy'])->name('organizations.projects.destroy');
+        Route::post('organizations/{organization:slug}/projects/{project:uuid}/sync', SyncProjectController::class)->name('organizations.projects.sync');
+
         Route::get('organizations/{organization:slug}/repositories', [RepositoryController::class, 'index'])->name('organizations.repositories.index');
         Route::post('organizations/{organization:slug}/repositories', [RepositoryController::class, 'store'])->name('organizations.repositories.store');
         Route::post('organizations/{organization:slug}/repositories/bulk', [RepositoryController::class, 'bulkStore'])->name('organizations.repositories.bulk-store');
