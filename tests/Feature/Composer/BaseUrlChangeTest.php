@@ -4,6 +4,7 @@ use App\Models\AccessToken;
 use App\Models\Organization;
 use App\Models\Package;
 use App\Models\PackageVersion;
+use Illuminate\Support\Facades\URL;
 
 beforeEach(function () {
     $this->organization = Organization::factory()->create(['slug' => 'acme']);
@@ -29,9 +30,14 @@ beforeEach(function () {
         'updated_at' => now()->subDays(30),
     ]);
 
-    $this->getFrom = fn (string $url, array $headers = []) => $this->withToken($this->plainToken)
-        ->withHeaders($headers)
-        ->getJson($url);
+    // Generated URLs follow APP_URL, which is applied when the app boots
+    $this->getFrom = function (string $url, array $headers = []) {
+        URL::useOrigin('https://'.parse_url($url, PHP_URL_HOST));
+
+        return $this->withToken($this->plainToken)
+            ->withHeaders($headers)
+            ->getJson($url);
+    };
 });
 
 it('serves dist urls under the current base url instead of the stored host', function () {

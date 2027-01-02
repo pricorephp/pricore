@@ -48,3 +48,27 @@ test('password can be reset with valid token', function () {
         return true;
     });
 });
+
+test('reset link uses the application url instead of the request host', function (string $root, array $headers) {
+    Notification::fake();
+    config(['trustedproxy.proxies' => '*']);
+
+    $user = User::factory()->create();
+
+    $this->withHeaders($headers)
+        ->post("{$root}/forgot-password", ['email' => $user->email])
+        ->assertSessionHasNoErrors();
+
+    expect(request()->getHost())->toBe('evil.example');
+
+    Notification::assertSentTo($user, ResetPassword::class, function (ResetPassword $notification) use ($user) {
+        expect($notification->toMail($user)->actionUrl)
+            ->toStartWith(rtrim(config('app.url'), '/').'/reset-password/')
+            ->not->toContain('evil.example');
+
+        return true;
+    });
+})->with([
+    'host header' => ['http://evil.example', []],
+    'forwarded host from a trusted proxy' => ['http://pricore.example', ['X-Forwarded-Host' => 'evil.example']],
+]);

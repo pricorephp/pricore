@@ -45,6 +45,8 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        // Generated URLs follow APP_URL, never the host of the request
+        URL::useOrigin(config('app.url'));
         URL::forceHttps(str_starts_with(config('app.url'), 'https://'));
 
         Event::listen(Login::class, AcceptPendingInvitationListener::class);
