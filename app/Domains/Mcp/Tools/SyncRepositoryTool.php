@@ -4,6 +4,8 @@ namespace App\Domains\Mcp\Tools;
 
 use App\Domains\Mcp\Tools\Concerns\InteractsWithOrganization;
 use App\Domains\Repository\Actions\RequestRepositorySyncAction;
+use App\Domains\Repository\Contracts\Enums\GitProvider;
+use App\Models\Repository;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\JsonSchema\Types\Type;
@@ -40,6 +42,12 @@ class SyncRepositoryTool extends Tool
                 ->orWhere('name', $repositoryReference)
                 ->when(Str::isUuid($repositoryReference), fn (Builder $query) => $query->orWhere('uuid', $repositoryReference)))
             ->first();
+
+        // list-repositories returns Git URLs without the credentials they are stored with
+        $repository ??= $organization->repositories()
+            ->where('provider', GitProvider::Git)
+            ->get()
+            ->first(fn (Repository $repository): bool => $repository->publicIdentifier() === $repositoryReference);
 
         if ($repository === null) {
             return Response::error("Repository [{$repositoryReference}] does not exist in this organization.");

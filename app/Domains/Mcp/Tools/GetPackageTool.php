@@ -72,7 +72,7 @@ class GetPackageTool extends Tool
             'repository' => $package->repository ? [
                 'name' => $package->repository->name,
                 'provider' => $package->repository->provider->value,
-                'identifier' => $package->repository->repo_identifier,
+                'identifier' => $package->repository->publicIdentifier(),
                 'sync_status' => $package->repository->sync_status?->value,
                 'last_synced_at' => $package->repository->last_synced_at?->toIso8601String(),
             ] : null,

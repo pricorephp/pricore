@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Domains\Repository\Contracts\Enums\GitProvider;
 use App\Domains\Repository\Contracts\Enums\RepositorySyncStatus;
+use App\Domains\Repository\Services\GitProviders\GenericGitProvider;
 use App\Models\Concerns\HasUuids;
 use Database\Factories\RepositoryFactory;
 use Eloquent;
@@ -134,6 +135,15 @@ class Repository extends Model
     public function emptyRefs(): HasMany
     {
         return $this->hasMany(RepositoryEmptyRef::class, 'repository_uuid', 'uuid');
+    }
+
+    /**
+     * The identifier to show or return to anyone. A generic Git URL may hold
+     * credentials in repo_identifier, which only git itself should get.
+     */
+    public function publicIdentifier(): string
+    {
+        return GenericGitProvider::stripUrlCredentials($this->repo_identifier);
     }
 
     /**

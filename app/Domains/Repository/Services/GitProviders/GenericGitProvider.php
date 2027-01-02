@@ -248,6 +248,17 @@ class GenericGitProvider extends AbstractGitProvider
     }
 
     /**
+     * Unlike redactUrlCredentials() this leaves a URL that still works for whoever
+     * has access of their own, so it suits addresses handed to clients.
+     */
+    public static function stripUrlCredentials(string $url): string
+    {
+        $url = (string) preg_replace('#^(\s*https?://)[^/]*@#i', '$1', $url);
+
+        return (string) preg_replace('#^(\s*\w+://[^/\s:@]*):[^/]*@#', '$1@', $url);
+    }
+
+    /**
      * @param  array<int, string>  $command
      */
     protected function runGitCommand(array $command): string
