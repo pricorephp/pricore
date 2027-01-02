@@ -10,7 +10,7 @@ Pricore is configured with environment variables in `.env`. With Docker, [pass t
 
 | Variable | Description | Default |
 |----------|-------------|---------|
-| `APP_URL` | The public URL of Pricore. Composer URLs, webhook URLs, OAuth callbacks and passkeys are all built from it. With an `https://` URL, all generated URLs use HTTPS, even behind a proxy that terminates TLS. | - |
+| `APP_URL` | The public URL of Pricore. Composer URLs, webhook URLs, OAuth callbacks, redirects, links in emails and passkeys are all built from it, whatever address a request came in on. With an `https://` URL, all generated URLs use HTTPS, even behind a proxy that terminates TLS. | - |
 | `APP_KEY` | Encryption key. Pricore encrypts SSH keys and Git credentials with it, so keep it stable and back it up. | - |
 | `APP_ENV` | `production` or `local` | `production` |
 | `APP_DEBUG` | Show detailed errors. Keep this off in production. | `false` |

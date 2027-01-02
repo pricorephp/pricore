@@ -69,9 +69,9 @@ The browser can't reach Reverb.
 - On `localhost` without a proxy, [set the port and scheme](/self-hosting/docker#without-a-proxy).
 - The browser console shows the address it tries.
 
-### Links point to localhost
+### Links or redirects point to localhost
 
-Set `APP_URL` in `.env`. Then run `docker compose up -d`, or `php artisan optimize` without Docker.
+Set `APP_URL` in `.env` to the address you open Pricore on. Then run `docker compose up -d`, or `php artisan optimize` without Docker.
 
 ### A warning says the scheduler isn't running
 
